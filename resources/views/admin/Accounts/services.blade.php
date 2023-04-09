@@ -1,50 +1,103 @@
 @extends('admin.layouts.app')
-@section('title', 'Hompage')
-@section('page_name', 'Home')
+@section('title', 'Services and Products ')
+@section('page_name', 'Services')
+@section('subpage_name', 'Services Request List')
 @section('content')
-    <div class="row">
-        <div class="col-sm-6 stretch-card grid-margin">
-            <table class="table table-bordered details">
-                <thead>
-                  <tr>
-                    <th scope="col">id</th>
-                    <th scope="col">Name</th>
-                    <th scope="col">price</th>
-                    <th scope="col">Action</th>
-                  </tr>
-                </thead>
-                <tbody>
+    <div id="content-wrapper">
+        <div class="container">
 
-                </tbody>
-              </table>
-
+            <div class="card">
+                <div class="card-header">
+                    <div class="row">
+                        <div class="col-sm-6">
+                            {{-- {{ __('Services') }} --}}
+                        </div>
+                        <div class="col-sm-6">
+                            {{-- @if (auth()->user()->can('user-create')) --}}
+                            <a href="{{ route('add-to-queue') }}" id="loading-btn" data-loading-text="Loading..."
+                                class="btn btn-primary btn-sm float-right">
+                                <i class="fa fa-plus"></i>
+                                New Request
+                            </a>
+                            {{-- @endif --}}
+                        </div>
+                    </div>
+                </div>
+<form action="{{route('service-payment')}}" method="post">
+                <div class="card-body">
+                    <div class="table-responsive">
+                        <table id="products-list" class="table table-sm table-bordered table-striped">
+                            <thead>
+                                <tr>
+                                    <th>SN</th>
+                                    <th>Service Name</th>
+                                    <th>select</th>
+                                </tr>
+                            </thead>
+                        </table>
+                    </div>
+                    <button type="button" class="align-self-end btn btn-lg btn-block btn-primary" style="margin-top: auto;">proceed</button>
+                </div>
+            </form>
+            </div>
+        </div>
     </div>
 @endsection
+
 @section('scripts')
-<script src="https://ajax.googleapis.com/ajax/libs/jquery/1.9.1/jquery.js" ></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jquery-validate/1.19.0/jquery.validate.js" ></script>
-<script src="https://cdn.datatables.net/1.10.21/js/jquery.dataTables.min.js" ></script>
-<script src="https://stackpath.bootstrapcdn.com/bootstrap/4.5.0/js/bootstrap.min.js" ></script>
-<script src="https://cdn.datatables.net/1.10.21/js/dataTables.bootstrap4.min.js" ></script>
+    <!-- jQuery -->
+    {{-- <script src="{{ asset('/plugins/dataT/jQuery-3.3.1/jquery-3.3.1.min.js') }}"></script> --}}
+    <!-- Bootstrap 4 -->
+    <!-- DataTables -->
+    <script src="{{ asset('/plugins/dataT/datatables.js') }}" defer></script>
+
+    <script>
+        $(function() {
+            $('#products-list').DataTable({
+                "dom": 'Bfrtip',
+                "lengthMenu": [
+                    [10, 25, 50, 100, -1],
+                    [10, 25, 50, 100, "All"]
+                ],
+                "buttons": ['pageLength', 'copy', 'excel', 'pdf', 'print', 'colvis'],
+                "processing": true,
+                "serverSide": true,
+                "ajax": {
+                    "url": "{{ route('service-list') }}",
+                    "type": "GET"
+                },
+                "columns": [{
+                        data: "id",
+                        name: "DT_RowIndex"
+                    },
+                    {
+                        data: "service.service_name",
+                        name: "service"
+                    },
 
 
-<script type="text/javascript">
-    $(function () {
-
-      var table = $('.details').DataTable({
-          processing: true,
-          serverSide: true,
-          ajax: "{{ route('details') }}",
-          columns: [
-              {data: 'DT_RowIndex', name: 'DT_RowIndex'},
-              {data: 'id', name: 'id'},
-              {data: 'service_rendered', name: 'service_rendered'},
-              {data: 'price', name: 'price'},
-              {data: 'checkbox', name: 'checkbox', orderable: false, searchable: false},.
-          ]
-      });
-    });
-  </script>
-  @endsection
-
-
+                    {
+                        data: "checkBox",
+                        name: "checkBox"
+                    },
+                ],
+                // initComplete: function () {
+                //     this.api().columns().every(function () {
+                //         var column = this;
+                //         var input = document.createElement("input");
+                //         $(input).appendTo($(column.footer()).empty())
+                //         .on('change', function () {
+                //             column.search($(this).val(), false, false, true).draw();
+                //         });
+                //     });
+                // },
+                "paging": true
+                // "lengthChange": false,
+                // "searching": true,
+                // "ordering": true,
+                // "info": true,
+                // "autoWidth": false
+            });
+        });
+    </script>
+@endsection
