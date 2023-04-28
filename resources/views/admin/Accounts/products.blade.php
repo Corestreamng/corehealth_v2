@@ -11,6 +11,7 @@
                     <div class="row">
                         <div class="col-sm-6">
                             {{-- {{ __('Services') }} --}}
+                            <a href="{{route('paid-products',$id)}}">Settled</a>
                         </div>
                         <div class="col-sm-6">
                             {{-- @if (auth()->user()->can('user-create')) --}}
