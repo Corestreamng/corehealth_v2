@@ -14,7 +14,7 @@ class AddPriceIdToServicesTable extends Migration
     public function up()
     {
         Schema::table('services', function (Blueprint $table) {
-            $table->foreignId('price_id')->constrained('id');
+            $table->foreignId('price_id');
         });
     }
 
