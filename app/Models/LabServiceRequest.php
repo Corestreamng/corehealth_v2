@@ -11,6 +11,8 @@ class LabServiceRequest extends Model
 
     protected $fillable = [
         'service_request_id',
+        'billed_by',
+        'billed_date',
         'service_id',
         'encounter_id',
         'patient_id',
@@ -20,6 +22,8 @@ class LabServiceRequest extends Model
         'sample_taken',
         'sample_date',
         'sample_taken_by',
+        'doctor_id',
+        'note',
         'status'
     ];
 
@@ -37,5 +41,9 @@ class LabServiceRequest extends Model
 
     public function patient(){
         return $this->belongsTo(patient::class, 'patient_id','id');
+    }
+
+    public function doctor(){
+        return $this->belongsTo(User::class, 'doctor_id','id');
     }
 }
