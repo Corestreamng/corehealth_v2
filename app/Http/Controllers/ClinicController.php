@@ -5,6 +5,7 @@ namespace App\Http\Controllers;
 use App\Models\Clinic;
 use App\Models\Staff;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
 use Response;
 
 class ClinicController extends Controller
@@ -16,7 +17,7 @@ class ClinicController extends Controller
      */
     public function index()
     {
-        //
+        
     }
 
 
@@ -26,7 +27,7 @@ class ClinicController extends Controller
             $doctors = Staff::with(['user'])->where('clinic_id', $clinic_id)->where('status', 1)->get();
             return response(json_encode($doctors));
         } catch (\Exception $e) {
-
+            Log::error($e->getMessage(), ['exception' => $e]);
             return response(json_encode("An error occurred " . $e->getMessage()), 500);
         }
     }
