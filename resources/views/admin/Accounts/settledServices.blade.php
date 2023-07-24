@@ -10,7 +10,7 @@
                 <div class="card-header">
                     <div class="row">
                         <div class="col-sm-6">
-                            <a href="{{route('servicess',$id)}}">unsettled</a>
+                            <a href="{{ route('servicess', $id) }}">Unsettled</a>
                             {{-- {{ __('Services') }} --}}
                         </div>
                         <div class="col-sm-6">
@@ -36,10 +36,9 @@
                             </thead>
                         </table>
                     </div>
-                    <input type="hidden" name="id" id="myInput" value="{{$id}}">
-                    <button type="submit" class="align-self-end btn btn-lg btn-block btn-primary" style="margin-top: auto;">proceed</button>
+                    <input type="hidden" name="id" id="myInput" value="{{ $id }}">
                 </div>
-            </form>
+                </form>
             </div>
         </div>
     </div>
@@ -53,7 +52,7 @@
     <script src="{{ asset('/plugins/dataT/datatables.js') }}" defer></script>
 
     <script>
-        const dar = document.getElementById('myInput'). value;
+        const dar = document.getElementById('myInput').value;
         console.log(dar);
         $(function() {
 
@@ -68,7 +67,7 @@
                 "processing": true,
                 "serverSide": true,
                 "ajax": {
-                    "url": "/settled-services/"+dar,
+                    "url": "/settled-services/" + dar,
                     "type": "GET"
                 },
                 "columns": [{
