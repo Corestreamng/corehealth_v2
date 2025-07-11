@@ -70,7 +70,7 @@
             </div>
         </div>
         <div class="card">
-            <div class="card-header">Transactions</div>
+            <div class="card-header">Transactions From {{$from}} to {{$to}}</div>
             <div class="card-body table-responsive">
                 <table class="table table-sm table-bordered table-striped">
                     <thead>
@@ -91,10 +91,10 @@
                             <tr>
                                 <td>{{ $t->id }}</td>
                                 <td>{{ $t->created_at }}</td>
-                                <td>{{ $t->patient ? userfullname($t->patient_id) : '' }}</td>
+                                <td>{{ $t->patient ? userfullname($t->patient->user_id) : '' }} ({{$patient->file_no ?? ''}})</td>
                                 <td>{{ $t->payment_type }}</td>
                                 <td>&#8358;{{ number_format($t->total, 2) }}</td>
-                                <td>&#8358;{{ number_format($t->discount, 2) }}</td>
+                                <td>&#8358;{{ number_format($t->total_discount, 2) }}</td>
                                 <td>{{ $t->reference_no }}</td>
                                 <td>
                                     @if ($t->hmo_id)
@@ -103,7 +103,7 @@
                                         -
                                     @endif
                                 </td>
-                                <td>{{ $t->user ? userfullname($t->user_id) : '' }}</td>
+                                <td>{{ $t->staff_user ? userfullname($t->staff_user->id) : '' }}</td>
                             </tr>
                         @endforeach
                     </tbody>
