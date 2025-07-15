@@ -14,7 +14,7 @@
     </ul>
     <div class="tab-content pt-3">
         <div class="tab-pane fade show active" id="medicationChart" role="tabpanel">
-            @include('admin.patients.partials.nurse_chart_medication')
+            @include('admin.patients.partials.nurse_chart_medication_enhanced')
         </div>
         <div class="tab-pane fade" id="intakeOutputChart" role="tabpanel">
             @include('admin.patients.partials.nurse_chart_intake_output')
