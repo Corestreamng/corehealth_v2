@@ -45,8 +45,26 @@ class LabServiceRequestController extends Controller
         try {
             $request->validate([
                 'invest_res_template_submited' => 'required|string',
-                'invest_res_entry_id' => 'required'
+                'invest_res_entry_id' => 'required',
+                'result_attachments.*' => 'nullable|file|max:10240|mimes:pdf,jpg,jpeg,png,doc,docx'
             ]);
+
+            $labRequest = LabServiceRequest::findOrFail($request->invest_res_entry_id);
+            $isEdit = $request->invest_res_is_edit == '1';
+
+            // If this is an edit, check if we're within the edit time window
+            if ($isEdit && $labRequest->result_date) {
+                $resultDate = Carbon::parse($labRequest->result_date);
+                $editDuration = appsettings('result_edit_duration') ?? 60; // Default 60 minutes
+                $editDeadline = $resultDate->addMinutes($editDuration);
+
+                if (Carbon::now()->greaterThan($editDeadline)) {
+                    return redirect()->back()->with([
+                        'message' => "Edit window has expired. Results can only be edited within {$editDuration} minutes of submission.",
+                        'message_type' => 'error'
+                    ]);
+                }
+            }
 
             //make all contenteditable section uneditable, so that they wont be editable when they show up in medical history
             $request->invest_res_template_submited = str_replace('contenteditable="true"', 'contenteditable="false"', $request->invest_res_template_submited);
@@ -58,15 +76,67 @@ class LabServiceRequestController extends Controller
             //remove all black borders and replace with gray
             $request->invest_res_template_submited = str_replace(' black', ' gray', $request->invest_res_template_submited);
 
+            // Handle file uploads
+            $attachments = [];
+            // Attachments may already be an array (Laravel auto-decodes JSON columns)
+            $existingAttachments = $labRequest->attachments;
+            if (is_string($existingAttachments)) {
+                $existingAttachments = json_decode($existingAttachments, true) ?? [];
+            } elseif (!is_array($existingAttachments)) {
+                $existingAttachments = [];
+            }
+
+            // Handle attachment deletions
+            if ($request->has('deleted_attachments')) {
+                $deletedIndexes = json_decode($request->deleted_attachments, true) ?? [];
+                foreach ($deletedIndexes as $index) {
+                    if (isset($existingAttachments[$index])) {
+                        // Delete physical file
+                        $filePath = storage_path('app/public/' . $existingAttachments[$index]['path']);
+                        if (file_exists($filePath)) {
+                            @unlink($filePath);
+                        }
+                        unset($existingAttachments[$index]);
+                    }
+                }
+                $existingAttachments = array_values($existingAttachments); // Re-index array
+            }
+
+            if ($request->hasFile('result_attachments')) {
+                foreach ($request->file('result_attachments') as $file) {
+                    $fileName = time() . '_' . uniqid() . '.' . $file->getClientOriginalExtension();
+                    $file->storeAs('public/lab_results', $fileName);
+                    $attachments[] = [
+                        'name' => $file->getClientOriginalName(),
+                        'path' => 'lab_results/' . $fileName,
+                        'size' => $file->getSize(),
+                        'type' => $file->getClientOriginalExtension()
+                    ];
+                }
+            }
+
+            // Merge existing and new attachments
+            $allAttachments = array_merge($existingAttachments, $attachments);
+
             DB::beginTransaction();
-            $req = LabServiceRequest::where('id', $request->invest_res_entry_id)->update([
+
+            $updateData = [
                 'result' => $request->invest_res_template_submited,
-                'result_date' => date('Y-m-d H:i:s'),
-                'result_by' => Auth::id(),
+                'attachments' => !empty($allAttachments) ? json_encode($allAttachments) : null,
                 'status' => 4
-            ]);
+            ];
+
+            // Only update result_date and result_by if this is not an edit
+            if (!$isEdit) {
+                $updateData['result_date'] = date('Y-m-d H:i:s');
+                $updateData['result_by'] = Auth::id();
+            }
+
+            $req = LabServiceRequest::where('id', $request->invest_res_entry_id)->update($updateData);
             DB::commit();
-            return redirect()->back()->with(['message' => "Results Saved Successfully", 'message_type' => 'success']);
+
+            $message = $isEdit ? "Results Updated Successfully" : "Results Saved Successfully";
+            return redirect()->back()->with(['message' => $message, 'message_type' => 'success']);
         } catch (\Exception $e) {
             DB::rollBack();
             return redirect()->back()->withInput()->withMessage("An error occurred " . $e->getMessage() . ' line' . $e->getLine());
@@ -216,6 +286,19 @@ class LabServiceRequestController extends Controller
             ->editColumn('result', function ($his) {
                 $str = "<span class = 'badge badge-success'>" . (($his?->service) ? $his?->service->service_name : "N/A") . "</span><hr>";
                 $str .= $his?->result ?? 'N/A';
+
+                // Add attachments if any
+                if ($his->attachments) {
+                    $attachments = is_string($his->attachments) ? json_decode($his->attachments, true) : $his->attachments;
+                    if (!empty($attachments)) {
+                        $str .= "<hr><b><i class='mdi mdi-paperclip'></i> Attachments:</b><br>";
+                        foreach ($attachments as $attachment) {
+                            $url = asset('storage/' . $attachment['path']);
+                            $icon = $this->getFileIcon($attachment['type']);
+                            $str .= "<a href='{$url}' target='_blank' class='badge badge-info mr-1'>{$icon} {$attachment['name']}</a> ";
+                        }
+                    }
+                }
                 return $str;
             })
             ->rawColumns(['created_at', 'result', 'select'])
@@ -311,6 +394,19 @@ class LabServiceRequestController extends Controller
                         (optional($request->service)->service_name ?? "N/A") .
                         "</span><hr>";
                     $str .= $request->result ?? 'N/A';
+
+                    // Add attachments if any
+                    if ($request->attachments) {
+                        $attachments = is_string($request->attachments) ? json_decode($request->attachments, true) : $request->attachments;
+                        if (!empty($attachments)) {
+                            $str .= "<hr><b><i class='mdi mdi-paperclip'></i> Attachments:</b><br>";
+                            foreach ($attachments as $attachment) {
+                                $url = asset('storage/' . $attachment['path']);
+                                $icon = $this->getFileIcon($attachment['type']);
+                                $str .= "<a href='{$url}' target='_blank' class='badge badge-info mr-1'>{$icon} {$attachment['name']}</a> ";
+                            }
+                        }
+                    }
                     return $str;
                 })
                 ->rawColumns(['created_at', 'result', 'select', 'patient_id'])
@@ -341,6 +437,25 @@ class LabServiceRequestController extends Controller
         return $datetime
             ? date('h:i a D M j, Y', strtotime($datetime))
             : 'N/A';
+    }
+
+    /**
+     * Get file icon based on extension
+     *
+     * @param string $extension
+     * @return string
+     */
+    private function getFileIcon(string $extension): string
+    {
+        $icons = [
+            'pdf' => '<i class="mdi mdi-file-pdf"></i>',
+            'doc' => '<i class="mdi mdi-file-word"></i>',
+            'docx' => '<i class="mdi mdi-file-word"></i>',
+            'jpg' => '<i class="mdi mdi-file-image"></i>',
+            'jpeg' => '<i class="mdi mdi-file-image"></i>',
+            'png' => '<i class="mdi mdi-file-image"></i>',
+        ];
+        return $icons[$extension] ?? '<i class="mdi mdi-file"></i>';
     }
 
 
@@ -397,6 +512,20 @@ class LabServiceRequestController extends Controller
             ->editColumn('result', function ($his) {
                 $str = "<span class = 'badge badge-success'>" . (($his?->service) ? $his?->service->service_name : "N/A") . "</span><hr>";
                 $str .= $his?->result ?? 'N/A';
+
+                // Add attachments if any
+                if ($his->attachments) {
+                    $attachments = is_string($his->attachments) ? json_decode($his->attachments, true) : $his->attachments;
+                    if (!empty($attachments)) {
+                        $str .= "<hr><b><i class='mdi mdi-paperclip'></i> Attachments:</b><br>";
+                        foreach ($attachments as $attachment) {
+                            $url = asset('storage/' . $attachment['path']);
+                            $icon = $this->getFileIcon($attachment['type']);
+                            $str .= "<a href='{$url}' target='_blank' class='badge badge-info mr-1'>{$icon} {$attachment['name']}</a> ";
+                        }
+                    }
+                }
+
                 $view_url = route('service-requests.show', $his?->id);
                 $str .= "<br><a href='$view_url' class = 'btn btn-primary btn-sm' target='_blank'><i class='fa fa-print'></i> Print</a>";
                 return $str;
