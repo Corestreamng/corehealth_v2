@@ -17,6 +17,7 @@ class LabServiceRequest extends Model
         'encounter_id',
         'patient_id',
         'result',
+        'attachments',
         'result_date',
         'result_by',
         'sample_taken',
@@ -25,6 +26,10 @@ class LabServiceRequest extends Model
         'doctor_id',
         'note',
         'status'
+    ];
+
+    protected $casts = [
+        'attachments' => 'array'
     ];
 
     public function productOrServiceRequest()
