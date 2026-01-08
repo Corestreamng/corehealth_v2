@@ -183,6 +183,7 @@ class LabWorkbenchController extends Controller
         $encounters = Encounter::with(['doctor.staff_profile.specialization'])
             ->where('patient_id', $patientId)
             ->whereNotNull('notes')
+            ->where('completed', true)
             ->orderBy('created_at', 'desc')
             ->limit($limit)
             ->get();
@@ -195,11 +196,14 @@ class LabWorkbenchController extends Controller
 
             return [
                 'id' => $encounter->id,
-                'date' => $encounter->created_at->toISOString(), // Send ISO string for JS parsing
-                'date_formatted' => $encounter->created_at->format('M d, Y - h:i A'), // Pre-formatted for display
+                'date' => $encounter->created_at->toISOString(),
+                'date_formatted' => $encounter->created_at->format('h:i a D M j, Y'),
                 'doctor' => $encounter->doctor ? $encounter->doctor->firstname . ' ' . $encounter->doctor->surname : 'N/A',
+                'doctor_id' => $encounter->doctor_id,
                 'specialty' => $specialty,
-                'diagnosis' => $encounter->diagnosis ?? 'N/A',
+                'reasons_for_encounter' => $encounter->reasons_for_encounter,
+                'reasons_for_encounter_comment_1' => $encounter->reasons_for_encounter_comment_1,
+                'reasons_for_encounter_comment_2' => $encounter->reasons_for_encounter_comment_2,
                 'notes' => $encounter->notes,
                 'notes_preview' => \Illuminate\Support\Str::limit(strip_tags($encounter->notes), 150),
             ];
