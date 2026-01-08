@@ -2949,7 +2949,7 @@
 
             <div class="modal-header" style="background: {{ $hosColor }}; color: white;">
                 <h5 class="modal-title" id="investResViewModalLabel"><i class="mdi mdi-file-document-outline"></i> Test Results</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close"  data-bs-dismiss="modal" aria-label="Close">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
@@ -3008,7 +3008,7 @@
             </div>
 
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal"><i class="fa fa-times"></i> Close</button>
+                <button type="button" class="btn btn-secondary"  data-bs-dismiss="modal"><i class="fa fa-times"></i> Close</button>
                 <button type="button" onclick="PrintElem('resultViewTable')" class="btn btn-primary"><i class="mdi mdi-printer"></i> Print Results</button>
             </div>
         </div>
@@ -3021,7 +3021,7 @@
         <div class="modal-content">
             <div class="modal-header bg-danger text-white">
                 <h5 class="modal-title"><i class="fa fa-trash"></i> Delete Lab Request</h5>
-                <button type="button" class="close text-white" data-dismiss="modal">
+                <button type="button" class="close text-white"  data-bs-dismiss="modal">
                     <span>&times;</span>
                 </button>
             </div>
@@ -3044,7 +3044,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                    <button type="button" class="btn btn-secondary"  data-bs-dismiss="modal">
                         <i class="fa fa-times"></i> Cancel
                     </button>
                     <button type="submit" class="btn btn-danger">
@@ -3062,7 +3062,7 @@
         <div class="modal-content">
             <div class="modal-header bg-warning">
                 <h5 class="modal-title"><i class="fa fa-ban"></i> Dismiss Lab Request</h5>
-                <button type="button" class="close" data-dismiss="modal">
+                <button type="button" class="close"  data-bs-dismiss="modal">
                     <span>&times;</span>
                 </button>
             </div>
@@ -3085,7 +3085,7 @@
                     </div>
                 </div>
                 <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-dismiss="modal">
+                    <button type="button" class="btn btn-secondary"  data-bs-dismiss="modal">
                         <i class="fa fa-times"></i> Cancel
                     </button>
                     <button type="submit" class="btn btn-warning">
@@ -3145,7 +3145,7 @@
         <div class="modal-content">
             <div class="modal-header bg-info text-white">
                 <h5 class="modal-title"><i class="fa fa-clipboard-list"></i> Audit Trail</h5>
-                <button type="button" class="close text-white" data-dismiss="modal">
+                <button type="button" class="close text-white"  data-bs-dismiss="modal">
                     <span>&times;</span>
                 </button>
             </div>
@@ -3196,7 +3196,7 @@
                 </div>
             </div>
             <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-dismiss="modal">Close</button>
+                <button type="button" class="btn btn-secondary"  data-bs-dismiss="modal">Close</button>
                 <button type="button" class="btn btn-primary" id="exportAuditLog">
                     <i class="fa fa-download"></i> Export to Excel
                 </button>
@@ -3372,7 +3372,7 @@
 let currentPatient = null;
 let currentPatientData = null; // Store full patient data including allergies
 let queueRefreshInterval = null;
-let searchTimeout = null;
+let patientSearchTimeout = null;
 let vitalTooltip = null;
 
 $(document).ready(function() {
@@ -3387,7 +3387,7 @@ $(document).ready(function() {
 function initializeEventListeners() {
     // Patient search
     $('#patient-search-input').on('input', function() {
-        clearTimeout(searchTimeout);
+        clearTimeout(patientSearchTimeout);
         const query = $(this).val().trim();
 
         if (query.length < 2) {
@@ -3395,7 +3395,7 @@ function initializeEventListeners() {
             return;
         }
 
-        searchTimeout = setTimeout(() => searchPatients(query), 300);
+        patientSearchTimeout = setTimeout(() => searchPatients(query), 300);
     });
 
     // Close search results when clicking outside
