@@ -1,4 +1,4 @@
-{{-- Lab / Imaging Dashboard Tab --}}
+{{-- Lab Dashboard Tab --}}
 
 {{-- Welcome Card --}}
 <div class="row mb-4">
@@ -19,7 +19,7 @@
                         </div>
                     </div>
                     <div class="dash-welcome-badge">
-                        <i class="mdi mdi-flask me-1"></i> Lab & Imaging
+                        <i class="mdi mdi-flask me-1"></i> Medical Laboratory
                     </div>
                 </div>
             </div>
@@ -33,24 +33,11 @@
         <div class="dash-stat-card" style="background: linear-gradient(145deg, #164e63, #0e7490);">
             <div class="dash-stat-body">
                 <div>
-                    <p class="dash-stat-label">Lab Queue</p>
+                    <p class="dash-stat-label">Pending Tests</p>
                     <h2 class="dash-stat-value" id="lab-stat-queue">—</h2>
-                    <span class="dash-stat-hint"><i class="mdi mdi-flask me-1"></i>Pending tests</span>
+                    <span class="dash-stat-hint"><i class="mdi mdi-flask me-1"></i>Current queue</span>
                 </div>
                 <div class="dash-stat-icon"><i class="mdi mdi-flask"></i></div>
-            </div>
-        </div>
-    </div>
-
-    <div class="col-xl-3 col-lg-6">
-        <div class="dash-stat-card" style="background: linear-gradient(145deg, #3730a3, #4f46e5);">
-            <div class="dash-stat-body">
-                <div>
-                    <p class="dash-stat-label">Imaging Queue</p>
-                    <h2 class="dash-stat-value" id="lab-stat-imaging">—</h2>
-                    <span class="dash-stat-hint"><i class="mdi mdi-radiobox-marked me-1"></i>Pending scans</span>
-                </div>
-                <div class="dash-stat-icon"><i class="mdi mdi-radiobox-marked"></i></div>
             </div>
         </div>
     </div>
@@ -61,9 +48,22 @@
                 <div>
                     <p class="dash-stat-label">Completed Today</p>
                     <h2 class="dash-stat-value" id="lab-stat-completed">—</h2>
-                    <span class="dash-stat-hint"><i class="mdi mdi-check-circle me-1"></i>Lab + Imaging</span>
+                    <span class="dash-stat-hint"><i class="mdi mdi-check-circle me-1"></i>Finalized tests</span>
                 </div>
                 <div class="dash-stat-icon"><i class="mdi mdi-check-circle"></i></div>
+            </div>
+        </div>
+    </div>
+
+    <div class="col-xl-3 col-lg-6">
+        <div class="dash-stat-card" style="background: linear-gradient(145deg, #1e3a8a, #1d4ed8);">
+            <div class="dash-stat-body">
+                <div>
+                    <p class="dash-stat-label">Monthly Tests</p>
+                    <h2 class="dash-stat-value" id="lab-stat-month">—</h2>
+                    <span class="dash-stat-hint"><i class="mdi mdi-chart-line me-1"></i>Current month</span>
+                </div>
+                <div class="dash-stat-icon"><i class="mdi mdi-clipboard-text"></i></div>
             </div>
         </div>
     </div>
@@ -72,9 +72,9 @@
         <div class="dash-stat-card" style="background: linear-gradient(145deg, #86198f, #a21caf);">
             <div class="dash-stat-body">
                 <div>
-                    <p class="dash-stat-label">Total Services</p>
+                    <p class="dash-stat-label">Available Tests</p>
                     <h2 class="dash-stat-value" id="lab-stat-services">—</h2>
-                    <span class="dash-stat-hint"><i class="mdi mdi-format-list-bulleted me-1"></i>Available tests</span>
+                    <span class="dash-stat-hint"><i class="mdi mdi-format-list-bulleted me-1"></i>Catalog size</span>
                 </div>
                 <div class="dash-stat-icon"><i class="mdi mdi-format-list-bulleted"></i></div>
             </div>
@@ -97,31 +97,19 @@
                     <i class="mdi mdi-flash-circle text-info"></i>
                 </div>
                 <div>
-                    <h5 class="dash-section-title">Quick Actions</h5>
-                    <small class="text-muted">Lab & imaging tools</small>
+                    <h5 class="dash-section-title">Laboratory Quick Actions</h5>
+                    <small class="text-muted">Investigation & diagnostic tools</small>
                 </div>
             </div>
 
             <div class="row g-3">
                 @if(Route::has('lab.workbench'))
                 <div class="col-6 col-md-3">
-                    <a href="{{ route('lab.workbench', ['queue_filter' => 'sample']) }}" class="text-decoration-none">
+                    <a href="{{ route('lab.workbench') }}" class="text-decoration-none">
                         <div class="dash-shortcut" style="background: linear-gradient(145deg, #cffafe, #a5f3fc); border-color: #67e8f9;">
                             <i class="mdi mdi-flask dash-shortcut-icon" style="color: #0e7490;"></i>
-                            <h6 class="dash-shortcut-title" style="color: #0e7490;">Lab</h6>
-                            <small style="color: #0e7490;">Workbench</small>
-                        </div>
-                    </a>
-                </div>
-                @endif
-
-                @if(Route::has('imaging.workbench'))
-                <div class="col-6 col-md-3">
-                    <a href="{{ route('imaging.workbench', ['queue_filter' => 'billing']) }}" class="text-decoration-none">
-                        <div class="dash-shortcut" style="background: linear-gradient(145deg, #e0e7ff, #c7d2fe); border-color: #a5b4fc;">
-                            <i class="mdi mdi-radiobox-marked dash-shortcut-icon" style="color: #3730a3;"></i>
-                            <h6 class="dash-shortcut-title" style="color: #3730a3;">Imaging</h6>
-                            <small style="color: #3730a3;">Workbench</small>
+                            <h6 class="dash-shortcut-title" style="color: #0e7490;">Workbench</h6>
+                            <small style="color: #0e7490;">Lab Queue</small>
                         </div>
                     </a>
                 </div>
@@ -165,7 +153,7 @@
                 </div>
                 <div>
                     <h5 class="dash-section-title">Lab Requests Trend</h5>
-                    <small class="text-muted">Daily test requests</small>
+                    <small class="text-muted">Daily test volume</small>
                 </div>
             </div>
             <div class="dash-chart-body">
@@ -181,7 +169,7 @@
                 </div>
                 <div>
                     <h5 class="dash-section-title">Test Categories</h5>
-                    <small class="text-muted">Distribution by type</small>
+                    <small class="text-muted">By service type</small>
                 </div>
             </div>
             <div class="dash-chart-body">
