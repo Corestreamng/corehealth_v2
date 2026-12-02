@@ -1254,7 +1254,7 @@ $(function() {
         var categoryId = $('#category-filter').val() || '';
         var stockFilter = $('#stock-filter').val() || '';
 
-        $.get('{{ route("inventory.purchase-orders.search-products") }}', {
+        $.get('{{ route("inventory.requisitions.search-products") }}', {
             search: searchVal,
             store_id: sourceStoreId,
             category_id: categoryId,
@@ -1750,7 +1750,7 @@ $(function() {
         if (!srcRole || !dstRole) { hideLaneBanner(); return; }
         if (srcRole === dstRole && srcRole === 'other') { hideLaneBanner(); return; }
 
-        $.getJSON('{{ route("inventory.config.store-governance.lane-matrix") }}', function(resp) {
+        $.getJSON('{{ route("inventory.requisitions.lane-matrix") }}', function(resp) {
             if (!resp.success) return;
             var cell = (resp.matrix || []).find(function(c) {
                 return c.source_role === srcRole && c.destination_role === dstRole;

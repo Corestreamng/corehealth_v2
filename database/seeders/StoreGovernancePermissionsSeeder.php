@@ -120,6 +120,10 @@ class StoreGovernancePermissionsSeeder extends Seeder
             'store-governance.view',
             'can-approve-requisition-for-store',
             'store-policy.over-receive',
+            'store-policy.override-fifo',
+            'store-policy.override-lane',
+            'store-context.change-manual',
+            'store-context.use-cross-department',
             'requisition-lane-allowed',
             'stores.candidate-all',
         ]);
@@ -135,13 +139,13 @@ class StoreGovernancePermissionsSeeder extends Seeder
         $role = Role::where('name', $roleName)->first();
 
         if (!$role) {
-            $this->command->warn("Role '{$roleName}' not found in DB — skipping governance permission assignment.");
+            $this->command?->warn("Role '{$roleName}' not found in DB — skipping governance permission assignment.");
 
             return;
         }
 
         $perms = Permission::whereIn('name', $permissionNames)->get();
         $role->givePermissionTo($perms);
-        $this->command->info("Assigned " . $perms->count() . " governance permissions to role '{$roleName}'.");
+        $this->command?->info("Assigned " . $perms->count() . " governance permissions to role '{$roleName}'.");
     }
 }

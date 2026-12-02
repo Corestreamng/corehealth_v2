@@ -93,13 +93,13 @@ class InventoryPermissionsSeeder extends Seeder
             Permission::firstOrCreate(
                 ['name' => $name, 'guard_name' => 'web']
             );
-            $this->command->info("Created permission: {$name}");
+            $this->command?->info("Created permission: {$name}");
         }
 
         // Assign permissions to roles
         $this->assignPermissionsToRoles();
 
-        $this->command->info('Inventory permissions seeded successfully!');
+        $this->command?->info('Inventory permissions seeded successfully!');
     }
 
     /**
@@ -107,20 +107,19 @@ class InventoryPermissionsSeeder extends Seeder
      */
     private function assignPermissionsToRoles(): void
     {
-        // Admin role - gets all permissions
-        $adminRole = Role::where('name', 'admin')->first();
-        if ($adminRole) {
+        // Admin / SuperAdmin roles - get all permissions
+        foreach (Role::whereIn('name', ['admin', 'ADMIN', 'SUPERADMIN', 'super-admin'])->get() as $adminRole) {
             $adminRole->givePermissionTo(Permission::where('name', 'like', 'purchase-orders.%')->pluck('name'));
             $adminRole->givePermissionTo(Permission::where('name', 'like', 'requisitions.%')->pluck('name'));
             $adminRole->givePermissionTo(Permission::where('name', 'like', 'store-workbench.%')->pluck('name'));
             $adminRole->givePermissionTo(Permission::where('name', 'like', 'expenses.%')->pluck('name'));
             $adminRole->givePermissionTo(Permission::where('name', 'like', 'stock.%')->pluck('name'));
             $adminRole->givePermissionTo(Permission::where('name', 'like', 'pharmacy.%')->pluck('name'));
-            $this->command->info('Assigned all inventory permissions to admin role');
+            $this->command?->info("Assigned all inventory permissions to {$adminRole->name} role");
         }
 
         // Pharmacist role
-        $pharmacistRole = Role::where('name', 'pharmacist')->first();
+        $pharmacistRole = Role::whereIn('name', ['PHARMACIST', 'pharmacist'])->first();
         if ($pharmacistRole) {
             $pharmacistRole->givePermissionTo([
                 'purchase-orders.view',
@@ -138,61 +137,58 @@ class InventoryPermissionsSeeder extends Seeder
                 'pharmacy.reports.expiring',
                 'pharmacy.reports.export',
             ]);
-            $this->command->info('Assigned pharmacy permissions to pharmacist role');
+            $this->command?->info('Assigned pharmacy permissions to pharmacist role');
         }
 
-        // Store Manager role (if exists)
-        $storeManagerRole = Role::where('name', 'store-manager')->first();
-        if ($storeManagerRole) {
-            $storeManagerRole->givePermissionTo([
+        // Canonical STORE role (and legacy store-manager alias if present)
+        foreach (Role::whereIn('name', ['STORE', 'store-manager'])->get() as $storeRole) {
+            $storeRole->givePermissionTo([
                 'purchase-orders.view',
                 'purchase-orders.create',
                 'purchase-orders.edit',
                 'purchase-orders.submit',
+                'purchase-orders.approve',
                 'purchase-orders.receive',
+                'purchase-orders.cancel',
                 'requisitions.view',
                 'requisitions.create',
                 'requisitions.approve',
+                'requisitions.reject',
                 'requisitions.fulfill',
+                'requisitions.cancel',
                 'store-workbench.view',
                 'store-workbench.manage-batches',
                 'store-workbench.adjust-stock',
                 'store-workbench.write-off',
                 'store-workbench.manual-batch',
                 'store-workbench.view-reports',
-                'stock.view',
-                'stock.transfer',
-                'pharmacy.returns.view',
-                'pharmacy.returns.create',
-                'pharmacy.returns.approve',
-                'pharmacy.returns.reject',
-                'pharmacy.returns.process',
-                'pharmacy.damages.view',
-                'pharmacy.damages.create',
-                'pharmacy.damages.approve',
-                'pharmacy.damages.reject',
-                'pharmacy.reports.stock',
-                'pharmacy.reports.valuation',
-                'pharmacy.reports.expiring',
-                'pharmacy.reports.export',
-            ]);
-            $this->command->info('Assigned store management permissions to store-manager role');
-        }
-
-        // Accountant role (if exists)
-        $accountantRole = Role::where('name', 'accountant')->first();
-        if ($accountantRole) {
-            $accountantRole->givePermissionTo([
-                'purchase-orders.view',
-                'purchase-orders.approve',
                 'expenses.view',
                 'expenses.create',
                 'expenses.edit',
+                'expenses.view-reports',
+                'stock.view',
+                'stock.transfer',
+            ]);
+            $this->command?->info("Assigned store management permissions to {$storeRole->name} role");
+        }
+
+        // Canonical ACCOUNTS role (and legacy accountant alias if present)
+        foreach (Role::whereIn('name', ['ACCOUNTS', 'accountant'])->get() as $accountantRole) {
+            $accountantRole->givePermissionTo([
+                'purchase-orders.view',
+                'purchase-orders.approve',
+                'purchase-orders.cancel',
+                'expenses.view',
+                'expenses.create',
+                'expenses.edit',
+                'expenses.delete',
                 'expenses.approve',
+                'expenses.reject',
+                'expenses.void',
                 'expenses.view-reports',
                 'stock.view',
             ]);
-            $this->command->info('Assigned accounting permissions to accountant role');
+            $this->command?->info("Assigned accounting/expense permissions to {$accountantRole->name} role");
         }
 
         // Procurement role (if exists)
@@ -208,18 +204,18 @@ class InventoryPermissionsSeeder extends Seeder
                 'store-workbench.view',
                 'stock.view',
             ]);
-            $this->command->info('Assigned procurement permissions to procurement role');
+            $this->command?->info('Assigned procurement permissions to procurement role');
         }
 
         // Nurse role
-        $nurseRole = Role::where('name', 'nurse')->first();
+        $nurseRole = Role::whereIn('name', ['NURSE', 'nurse'])->first();
         if ($nurseRole) {
             $nurseRole->givePermissionTo([
                 'requisitions.view',
                 'requisitions.create',
                 'stock.view',
             ]);
-            $this->command->info('Assigned basic inventory permissions to nurse role');
+            $this->command?->info('Assigned basic inventory permissions to nurse role');
         }
     }
 }

@@ -1088,4 +1088,23 @@ class StoreRequisitionController extends Controller
 
         return '<div class="btn-group">' . implode('', $buttons) . '</div>';
     }
+
+    /**
+     * Product search for requisition create/edit wizards (available to all authenticated staff).
+     */
+    public function searchProducts(Request $request)
+    {
+        return app(PurchaseOrderController::class)->searchProducts($request);
+    }
+
+    /**
+     * Read-only lane policy matrix for requisition wizard banner feedback.
+     */
+    public function laneMatrix()
+    {
+        return response()->json([
+            'success' => true,
+            'matrix' => \App\Models\StoreLanePolicy::buildMatrix(),
+        ]);
+    }
 }

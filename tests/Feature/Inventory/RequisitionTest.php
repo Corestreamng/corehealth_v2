@@ -96,4 +96,52 @@ class RequisitionTest extends TestCase
             $this->assertTrue(true);
         }
     }
+
+    /** @test */
+    public function test_regular_user_can_search_products_and_lane_matrix_in_requisition_wizard()
+    {
+        $nurseRole = \Spatie\Permission\Models\Role::firstOrCreate([
+            'name' => 'NURSE',
+            'guard_name' => 'web',
+        ]);
+
+        $regularUser = User::factory()->create([
+            'status' => 1,
+            'is_admin' => 0,
+        ]);
+        $regularUser->assignRole($nurseRole);
+
+        $store = \App\Models\Store::active()->first()
+            ?? \App\Models\Store::create(['store_name' => 'Central Test Store', 'status' => 1]);
+
+        $createPage = $this->actingAs($regularUser)->get(route('inventory.requisitions.create'));
+        $createPage->assertStatus(200);
+        $createPage->assertSee(route('inventory.requisitions.search-products'), false);
+        $createPage->assertSee(route('inventory.requisitions.lane-matrix'), false);
+        $createPage->assertDontSee(route('inventory.purchase-orders.search-products'), false);
+
+        $searchResponse = $this->actingAs($regularUser)->getJson(
+            route('inventory.requisitions.search-products', [
+                'store_id' => $store->id,
+                'page' => 1,
+                'limit' => 50,
+            ])
+        );
+        $searchResponse->assertStatus(200);
+        $searchResponse->assertHeader('X-Total-Count');
+
+        $laneResponse = $this->actingAs($regularUser)->getJson(route('inventory.requisitions.lane-matrix'));
+        $laneResponse->assertStatus(200)
+            ->assertJson(['success' => true])
+            ->assertJsonStructure(['success', 'matrix']);
+
+        // Confirm PO and Governance admin routes stay protected for non-privileged users
+        $this->actingAs($regularUser)
+            ->getJson(route('inventory.purchase-orders.search-products'))
+            ->assertStatus(403);
+
+        $this->actingAs($regularUser)
+            ->getJson(route('inventory.config.store-governance.lane-matrix'))
+            ->assertStatus(403);
+    }
 }

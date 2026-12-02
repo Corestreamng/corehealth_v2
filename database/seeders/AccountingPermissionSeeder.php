@@ -68,6 +68,28 @@ class AccountingPermissionSeeder extends Seeder
             // Settings & Configuration
             'accounting.settings.view' => 'View accounting settings',
             'accounting.settings.manage' => 'Manage accounting settings',
+
+            // Controller-enforced unprefixed accounting permissions
+            'journal.view' => 'View accounting dashboard',
+            'accounts.view' => 'View chart of accounts',
+            'accounts.create' => 'Create chart of accounts entries',
+            'accounts.edit' => 'Edit chart of accounts entries',
+            'reports.view' => 'View accounting reports',
+            'reports.trial-balance' => 'View trial balance report',
+            'reports.profit-loss' => 'View profit and loss report',
+            'reports.balance-sheet' => 'View balance sheet report',
+            'reports.cash-flow' => 'View cash flow report',
+            'reports.general-ledger' => 'View general ledger report',
+            'reports.account-activity' => 'View account activity report',
+            'reports.daily-audit' => 'View daily audit report',
+            'credit-notes.view' => 'View credit notes',
+            'credit-notes.create' => 'Create credit notes',
+            'credit-notes.edit' => 'Edit credit notes',
+            'credit-notes.approve' => 'Approve/reject credit notes',
+            'credit-notes.apply' => 'Apply credit notes',
+            'periods.view' => 'View fiscal periods',
+            'periods.create' => 'Create fiscal years',
+            'periods.close' => 'Close fiscal periods and years',
         ];
 
         // Create all permissions
@@ -75,7 +97,7 @@ class AccountingPermissionSeeder extends Seeder
             Permission::firstOrCreate(
                 ['name' => $name, 'guard_name' => 'web']
             );
-            $this->command->info("Created permission: {$name}");
+            $this->command?->info("Created permission: {$name}");
         }
 
         // Define role permissions
@@ -163,7 +185,61 @@ class AccountingPermissionSeeder extends Seeder
 
             // Admin - Everything
             'admin' => array_keys($permissions),
+            'ADMIN' => array_keys($permissions),
+            'SUPERADMIN' => array_keys($permissions),
             'super-admin' => array_keys($permissions),
+
+            // Canonical ACCOUNTS role - Full operational accounting access
+            'ACCOUNTS' => [
+                'journal.view',
+                'periods.view',
+                'periods.create',
+                'periods.close',
+                'accounting.journal.view',
+                'accounting.journal.create',
+                'accounting.journal.edit',
+                'accounting.journal.delete',
+                'accounting.journal.submit',
+                'accounting.journal.approve',
+                'accounting.journal.reject',
+                'accounting.journal.post',
+                'accounting.journal.reverse',
+                'accounting.journal.request-edit',
+                'accounts.view',
+                'accounts.create',
+                'accounts.edit',
+                'accounting.accounts.view',
+                'accounting.accounts.create',
+                'accounting.accounts.edit',
+                'accounting.accounts.deactivate',
+                'reports.view',
+                'reports.trial-balance',
+                'reports.profit-loss',
+                'reports.balance-sheet',
+                'reports.cash-flow',
+                'reports.general-ledger',
+                'reports.account-activity',
+                'reports.daily-audit',
+                'accounting.reports.view',
+                'accounting.reports.export',
+                'accounting.reports.drill-down',
+                'credit-notes.view',
+                'credit-notes.create',
+                'credit-notes.edit',
+                'credit-notes.approve',
+                'credit-notes.apply',
+                'accounting.credit-notes.view',
+                'accounting.credit-notes.create',
+                'accounting.credit-notes.approve',
+                'accounting.credit-notes.reject',
+                'accounting.credit-notes.apply',
+                'accounting.periods.view',
+                'accounting.periods.manage',
+                'accounting.periods.close',
+                'accounting.opening-balances.view',
+                'accounting.opening-balances.create',
+                'accounting.settings.view',
+            ],
 
             // Billing Staff - View only for reports
             'billing' => [
@@ -193,15 +269,15 @@ class AccountingPermissionSeeder extends Seeder
                         $role->givePermissionTo($permission);
                     }
                 }
-                $this->command->info("Assigned accounting permissions to {$roleName} role");
+                $this->command?->info("Assigned accounting permissions to {$roleName} role");
             } else {
-                $this->command->warn("Role '{$roleName}' not found, skipping...");
+                $this->command?->warn("Role '{$roleName}' not found, skipping...");
             }
         }
 
         // Clear permission cache
         app()[\Spatie\Permission\PermissionRegistrar::class]->forgetCachedPermissions();
 
-        $this->command->info('Accounting permissions seeded successfully!');
+        $this->command?->info('Accounting permissions seeded successfully!');
     }
 }

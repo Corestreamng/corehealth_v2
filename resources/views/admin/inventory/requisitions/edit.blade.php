@@ -479,7 +479,7 @@ $(document).ready(function() {
         var page = currentPage;
         
         $.ajax({
-            url: '{{ route("inventory.purchase-orders.search-products") }}',
+            url: '{{ route("inventory.requisitions.search-products") }}',
             data: {
                 store_id: sourceStoreId,
                 search: $('#product-search').val(),

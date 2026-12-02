@@ -118,4 +118,33 @@ class StoreLanePolicy extends Model implements Auditable
             // All other pairs are denied by default (no row = denied)
         ];
     }
+
+    /**
+     * Build the full source→destination lane matrix including pairs without an explicit row.
+     */
+    public static function buildMatrix(): array
+    {
+        $policies = self::orderBy('source_role')->orderBy('destination_role')->get();
+        $roles = Store::DISTRIBUTION_ROLES;
+        $matrix = [];
+
+        foreach ($roles as $src) {
+            foreach ($roles as $dst) {
+                if ($src === $dst) {
+                    continue;
+                }
+                $policy = $policies->where('source_role', $src)->where('destination_role', $dst)->first();
+                $matrix[] = [
+                    'source_role' => $src,
+                    'destination_role' => $dst,
+                    'allowed' => $policy?->allowed ?? false,
+                    'requires_approval_level' => $policy?->requires_approval_level ?? 'none',
+                    'notes' => $policy?->notes ?? '',
+                    'id' => $policy?->id,
+                ];
+            }
+        }
+
+        return $matrix;
+    }
 }

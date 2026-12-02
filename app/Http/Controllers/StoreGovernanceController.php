@@ -134,30 +134,7 @@ class StoreGovernanceController extends Controller
     {
         Gate::authorize('store-governance.view');
 
-        $policies = StoreLanePolicy::orderBy('source_role')->orderBy('destination_role')->get();
-
-        // Build a full matrix including pairs with no policy row (denied by default)
-        $roles = Store::DISTRIBUTION_ROLES;
-        $matrix = [];
-
-        foreach ($roles as $src) {
-            foreach ($roles as $dst) {
-                if ($src === $dst) {
-                    continue; // Self-transfer not allowed
-                }
-                $policy = $policies->where('source_role', $src)->where('destination_role', $dst)->first();
-                $matrix[] = [
-                    'source_role' => $src,
-                    'destination_role' => $dst,
-                    'allowed' => $policy?->allowed ?? false,
-                    'requires_approval_level' => $policy?->requires_approval_level ?? 'none',
-                    'notes' => $policy?->notes ?? '',
-                    'id' => $policy?->id,
-                ];
-            }
-        }
-
-        return response()->json(['success' => true, 'matrix' => $matrix]);
+        return response()->json(['success' => true, 'matrix' => StoreLanePolicy::buildMatrix()]);
     }
 
     /**

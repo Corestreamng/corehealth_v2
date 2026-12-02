@@ -71,6 +71,10 @@ Route::middleware(['auth'])->prefix('inventory')->name('inventory.')->group(func
         Route::get('/queue/pending-approval', [StoreRequisitionController::class, 'pendingApproval'])->name('pending-approval');
         Route::get('/queue/pending-fulfillment', [StoreRequisitionController::class, 'pendingFulfillment'])->name('pending-fulfillment');
 
+        // Requisition wizard AJAX lookups (must stay accessible to all authenticated staff)
+        Route::get('/ajax/search-products', [StoreRequisitionController::class, 'searchProducts'])->name('search-products');
+        Route::get('/ajax/lane-matrix', [StoreRequisitionController::class, 'laneMatrix'])->name('lane-matrix');
+
         // My Stock & Utilization
         Route::get('/my-stock', [StockUtilizationController::class, 'index'])->name('my-stock');
         Route::get('/my-stock/products', [StockUtilizationController::class, 'getProducts'])->name('my-stock.products');
