@@ -467,7 +467,7 @@ class StaffController extends Controller
 
         $v = Validator::make($request->all(), $rules);
         if ($v->fails()) {
-            return back()->with('errors', $v->messages()->all())->withInput();
+            return back()->withErrors($v)->withInput();
         } else {
             $user = User::findOrFail($id);
 
@@ -696,7 +696,7 @@ class StaffController extends Controller
         if ($v->fails()) {
             // return Response::json(array('errors' => $v->getMessageBag()->toArray()));
             // Alert::error('Error Title', 'One or more information is needed.');
-            return back()->with('errors', $v->messages()->all())->withInput();
+            return back()->withErrors($v)->withInput();
         } else {
             if ($request->hasFile('filename')) {
                 $path = storage_path('/app/public/image/user/');
@@ -971,7 +971,7 @@ class StaffController extends Controller
 
         $v = Validator::make($request->all(), $rules);
         if ($v->fails()) {
-            return back()->with('errors', $v->messages()->all())->withInput();
+            return back()->withErrors($v)->withInput();
         } else {
             $user = User::findOrFail($id);
 
@@ -1214,7 +1214,7 @@ class StaffController extends Controller
 
         $v = Validator::make($request->all(), $rules);
         if ($v->fails()) {
-            return back()->with('errors', $v->messages()->all())->withInput();
+            return back()->withErrors($v)->withInput();
         } else {
             $user = User::findOrFail($id);
 

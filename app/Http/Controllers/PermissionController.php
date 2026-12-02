@@ -77,7 +77,7 @@ class PermissionController extends Controller
             // return Response::json(array('errors' => $v->getMessageBag()->toArray()));
             Alert::error('Error Title', 'One or more information is needed.');
 
-            return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+            return redirect()->back()->withErrors($v)->withInput();
         } else {
 
             $permission = new Permission();
@@ -140,7 +140,7 @@ class PermissionController extends Controller
             // return Response::json(array('errors' => $v->getMessageBag()->toArray()));
             Alert::error('Error Title', 'One or more information is needed.');
 
-            return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+            return redirect()->back()->withErrors($v)->withInput();
         } else {
 
             $permission = Permission::find($id);

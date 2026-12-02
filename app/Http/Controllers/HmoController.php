@@ -85,7 +85,7 @@ class HmoController extends Controller
                 ];
             $v = Validator::make($request->all(), $rules);
             if ($v->fails()) {
-                return back()->with('errors', $v->messages()->all())->withInput();
+                return back()->withErrors($v)->withInput();
             } else {
 
                 $hmo = new Hmo();
@@ -155,7 +155,7 @@ class HmoController extends Controller
                 ];
             $v = Validator::make($request->all(), $rules);
             if ($v->fails()) {
-                return back()->with('errors', $v->messages()->all())->withInput();
+                return back()->withErrors($v)->withInput();
             } else {
 
                 $hmo->name = $request->name;

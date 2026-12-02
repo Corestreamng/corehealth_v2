@@ -82,7 +82,7 @@ class BedController extends Controller
             ];
             $v = Validator::make($request->all(), $rules);
             if ($v->fails()) {
-                return back()->with('errors', $v->messages()->all())->withInput();
+                return back()->withErrors($v)->withInput();
             } else {
                 DB::beginTransaction();
 
@@ -176,7 +176,7 @@ class BedController extends Controller
             ];
             $v = Validator::make($request->all(), $rules);
             if ($v->fails()) {
-                return back()->with('errors', $v->messages()->all())->withInput();
+                return back()->withErrors($v)->withInput();
             } else {
                 // Get ward name from ward_id if provided
                 $wardName = $request->ward;

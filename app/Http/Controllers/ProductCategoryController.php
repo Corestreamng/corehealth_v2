@@ -29,11 +29,10 @@ class ProductCategoryController extends Controller
                 return $productCat->department ? '<span class="badge badge-pill badge-info">' . e($productCat->department->name) . '</span>' : '<span class="text-muted">Unassigned</span>';
             })
             ->editColumn('status', function ($productCat) {
+                $active = '<span class="badge badge-pill badge-success">Active</span>';
+                $inactive = '<span class="badge badge-pill badge-dark">Inactive</span>';
 
-                $active = '<span class="badge badge-pill badge-success">Active</sapn>';
-                $inactive = '<span class="badge badge-pill badge-dark">Inactive</sapn>';
-
-                return (($productCat->status == 1) ? $inactive : $active);
+                return (($productCat->status == 1) ? $active : $inactive);
             })
             ->addColumn('view', function ($productCat) {
 
@@ -108,9 +107,9 @@ class ProductCategoryController extends Controller
     public function store(Request $request)
     {
         $rules = [
-            'category_name' => 'required',
-            'category_code' => 'required',
-            'category_description' => 'required',
+            'category_name' => 'required|string|max:255',
+            'category_code' => 'required|string|max:255',
+            'category_description' => 'nullable|string|max:255',
             'department_id' => 'nullable|exists:departments,id',
         ];
 
@@ -121,13 +120,14 @@ class ProductCategoryController extends Controller
                 return response()->json(['message' => $v->messages()->first(), 'errors' => $v->errors()], 422);
             }
 
-            return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+            return redirect()->back()->withErrors($v)->withInput();
         } else {
             $category = new ProductCategory();
             $category->category_name = $request->category_name;
             $category->category_code = $request->category_code;
             $category->category_description = $request->category_description;
             $category->department_id = $request->department_id ?: null;
+            $category->status = 1;
 
             if ($category->save()) {
                 $msg = 'The ProductCategory ' . $request->category_name . ' was saved successfully.';
@@ -196,9 +196,9 @@ class ProductCategoryController extends Controller
     public function update(Request $request, $id)
     {
         $rules = [
-            'category_name' => 'required',
-            'category_code' => 'required',
-            'category_description' => 'required',
+            'category_name' => 'required|string|max:255',
+            'category_code' => 'required|string|max:255',
+            'category_description' => 'nullable|string|max:255',
             'department_id' => 'nullable|exists:departments,id',
         ];
 
@@ -209,7 +209,7 @@ class ProductCategoryController extends Controller
                 return response()->json(['message' => $v->messages()->first(), 'errors' => $v->errors()], 422);
             }
 
-            return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+            return redirect()->back()->withErrors($v)->withInput();
         } else {
             $category = ProductCategory::find($id);
             $category->category_name = $request->category_name;

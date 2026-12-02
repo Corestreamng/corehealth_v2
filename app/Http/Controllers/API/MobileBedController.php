@@ -60,7 +60,18 @@ class MobileBedController extends Controller
         $error = $session?->pull('error');
         $message = $session?->pull('message');
         if ($errors || $error) {
-            return response()->json(['success' => false, 'message' => $error ?: (is_array($errors) ? implode(' ', $errors) : (string) $errors)], 422);
+            $errMsg = $error;
+            if (!$errMsg) {
+                if ($errors instanceof \Illuminate\Support\ViewErrorBag || (is_object($errors) && method_exists($errors, 'all'))) {
+                    $errMsg = implode(' ', $errors->all());
+                } elseif (is_array($errors)) {
+                    $errMsg = implode(' ', \Illuminate\Support\Arr::flatten($errors));
+                } else {
+                    $errMsg = (string) $errors;
+                }
+            }
+
+            return response()->json(['success' => false, 'message' => $errMsg], 422);
         }
 
         return response()->json(['success' => true, 'message' => $message ?: 'Saved']);

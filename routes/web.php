@@ -253,18 +253,18 @@ Route::group(['middleware' => ['auth']], function () {
     });
 
     Route::group(['middleware' => ['auth']], function () {
-        // Creating and Listing Permissions
-        Route::resource('products', ProductController::class)->only(['index', 'show', 'edit']);
+        // Creating and Listing Permissions (register `create` before `{product}` show route)
         Route::resource('products', ProductController::class)->only(['create', 'store', 'update', 'destroy'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|PHARMACIST');
+        Route::resource('products', ProductController::class)->only(['index', 'show', 'edit']);
         Route::post('products/{id}/toggle-status', [ProductController::class, 'toggleStatus'])->name('products.toggle-status')->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|PHARMACIST');
         Route::get('product-list', [ProductController::class, 'listProducts'])->name('product-list');
         Route::get('products/{product}/packagings', [ProductController::class, 'getPackagings'])->name('products.packagings');
     });
 
     Route::group(['middleware' => ['auth']], function () {
-        // Creating and Listing Permissions
-        Route::resource('product-category', ProductCategoryController::class)->only(['index', 'show', 'edit']);
+        // Creating and Listing Permissions (register `create` before `{product_category}` show route)
         Route::resource('product-category', ProductCategoryController::class)->only(['create', 'store', 'update', 'destroy'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|PHARMACIST');
+        Route::resource('product-category', ProductCategoryController::class)->only(['index', 'show', 'edit']);
         Route::get('product-category-list', [ProductCategoryController::class, 'listProductCategories'])->name('product-category-list');
         Route::get('listSalesProduct/{id}', [ProductController::class, 'listSalesProduct'])->name('listSalesProduct');
         Route::get('live-search-products', [ProductController::class, 'liveSearchProducts'])->name('live-search-products');
@@ -1013,26 +1013,25 @@ Route::group(['middleware' => ['auth']], function () {
     });
 
     Route::group(['middleware' => ['auth']], function () {
-        // Creating and Listing Permissions
-        Route::resource('stores', StoreController::class)->only(['index', 'show', 'edit']);
+        // Creating and Listing Permissions (register `create` before `{store}` show route)
         Route::resource('stores', StoreController::class)->only(['create', 'store', 'update', 'destroy'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|PHARMACIST');
+        Route::resource('stores', StoreController::class)->only(['index', 'show', 'edit']);
         Route::get('store-list', [StoreController::class, 'listStores'])->name('store-list');
     });
 
     // Supplier routes
     Route::group(['middleware' => ['auth']], function () {
-        Route::resource('suppliers', \App\Http\Controllers\SupplierController::class)->only(['index', 'show', 'edit']);
-        Route::resource('suppliers', \App\Http\Controllers\SupplierController::class)->only(['create', 'store', 'update', 'destroy'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS');
-        Route::get('supplier-list', [\App\Http\Controllers\SupplierController::class, 'listSuppliers'])->name('suppliers.list');
-        Route::get('suppliers-search', [\App\Http\Controllers\SupplierController::class, 'search'])->name('suppliers.search');
-        Route::get('suppliers-export', [\App\Http\Controllers\SupplierController::class, 'export'])->name('suppliers.export');
-
-        // Supplier Reports
+        // Supplier Reports & `create` must precede `{supplier}` show route
         Route::prefix('suppliers/reports')->name('suppliers.reports.')->group(function () {
             Route::get('/', [\App\Http\Controllers\SupplierController::class, 'reports'])->name('index');
             Route::get('/performance', [\App\Http\Controllers\SupplierController::class, 'performanceReport'])->name('performance');
             Route::get('/batches', [\App\Http\Controllers\SupplierController::class, 'batchesReport'])->name('batches');
         });
+        Route::resource('suppliers', \App\Http\Controllers\SupplierController::class)->only(['create', 'store', 'update', 'destroy'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS');
+        Route::resource('suppliers', \App\Http\Controllers\SupplierController::class)->only(['index', 'show', 'edit']);
+        Route::get('supplier-list', [\App\Http\Controllers\SupplierController::class, 'listSuppliers'])->name('suppliers.list');
+        Route::get('suppliers-search', [\App\Http\Controllers\SupplierController::class, 'search'])->name('suppliers.search');
+        Route::get('suppliers-export', [\App\Http\Controllers\SupplierController::class, 'export'])->name('suppliers.export');
     });
 
     Route::group(['middleware' => ['auth']], function () {

@@ -135,7 +135,7 @@ class ServiceController extends Controller
         try {
             $v = validator()->make($request->all(), $rules);
             if ($v->fails()) {
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all());
+                return redirect()->back()->withErrors($v)->withInput();
             }
 
             DB::beginTransaction();
@@ -208,7 +208,7 @@ class ServiceController extends Controller
 
             $v = validator()->make($request->all(), $rules);
             if ($v->fails()) {
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all());
+                return redirect()->back()->withErrors($v)->withInput();
             }
 
             DB::beginTransaction();

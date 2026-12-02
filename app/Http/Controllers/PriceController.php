@@ -95,7 +95,7 @@ class PriceController extends Controller
                 $msg = 'Please cheak Your Inputs .';
 
                 //flash($msg, 'danger');
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+                return redirect()->back()->withErrors($v)->withInput();
             } else {
                 $cheak_half = Product::find($request->products);
                 //dd($cheak_half);
@@ -300,7 +300,7 @@ class PriceController extends Controller
             if ($v->fails()) {
                 $msg = 'Please check your inputs.';
 
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+                return redirect()->back()->withErrors($v)->withInput();
             } else {
                 $cheak_half = Product::find($request->products);
                 $myprice = Price::where('id', '=', $id)->first();

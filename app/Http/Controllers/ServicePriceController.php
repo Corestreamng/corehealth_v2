@@ -75,7 +75,7 @@ class ServicePriceController extends Controller
                 $msg = 'Please cheak Your Inputs .';
 
                 //flash($msg, 'danger');
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+                return redirect()->back()->withErrors($v)->withInput();
             } else {
                 $myprice = new ServicePrice();
                 $myprice->service_id = $request->service_id;
@@ -246,7 +246,7 @@ class ServicePriceController extends Controller
             if ($v->fails()) {
                 $msg = 'Please cheak Your Inputs .';
 
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+                return redirect()->back()->withErrors($v)->withInput();
             } else {
                 $myprice = ServicePrice::find($id);
                 $myprice->cost_price = $request->cost_price;

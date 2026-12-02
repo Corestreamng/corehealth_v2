@@ -104,7 +104,7 @@ class StoreController extends Controller
 
                 }
 
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+                return redirect()->back()->withErrors($v)->withInput();
             } else {
 
                 $store = new Store();
@@ -201,7 +201,7 @@ class StoreController extends Controller
 
                 }
 
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+                return redirect()->back()->withErrors($v)->withInput();
             } else {
 
                 $store = Store::findOrFail($id);

@@ -483,7 +483,7 @@ class PatientController extends Controller
             $v = Validator::make($request->all(), $rules);
 
             if ($v->fails()) {
-                return back()->with('errors', $v->messages()->all())->withInput();
+                return back()->withErrors($v)->withInput();
             } else {
                 if ($request->hasFile('filename')) {
                     $path = storage_path('/app/public/image/user/');
@@ -935,7 +935,7 @@ class PatientController extends Controller
 
             $v = Validator::make($request->all(), $rules);
             if ($v->fails()) {
-                return back()->with('errors', $v->messages()->all())->withInput();
+                return back()->withErrors($v)->withInput();
             } else {
                 DB::beginTransaction();
                 $user = User::findOrFail($patient->user_id);

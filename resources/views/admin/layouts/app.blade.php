@@ -1596,11 +1596,16 @@
                             </div>
                         </div><!-- /.container-fluid -->
                         <div>
-                            @if ($errors->any())
+                            @php
+                                $headerErrors = $errors instanceof \Illuminate\Support\ViewErrorBag
+                                    ? ($errors->any() ? $errors->all() : [])
+                                    : (is_array($errors) ? \Illuminate\Support\Arr::flatten($errors) : []);
+                            @endphp
+                            @if (!empty($headerErrors))
                                 <div class="alert alert-danger alert-dismissible fade show mb-3" style="border-radius: 8px; border-left: 4px solid #dc3545;">
                                     <button type="button" class="close" data-dismiss="alert" aria-hidden="true">×</button>
                                     <ul class="mb-0 pl-3">
-                                        @foreach ($errors->all() as $error)
+                                        @foreach ($headerErrors as $error)
                                             <li>{{ $error }}</li>
                                         @endforeach
                                     </ul>
@@ -1615,12 +1620,17 @@
                     <div class="cloud"></div>
                     <div class="cloud"></div>
                     @else
-                        @if ($errors->any())
+                        @php
+                            $workbenchErrors = $errors instanceof \Illuminate\Support\ViewErrorBag
+                                ? ($errors->any() ? $errors->all() : [])
+                                : (is_array($errors) ? \Illuminate\Support\Arr::flatten($errors) : []);
+                        @endphp
+                        @if (!empty($workbenchErrors))
                             <div class="workbench-alerts-strip px-3 pt-2">
                                 <div class="alert alert-danger alert-dismissible fade show mb-2 py-1 px-3" style="border-radius: 6px; border-left: 4px solid #dc3545; font-size: 0.82rem;">
                                     <button type="button" class="close p-1" data-dismiss="alert" aria-hidden="true">×</button>
                                     <ul class="mb-0 pl-3">
-                                        @foreach ($errors->all() as $error)
+                                        @foreach ($workbenchErrors as $error)
                                             <li>{{ $error }}</li>
                                         @endforeach
                                     </ul>

@@ -385,7 +385,7 @@ class ProductController extends Controller
                     return response()->json(['message' => $v->messages()->first(), 'errors' => $v->errors()], 422);
                 }
 
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+                return redirect()->back()->withErrors($v)->withInput();
             }
 
             DB::beginTransaction();
@@ -553,7 +553,7 @@ class ProductController extends Controller
                     return response()->json(['message' => $v->messages()->first(), 'errors' => $v->errors()], 422);
                 }
 
-                return redirect()->back()->withInput()->with('errors', $v->messages()->all())->withInput();
+                return redirect()->back()->withErrors($v)->withInput();
             }
 
             DB::beginTransaction();
