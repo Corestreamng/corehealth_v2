@@ -14,7 +14,7 @@ class OpsAuditHmoController extends OpsAuditBaseController
     {
         $hmos = \App\Models\Hmo::with('scheme')->orderBy('name')->get()->groupBy(fn ($hmo) => $hmo->scheme ? $hmo->scheme->name : 'Other Schemes');
         $hmoSchemes = \App\Models\HmoScheme::orderBy('name')->pluck('name', 'id');
-        $users = \App\Models\User::role(['SUPERADMIN', 'ADMIN', 'ACCOUNTS', 'BILLER'])->orderBy('firstname')->get()->mapWithKeys(fn ($u) => [$u->id => trim($u->firstname . ' ' . ($u->othername ?? '') . ' ' . $u->surname)]);
+        $users = $this->roleUsersMap(['SUPERADMIN', 'SUPER-ADMIN', 'ADMIN', 'ACCOUNTS', 'BILLER']);
         $banks = \App\Models\Bank::orderBy('name')->pluck('name', 'id'); // Assuming Bank model exists
 
         return view('admin.ops_audit.hmo', compact('hmos', 'hmoSchemes', 'users', 'banks'));

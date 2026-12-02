@@ -13,7 +13,7 @@ class OpsAuditStoreController extends OpsAuditBaseController
     public function index(Request $request)
     {
         $stores = \App\Models\Store::orderBy('store_name')->get()->mapWithKeys(fn ($s) => [$s->id => trim($s->store_name . ' (' . $s->distributionRoleLabel() . ')')]);
-        $users = \App\Models\User::role(['SUPERADMIN', 'ADMIN', 'STORE', 'PHARMACIST'])->orderBy('firstname')->get()->mapWithKeys(fn ($u) => [$u->id => trim($u->firstname . ' ' . ($u->othername ?? '') . ' ' . $u->surname)]);
+        $users = $this->roleUsersMap(['SUPERADMIN', 'SUPER-ADMIN', 'ADMIN', 'STORE', 'PHARMACIST']);
         $suppliers = \App\Models\Supplier::orderBy('company_name')->pluck('company_name', 'id');
         $products = \App\Models\Product::orderBy('product_name')->pluck('product_name', 'id');
 

@@ -17,10 +17,10 @@
     <select name="cashier_id" class="form-select form-select-sm ops-tab-filter" data-tab="{{ $tab }}">
         <option value="">All Cashiers</option>
         @php
-            $cashiers = \App\Models\User::role(['ACCOUNTS', 'BILLER', 'ADMIN', 'SUPERADMIN'])->orderBy('firstname')->get();
+            $cashiers = \App\Http\Controllers\OpsAudit\OpsAuditBaseController::usersForRoleFilter(['ACCOUNTS', 'BILLER', 'ADMIN', 'SUPERADMIN', 'SUPER-ADMIN']);
         @endphp
         @foreach($cashiers as $cashier)
-            <option value="{{ $cashier->id }}">{{ $cashier->firstname }} {{ $cashier->surname }}</option>
+            <option value="{{ $cashier->id }}">{{ trim($cashier->surname . ' ' . $cashier->firstname . ($cashier->othername ? ' ' . $cashier->othername : '')) }}</option>
         @endforeach
     </select>
 </div>

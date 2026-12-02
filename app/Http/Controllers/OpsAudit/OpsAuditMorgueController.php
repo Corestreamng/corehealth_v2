@@ -14,7 +14,7 @@ class OpsAuditMorgueController extends OpsAuditBaseController
     {
         $hmos = \App\Models\Hmo::with('scheme')->orderBy('name')->get()->groupBy(fn ($hmo) => $hmo->scheme ? $hmo->scheme->name : 'Other Schemes');
         $hmoSchemes = \App\Models\HmoScheme::orderBy('name')->pluck('name', 'id');
-        $cashiers = \App\Models\User::role(['SUPERADMIN', 'ADMIN', 'ACCOUNTS', 'BILLER'])->orderBy('firstname')->get()->mapWithKeys(fn ($u) => [$u->id => trim($u->firstname . ' ' . ($u->othername ?? '') . ' ' . $u->surname)]);
+        $cashiers = $this->roleUsersMap(['SUPERADMIN', 'SUPER-ADMIN', 'ADMIN', 'ACCOUNTS', 'BILLER']);
 
         return view('admin.ops_audit.morgue', compact('hmos', 'hmoSchemes', 'cashiers'));
     }

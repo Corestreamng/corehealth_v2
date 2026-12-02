@@ -10,6 +10,36 @@ use Illuminate\Http\Request;
 abstract class OpsAuditBaseController extends Controller
 {
     /**
+     * Resolve users holding any of the given role names without throwing RoleDoesNotExist
+     * when one or more role names are not seeded in a site's roles table.
+     */
+    public static function usersForRoleFilter(array $roles)
+    {
+        $normalized = array_values(array_unique(array_filter(array_map(
+            fn ($role) => strtolower(trim((string) $role)),
+            $roles
+        ))));
+
+        if (empty($normalized)) {
+            return collect();
+        }
+
+        return \App\Models\User::whereHas('roles', function ($q) use ($normalized) {
+            $q->whereIn(\Illuminate\Support\Facades\DB::raw('LOWER(name)'), $normalized);
+        })->orderBy('firstname')->get();
+    }
+
+    /**
+     * Shared `[user_id => full_name]` map for OpsAudit filter dropdowns.
+     */
+    protected function roleUsersMap(array $roles)
+    {
+        return static::usersForRoleFilter($roles)->mapWithKeys(fn ($u) => [
+            $u->id => trim($u->surname . ' ' . $u->firstname . ($u->othername ? ' ' . $u->othername : '')),
+        ]);
+    }
+
+    /**
      * Shared helper to apply date filtering.
      */
     protected function applyDateFilter($query, Request $request, $column = 'created_at')
