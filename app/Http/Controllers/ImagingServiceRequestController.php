@@ -95,8 +95,8 @@ class ImagingServiceRequestController extends Controller
 
                 if ($structuredData) {
                     // Get the service template for generating HTML
-                    $service = \App\Models\Service::find($imagingRequest->service_id);
-                    $template = $service->result_template_v2;
+                    $service = \App\Models\Service::withoutGlobalScope('active')->find($imagingRequest->service_id);
+                    $template = $service?->result_template_v2;
 
                     if ($template && isset($template['parameters'])) {
                         // Calculate status for each parameter and generate HTML

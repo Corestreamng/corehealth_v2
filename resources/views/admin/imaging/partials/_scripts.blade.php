@@ -39,6 +39,7 @@
 <script src="{{ asset('js/clinical-alerts-shared.js') }}"></script>
 <script src="{{ versioned_asset('js/clinical-orders-shared.js') }}"></script>
 @include('admin.partials.invest_res_js', ['resultContext' => 'imaging'])
+@include('admin.partials.bulk_result_entry_js', ['resultContext' => 'imaging'])
 @include('admin.partials.patient_search_js', [
     'search_context' => 'imaging',
     'search_url' => route('imaging.search-patients')

@@ -4,6 +4,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Schema;
 use OwenIt\Auditing\Contracts\Auditable;
 
 class Service extends Model implements Auditable
@@ -21,6 +22,21 @@ class Service extends Model implements Auditable
         static::addGlobalScope('active', function ($builder) {
             $builder->where('status', 1);
         });
+
+        // Enforce /v1-result-templates/manage as the single source of truth for V1 templates.
+        // Row-level services.template always mirrors the linked V1ResultTemplate and cannot be edited directly.
+        static::saving(function (Service $service) {
+            if (!Schema::hasColumn('services', 'v1_result_template_id')) {
+                return;
+            }
+
+            if ($service->v1_result_template_id) {
+                $linked = V1ResultTemplate::find($service->v1_result_template_id);
+                $service->template = ($linked && $linked->is_active) ? $linked->content : null;
+            } else {
+                $service->template = null;
+            }
+        });
     }
 
     protected $fillable = [
@@ -31,6 +47,7 @@ class Service extends Model implements Auditable
         'service_code',
         'price_assign',
         'status',
+        'v1_result_template_id',
         'result_template_v2',
         'is_combo',
         'consult_cycle_duration',
@@ -58,6 +75,80 @@ class Service extends Model implements Auditable
     public function department()
     {
         return $this->belongsTo(Department::class, 'department_id', 'id');
+    }
+
+    /**
+     * Shared V1 result template linked to this service (when not using custom inline HTML).
+     */
+    public function v1ResultTemplate()
+    {
+        return $this->belongsTo(V1ResultTemplate::class, 'v1_result_template_id', 'id');
+    }
+
+    /**
+     * Resolve effective V1 HTML: live linked V1ResultTemplate content when linked, else inline services.template.
+     */
+    public function resolveV1TemplateHtml(): string
+    {
+        if ($this->v1_result_template_id) {
+            $linked = $this->relationLoaded('v1ResultTemplate')
+                ? $this->v1ResultTemplate
+                : $this->v1ResultTemplate()->first();
+
+            return ($linked && $linked->is_active) ? (string) $linked->content : '';
+        }
+
+        if (!Schema::hasColumn('services', 'v1_result_template_id') && is_string($this->template)) {
+            return $this->template;
+        }
+
+        return '';
+    }
+
+    /**
+     * Check whether this service has a V1 WYSIWYG HTML result template.
+     */
+    public function hasV1Template(): bool
+    {
+        return trim($this->resolveV1TemplateHtml()) !== '';
+    }
+
+    /**
+     * Check whether this service has a structured V2 result template.
+     */
+    public function hasV2Template(): bool
+    {
+        return is_array($this->result_template_v2) && !empty($this->result_template_v2['parameters']);
+    }
+
+    /**
+     * Build the result template payload used by Lab and Imaging result entry windows.
+     */
+    public function resolveResultTemplateConfig(): array
+    {
+        $v1Html = $this->resolveV1TemplateHtml();
+        $hasV1 = trim($v1Html) !== '';
+        $hasV2 = $this->hasV2Template();
+        $v2Structure = $hasV2 ? $this->result_template_v2 : null;
+
+        $defaultVersion = $hasV2 ? (int) ($v2Structure['default_version'] ?? 2) : 1;
+        if ($defaultVersion === 1 && !$hasV1 && $hasV2) {
+            $defaultVersion = 2;
+        }
+        if ($defaultVersion !== 1 && $defaultVersion !== 2) {
+            $defaultVersion = $hasV2 ? 2 : 1;
+        }
+
+        return [
+            'id' => $this->id,
+            'name' => $this->service_name,
+            'template_version' => $defaultVersion,
+            'template_body' => $hasV1 ? $v1Html : '',
+            'template_structure' => $v2Structure,
+            'has_v1_template' => $hasV1,
+            'has_v2_template' => $hasV2,
+            'v1_result_template_id' => $this->v1_result_template_id,
+        ];
     }
 
     /**

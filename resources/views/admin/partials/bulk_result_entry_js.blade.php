@@ -20,7 +20,7 @@
     var _bulkDirtyTabs = {};
     var _bulkSavedTabs = {};
     var _bulkRequestData = {};
-    var _bulkV1TemplatesLoaded = false;
+    var _bulkV1TemplatesFetching = false;
     var _bulkV1TemplateData = [];
     var _bulkV2Structures = {};  // idx -> parsed V2 structure
     var _bulkActiveMode = {};    // idx -> '1' or '2' (which mode is currently active)
@@ -153,33 +153,51 @@
                 var $pane = $('#bulk-pane-' + idx);
                 $pane.find('.bulk-pane-loading').hide();
 
-                var isV2 = request.service && request.service.template_version == 2;
                 var hasV2Structure = false;
+                var structure = request.service ? request.service.template_structure : null;
 
-                // Parse & store V2 structure if available
-                if (isV2) {
-                    var structure = request.service.template_structure;
+                // Parse & store V2 structure whenever present on service
+                if (structure) {
                     if (typeof structure === 'string') {
                         try { structure = JSON.parse(structure); } catch(e) { structure = null; }
                     }
-                    if (structure) {
+                    if (structure && Array.isArray(structure.parameters) && structure.parameters.length > 0) {
                         _bulkV2Structures[idx] = structure;
                         hasV2Structure = true;
                     }
                 }
 
+                var hasSavedV2 = false;
+                if (request.result_data) {
+                    try {
+                        var parsedData = typeof request.result_data === 'string' ? JSON.parse(request.result_data) : request.result_data;
+                        hasSavedV2 = parsedData && typeof parsedData === 'object' && Object.keys(parsedData).length > 0;
+                    } catch (e) { hasSavedV2 = false; }
+                }
+                var hasSavedV1 = typeof request.result === 'string' && request.result.trim() !== '';
+
+                var openAsV2 = false;
+                if (hasSavedV2 && hasV2Structure) {
+                    openAsV2 = true;
+                } else if (hasSavedV1 && !hasSavedV2) {
+                    openAsV2 = false;
+                } else {
+                    openAsV2 = hasV2Structure && request.service && Number(request.service.template_version) === 2;
+                }
+
                 // Show/hide version toggle
                 if (hasV2Structure) {
                     $pane.find('.bulk-version-toggle').show();
-                    $('#bulk_toggle_v2_' + idx).prop('checked', true);
-                    _bulkActiveMode[idx] = '2';
+                    $('#bulk_toggle_v2_' + idx).prop('checked', openAsV2);
+                    $('#bulk_toggle_v1_' + idx).prop('checked', !openAsV2);
+                    _bulkActiveMode[idx] = openAsV2 ? '2' : '1';
                 } else {
                     $pane.find('.bulk-version-toggle').hide();
                     $('#bulk_toggle_v1_' + idx).prop('checked', true);
                     _bulkActiveMode[idx] = '1';
                 }
 
-                if (hasV2Structure) {
+                if (openAsV2) {
                     // V2 structured template — hide V1 elements, show V2
                     $pane.find('.bulk-pane-content').hide();
                     $pane.find('.bulk-pane-v2').show();
@@ -322,30 +340,43 @@
     }
 
     function _loadBulkV1Templates() {
-        if (_bulkV1TemplatesLoaded) return;
-        $.get('{{ route("v1-result-templates.list") }}' + '{{ isset($resultContext) ? "?type={$resultContext}" : "" }}', function(response) {
-            if (response.success && response.groups && response.groups.length> 0) {
-                _bulkV1TemplateData = response.groups;
-                _bulkV1TemplatesLoaded = true;
-                // Populate all existing selects
-                _bulkRequests.forEach(function(req, idx) {
-                    _populateBulkTemplateSelect(idx);
-                });
+        if (_bulkV1TemplatesFetching) return;
+        _bulkV1TemplatesFetching = true;
+        $.ajax({
+            url: '{{ route("v1-result-templates.list") }}' + '{{ isset($resultContext) ? "?type={$resultContext}" : "" }}',
+            method: 'GET',
+            cache: false,
+            success: function(response) {
+                if (response && response.success && Array.isArray(response.groups)) {
+                    _bulkV1TemplateData = response.groups;
+                    _bulkRequests.forEach(function(req, idx) {
+                        _populateBulkTemplateSelect(idx);
+                    });
+                }
+            },
+            complete: function() {
+                _bulkV1TemplatesFetching = false;
             }
         });
     }
 
     function _populateBulkTemplateSelect(idx) {
-        if (!_bulkV1TemplatesLoaded) return;
         var $select = $('#bulk-pane-' + idx + ' .bulk-v1-template-select');
-        if ($select.find('optgroup').length> 0) return; // already populated
+        if ($select.length === 0) return;
+
+        $select.find('option:not(:first)').remove();
+        $select.find('optgroup').remove();
+
         _bulkV1TemplateData.forEach(function(group) {
             var $optgroup = $('<optgroup>').attr('label', group.category);
             group.templates.forEach(function(t) {
-                $optgroup.append($('<option>').val(t.id).text(t.name).data('content', t.content));
+                $optgroup.append($('<option>').val(t.id).text(t.name).attr('data-content', t.content));
             });
             $select.append($optgroup);
         });
+
+        $select.val('');
+        $('#bulk-pane-' + idx + ' .bulk-v1-insert-btn').prop('disabled', true);
     }
 
     // Template select change handler
@@ -359,7 +390,7 @@
     $(document).on('click', '.bulk-v1-insert-btn', function() {
         var idx = $(this).data('index');
         var $select = $('#bulk-pane-' + idx + ' .bulk-v1-template-select');
-        var content = $select.find('option:selected').data('content');
+        var content = $select.find('option:selected').attr('data-content') || $select.find('option:selected').data('content');
         if (!content || !_bulkEditors[idx]) return;
 
         var currentContent = _bulkEditors[idx].getData();

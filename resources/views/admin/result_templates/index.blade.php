@@ -83,6 +83,7 @@
                                 <th>Type</th>
                                 <th>Category</th>
                                 <th>Status</th>
+                                <th>Linked</th>
                                 <th>Sort</th>
                                 <th>Created By</th>
                                 <th style="width:120px;">Actions</th>
@@ -108,6 +109,11 @@
 
             <div class="modal-body">
                 <input type="hidden" id="rtId">
+
+                <div id="rtLinkedServicesAlert" class="alert alert-info py-2 px-3 small d-none mb-3">
+                    <i class="mdi mdi-link-variant"></i>
+                    <span id="rtLinkedServicesText"></span>
+                </div>
 
                 {{-- Row 1: name + type --}}
                 <div class="row g-3 mb-3">
@@ -218,14 +224,15 @@ $(document).ready(function () {
         columns: [
             { data: 'DT_RowIndex',   name: 'DT_RowIndex',  orderable: false, searchable: false, width: '40px' },
             { data: 'name',          name: 'name' },
-            { data: 'type_badge',    name: 'template_type', searchable: false },
-            { data: 'category',      name: 'category' },
-            { data: 'status_badge',  name: 'is_active',    searchable: false },
-            { data: 'sort_order',    name: 'sort_order',   width: '60px' },
+            { data: 'type_badge',            name: 'template_type',         searchable: false },
+            { data: 'category',              name: 'category' },
+            { data: 'status_badge',          name: 'is_active',             searchable: false },
+            { data: 'linked_services_badge', name: 'linked_services_badge', orderable: false, searchable: false, className: 'text-center' },
+            { data: 'sort_order',            name: 'sort_order',            width: '60px' },
             { data: 'creator_name',  name: 'creator_name', orderable: false, searchable: false },
             { data: 'actions',       name: 'actions',      orderable: false, searchable: false, className: 'text-center' }
         ],
-        order: [[5, 'asc'], [1, 'asc']],
+        order: [[6, 'asc'], [1, 'asc']],
         pageLength: 25,
         responsive: true,
         drawCallback: function () {
@@ -276,6 +283,7 @@ function openCreateModal() {
     $('#rtSortOrder').val(0);
     $('#rtActive').prop('checked', true);
     $('#rtDescription').val('');
+    $('#rtLinkedServicesAlert').addClass('d-none');
     $('#rtModalTitle').html('<i class="mdi mdi-file-plus-outline"></i> New Result Template');
 
     initEditor('');
@@ -294,6 +302,15 @@ function editTemplate(id) {
             $('#rtSortOrder').val(t.sort_order || 0);
             $('#rtActive').prop('checked', !!t.is_active);
             $('#rtDescription').val(t.description || '');
+            const linkedCount = parseInt(res.linked_services_count || 0, 10);
+            if (linkedCount > 0) {
+                $('#rtLinkedServicesText').text(
+                    'Changes saved here will automatically propagate to ' + linkedCount + ' linked service' + (linkedCount === 1 ? '' : 's') + '.'
+                );
+                $('#rtLinkedServicesAlert').removeClass('d-none');
+            } else {
+                $('#rtLinkedServicesAlert').addClass('d-none');
+            }
             $('#rtModalTitle').html('<i class="mdi mdi-pencil-outline"></i> Edit Template');
 
             initEditor(t.content || '');

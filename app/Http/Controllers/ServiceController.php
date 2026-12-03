@@ -8,6 +8,7 @@ use App\Models\ProcedureDefinition;
 use App\Models\Product;
 use App\Models\Service;
 use App\Models\ServiceCategory;
+use App\Models\V1ResultTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Http\Response;
 use Illuminate\Support\Facades\Auth;
@@ -28,7 +29,7 @@ class ServiceController extends Controller
 
         $query->with(['category' => function ($q) {
             $q->select(['id', 'category_name']);
-        }, 'price']);
+        }, 'price', 'v1ResultTemplate:id,name,content,is_active']);
 
         if ($request->filled('category') && $request->category !== 'all') {
             $query->where('category_id', $request->category);
@@ -48,9 +49,18 @@ class ServiceController extends Controller
 
                 $templateBadge = '';
                 if (in_array($pc->category_id, [2, 6])) {
-                    $templateBadge = !empty($pc->result_template_v2)
-                        ? ' <span class="badge badge-success" style="font-size:0.65rem"><i class="mdi mdi-check"></i> Template</span>'
-                        : ' <span class="badge badge-light text-muted" style="font-size:0.65rem"><i class="mdi mdi-alert-outline"></i> No Template</span>';
+                    $hasV1 = $pc->hasV1Template();
+                    $hasV2 = $pc->hasV2Template();
+                    if ($hasV1 && $hasV2) {
+                        $templateBadge = ' <span class="badge badge-success" style="font-size:0.65rem"><i class="mdi mdi-check-all"></i> V1 + V2 Template</span>';
+                    } elseif ($hasV2) {
+                        $templateBadge = ' <span class="badge badge-success" style="font-size:0.65rem"><i class="mdi mdi-check"></i> V2 Template</span>';
+                    } elseif ($hasV1) {
+                        $v1Label = $pc->v1_result_template_id ? 'V1 Linked' : 'V1 Template';
+                        $templateBadge = ' <span class="badge badge-primary" style="font-size:0.65rem"><i class="mdi mdi-check"></i> ' . $v1Label . '</span>';
+                    } else {
+                        $templateBadge = ' <span class="badge badge-light text-muted" style="font-size:0.65rem"><i class="mdi mdi-alert-outline"></i> No Template</span>';
+                    }
                 }
 
                 $comboBadge = $pc->is_combo ? ' <span class="badge badge-info" style="font-size:0.65rem"><i class="mdi mdi-package-variant"></i> Combo</span>' : '';
@@ -84,9 +94,9 @@ class ServiceController extends Controller
                 $templateBtn = '';
                 if (in_array($pc->category_id, [2, 6])) {
                     $tmplUrl = route('services.build-template', $pc->id);
-                    $hasTemplate = !empty($pc->result_template_v2);
+                    $hasTemplate = $pc->hasV1Template() || $pc->hasV2Template();
                     $tmplIcon = $hasTemplate ? 'mdi-file-document-edit' : 'mdi-file-plus';
-                    $tmplTitle = $hasTemplate ? 'Edit Template' : 'Build Template';
+                    $tmplTitle = $hasTemplate ? 'Edit Templates (V1/V2)' : 'Build Template (V1/V2)';
                     $templateBtn = '<a href="' . $tmplUrl . '" class="dropdown-item"><i class="mdi ' . $tmplIcon . ' mr-1"></i> ' . $tmplTitle . '</a>';
                 }
 
@@ -467,18 +477,97 @@ class ServiceController extends Controller
 
     public function buildTemplate($id)
     {
-        $service = Service::with('category')->findOrFail($id);
+        $service = Service::withoutGlobalScope('active')
+            ->with(['category', 'v1ResultTemplate'])
+            ->findOrFail($id);
+        $resolved = $service->resolveResultTemplateConfig();
 
-        return view('admin.service.template-builder', ['service' => $service, 'template' => $service->result_template_v2]);
+        $presetQuery = V1ResultTemplate::active()
+            ->orderBy('category')
+            ->orderBy('sort_order')
+            ->orderBy('name');
+
+        if ((int) $service->category_id === 2) {
+            $presetQuery->whereIn('template_type', ['lab', 'both']);
+        } elseif ((int) $service->category_id === 6) {
+            $presetQuery->whereIn('template_type', ['imaging', 'both']);
+        }
+
+        $v1Presets = $presetQuery->get(['id', 'name', 'description', 'content', 'category', 'template_type'])
+            ->groupBy('category');
+
+        return view('admin.service.template-builder', [
+            'service' => $service,
+            'template' => $resolved['template_structure'],
+            'v1Template' => $service->resolveV1TemplateHtml(),
+            'linkedTemplateId' => $service->v1_result_template_id,
+            'linkedTemplateName' => $service->v1ResultTemplate?->name,
+            'v1Presets' => $v1Presets,
+            'defaultVersion' => $resolved['template_version'],
+        ]);
     }
 
     public function saveTemplate(Request $request, $id)
     {
-        $service = Service::findOrFail($id);
-        $service->result_template_v2 = $request->template;
+        $service = Service::withoutGlobalScope('active')->findOrFail($id);
+
+        // Legacy V2-only payload fallback (strictly updates result_template_v2; never writes V1 HTML directly)
+        if (
+            $request->has('template')
+            && !$request->has('v1_result_template_id')
+            && !$request->has('template_v2')
+        ) {
+            $legacyTemplate = $request->input('template');
+            $service->result_template_v2 = is_array($legacyTemplate) && !empty($legacyTemplate['parameters'])
+                ? $legacyTemplate
+                : null;
+            $service->save();
+
+            return response()->json(['success' => true]);
+        }
+
+        $validated = $request->validate([
+            'v1_result_template_id' => 'nullable|integer|exists:v1_result_templates,id',
+            'default_version' => 'nullable|in:1,2',
+        ]);
+
+        // V1 templates can ONLY be linked to a V1ResultTemplate (single source of truth at /v1-result-templates/manage).
+        // Row-level services.template is never accepted directly and is synchronized automatically in Service::saving().
+        $linkedId = $validated['v1_result_template_id'] ?? null;
+        $linked = $linkedId ? V1ResultTemplate::findOrFail($linkedId) : null;
+        $hasActiveLinkedV1 = $linked && $linked->is_active;
+
+        $v2Raw = $request->input('template_v2');
+        if (is_string($v2Raw)) {
+            $v2Raw = json_decode($v2Raw, true);
+        }
+
+        $v2Clean = null;
+        if (is_array($v2Raw) && !empty($v2Raw['parameters']) && is_array($v2Raw['parameters'])) {
+            $defaultVersion = (int) ($validated['default_version'] ?? 2);
+            if ($defaultVersion === 1 && !$hasActiveLinkedV1) {
+                $defaultVersion = 2;
+            }
+
+            $v2Raw['default_version'] = $defaultVersion;
+            $v2Clean = $v2Raw;
+        }
+
+        $service->v1_result_template_id = $linked?->id;
+        $service->result_template_v2 = $v2Clean;
         $service->save();
 
-        return response()->json(['success' => true]);
+        $service->unsetRelation('v1ResultTemplate');
+        $resolved = $service->resolveResultTemplateConfig();
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Service templates saved successfully.',
+            'has_v1' => $resolved['has_v1_template'],
+            'has_v2' => $resolved['has_v2_template'],
+            'default_version' => $resolved['template_version'],
+            'v1_result_template_id' => $service->v1_result_template_id,
+        ]);
     }
 
     public function listSalesService(Request $request, $id)

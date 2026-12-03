@@ -85,8 +85,8 @@ class LabServiceRequestController extends Controller
 
                 if ($structuredData) {
                     // Get the service template for generating HTML
-                    $service = Service::find($labRequest->service_id);
-                    $template = $service->result_template_v2;
+                    $service = Service::withoutGlobalScope('active')->find($labRequest->service_id);
+                    $template = $service?->result_template_v2;
 
                     if ($template && isset($template['parameters'])) {
                         // Calculate status for each parameter and generate HTML
@@ -568,13 +568,13 @@ class LabServiceRequestController extends Controller
         return Datatables::of($his)
             ->addIndexColumn()
             ->addColumn('select', function ($h) {
-                $hasV2Template = !empty($h?->service->result_template_v2);
+                $hasV2Template = !empty($h?->service?->result_template_v2['parameters']);
                 $templateV2Json = $hasV2Template ? htmlspecialchars(json_encode($h?->service->result_template_v2), ENT_QUOTES, 'UTF-8') : '';
 
                 $str = "
                     <button type='button' class='btn btn-primary' onclick='setResTempInModal(this)'
                         data-service-name = '" . $h?->service->service_name . "'
-                        data-template = '" . htmlspecialchars($h?->service->template) . "'
+                        data-template = '" . htmlspecialchars($h?->service?->resolveV1TemplateHtml() ?? '') . "'
                         data-template-v2 = '" . $templateV2Json . "'
                         data-id='$h?->id'>
                         Enter Result

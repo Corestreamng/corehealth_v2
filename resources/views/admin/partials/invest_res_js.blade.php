@@ -128,13 +128,13 @@ window.InvestResultEntry = (function() {
         _hasV2Template = false;
         _currentNhmisMapping = null;
 
-        // Parse V2 structure if available
-        if (request.service && request.service.template_version == 2) {
+        // Parse V2 structure whenever present on the service (even if default is V1)
+        if (request.service && request.service.template_structure) {
             let structure = request.service.template_structure;
             if (typeof structure === 'string') {
                 try { structure = JSON.parse(structure); } catch (e) { structure = null; }
             }
-            if (structure) {
+            if (structure && Array.isArray(structure.parameters) && structure.parameters.length > 0) {
                 _currentV2Structure = structure;
                 _hasV2Template = true;
                 if (request.result_data) {
@@ -145,11 +145,20 @@ window.InvestResultEntry = (function() {
             }
         }
 
-        // Show/hide the V1/V2 toggle based on whether a V2 template exists
-        _setupVersionToggle();
+        // Determine entry mode: preserve saved result format when editing, else respect service default
+        const hasSavedV2Data = _currentV2ExistingData && typeof _currentV2ExistingData === 'object' && Object.keys(_currentV2ExistingData).length > 0;
+        const hasSavedV1Text = typeof request.result === 'string' && request.result.trim() !== '';
+        let isV2 = false;
+        if (hasSavedV2Data && _hasV2Template) {
+            isV2 = true;
+        } else if (hasSavedV1Text && !hasSavedV2Data) {
+            isV2 = false;
+        } else {
+            isV2 = _hasV2Template && Boolean(request.service && Number(request.service.template_version) === 2);
+        }
 
-        // Check template version — default to service setting
-        const isV2 = _hasV2Template;
+        // Show/hide the V1/V2 toggle based on whether a V2 template exists
+        _setupVersionToggle(isV2);
 
         if (isV2) {
             _loadV2Template(_currentV2Structure, _currentV2ExistingData);
@@ -173,11 +182,11 @@ window.InvestResultEntry = (function() {
     /**
      * Show/hide the version toggle and set the default selection.
      */
-    function _setupVersionToggle() {
+    function _setupVersionToggle(isV2Active) {
         if (_hasV2Template) {
             $('#template_version_toggle_container').show();
-            // Default to V2 when service has V2 template
-            $('#toggle_v2').prop('checked', true);
+            $('#toggle_v2').prop('checked', !!isV2Active);
+            $('#toggle_v1').prop('checked', !isV2Active);
         } else {
             $('#template_version_toggle_container').hide();
             $('#toggle_v1').prop('checked', true);
@@ -1017,32 +1026,45 @@ function copyResTemplateToField() {
  * When a template is selected, it inserts directly into the CKEditor (no preview).
  */
 (function() {
-    var _v1TemplatesLoaded = false;
+    var _v1TemplatesFetching = false;
     var _v1TemplateData = [];
 
     window._loadV1ResultTemplates = function() {
-        if (_v1TemplatesLoaded) return;
-        $.get('{{ route("v1-result-templates.list") }}' + '{{ isset($resultContext) ? "?type={$resultContext}" : "" }}', function(response) {
-            if (response.success && response.groups && response.groups.length> 0) {
-                _v1TemplateData = response.groups;
-                _v1TemplatesLoaded = true;
-                _populateV1TemplateSelect();
+        if (_v1TemplatesFetching) return;
+        _v1TemplatesFetching = true;
+        $.ajax({
+            url: '{{ route("v1-result-templates.list") }}' + '{{ isset($resultContext) ? "?type={$resultContext}" : "" }}',
+            method: 'GET',
+            cache: false,
+            success: function(response) {
+                if (response && response.success && Array.isArray(response.groups)) {
+                    _v1TemplateData = response.groups;
+                    _populateV1TemplateSelect();
+                }
+            },
+            error: function() {
+                console.error('Failed to load V1 result templates');
+            },
+            complete: function() {
+                _v1TemplatesFetching = false;
             }
-        }).fail(function() {
-            console.error('Failed to load V1 result templates');
         });
     };
 
+    function _escapeHtml(str) {
+        return $('<div>').text(str == null ? '' : String(str)).html();
+    }
+
     function _populateV1TemplateSelect() {
         var $select = $('#v1_result_template_select');
-        
+
         if ($.fn.select2 && $select.hasClass("select2-hidden-accessible")) {
             $select.select2('destroy');
         }
 
         $select.find('option:not(:first)').remove();
         $select.find('optgroup').remove();
-        
+
         _v1TemplateData.forEach(function(group) {
             var $optgroup = $('<optgroup>').attr('label', group.category);
             group.templates.forEach(function(t) {
@@ -1051,6 +1073,9 @@ function copyResTemplateToField() {
             });
             $select.append($optgroup);
         });
+
+        $select.val('');
+        $('#v1_insert_template_btn').prop('disabled', true);
 
         if ($.fn.select2) {
             $select.select2({
@@ -1116,7 +1141,7 @@ function copyResTemplateToField() {
         }
         var desc = $(template.element).attr('data-description') || 'No description available';
         var $result = $(
-            '<div><strong>' + template.text + '</strong></div><div style="font-size: 0.85em; color: #6c757d;">' + desc + '</div>'
+            '<div><strong>' + _escapeHtml(template.text) + '</strong></div><div style="font-size: 0.85em; color: #6c757d;">' + _escapeHtml(desc) + '</div>'
         );
         return $result;
     }

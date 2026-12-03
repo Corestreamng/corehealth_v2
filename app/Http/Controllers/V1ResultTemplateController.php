@@ -2,10 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Service;
 use App\Models\V1ResultTemplate;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Schema;
 use Yajra\DataTables\Facades\DataTables;
 
 class V1ResultTemplateController extends Controller
@@ -67,7 +69,12 @@ class V1ResultTemplateController extends Controller
      */
     public function dtData(Request $request)
     {
+        $hasLinkColumn = Schema::hasColumn('services', 'v1_result_template_id');
         $query = V1ResultTemplate::query()->with('creator:id,firstname,surname,othername');
+
+        if ($hasLinkColumn) {
+            $query->withCount(['services' => fn ($q) => $q->withoutGlobalScope('active')]);
+        }
 
         if ($request->filled('filter_type')) {
             $query->where('template_type', $request->filter_type);
@@ -98,8 +105,21 @@ class V1ResultTemplateController extends Controller
                     ? '<span class="badge bg-success">Active</span>'
                     : '<span class="badge bg-secondary">Inactive</span>';
             })
+            ->addColumn('linked_services_badge', function ($row) use ($hasLinkColumn) {
+                $count = $hasLinkColumn ? (int) ($row->services_count ?? 0) : 0;
+
+                return $count > 0
+                    ? "<span class='badge bg-info text-dark'>{$count} service" . ($count === 1 ? '' : 's') . "</span>"
+                    : '<span class="text-muted small">0</span>';
+            })
             ->addColumn('creator_name', function ($row) {
-                return $row->creator ? $row->creator->name : '—';
+                if (!$row->creator) {
+                    return '—';
+                }
+
+                $fullName = trim($row->creator->surname . ' ' . $row->creator->firstname . ($row->creator->othername ? ' ' . $row->creator->othername : ''));
+
+                return $fullName !== '' ? e($fullName) : '—';
             })
             ->addColumn('actions', function ($row) {
                 $edit = "<button class='btn btn-sm btn-warning me-1' title='Edit' onclick='editTemplate({$row->id})'><i class='mdi mdi-pencil'></i></button>";
@@ -110,7 +130,7 @@ class V1ResultTemplateController extends Controller
 
                 return $edit . $toggle . $del;
             })
-            ->rawColumns(['type_badge', 'status_badge', 'actions'])
+            ->rawColumns(['type_badge', 'status_badge', 'linked_services_badge', 'actions'])
             ->make(true);
     }
 
@@ -154,14 +174,19 @@ class V1ResultTemplateController extends Controller
      */
     public function show(V1ResultTemplate $v1_result_template)
     {
+        $linkedCount = Schema::hasColumn('services', 'v1_result_template_id')
+            ? Service::withoutGlobalScope('active')->where('v1_result_template_id', $v1_result_template->id)->count()
+            : 0;
+
         return response()->json([
             'success' => true,
             'template' => $v1_result_template,
+            'linked_services_count' => $linkedCount,
         ]);
     }
 
     /**
-     * Update an existing V1 result template.
+     * Update an existing V1 result template and propagate to linked services.
      */
     public function update(Request $request, V1ResultTemplate $v1_result_template)
     {
@@ -176,12 +201,25 @@ class V1ResultTemplateController extends Controller
                 'is_active' => 'nullable|boolean',
             ]);
 
+            $validated['category'] = $validated['category'] ?? 'General';
+            $validated['sort_order'] = $validated['sort_order'] ?? 0;
+            $validated['is_active'] = array_key_exists('is_active', $validated) && $validated['is_active'] !== null
+                ? (bool) $validated['is_active']
+                : $v1_result_template->is_active;
+
             $v1_result_template->update($validated);
+            $syncedCount = $this->countLinkedServices($v1_result_template);
+
+            $message = 'Template updated successfully.';
+            if ($syncedCount > 0) {
+                $message .= " Propagated to {$syncedCount} linked service" . ($syncedCount === 1 ? '' : 's') . '.';
+            }
 
             return response()->json([
                 'success' => true,
-                'message' => 'Template updated successfully.',
+                'message' => $message,
                 'template' => $v1_result_template,
+                'synced_services_count' => $syncedCount,
             ]);
         } catch (\Exception $e) {
             Log::error('V1ResultTemplate update failed: ' . $e->getMessage());
@@ -191,17 +229,24 @@ class V1ResultTemplateController extends Controller
     }
 
     /**
-     * Toggle a template's active status.
+     * Toggle a template's active status and propagate to linked services.
      */
     public function toggle(V1ResultTemplate $v1_result_template)
     {
         try {
             $v1_result_template->is_active = !$v1_result_template->is_active;
             $v1_result_template->save();
+            $syncedCount = $this->countLinkedServices($v1_result_template);
+
+            $message = 'Template ' . ($v1_result_template->is_active ? 'activated' : 'deactivated') . ' successfully.';
+            if ($syncedCount > 0) {
+                $message .= " Updated {$syncedCount} linked service" . ($syncedCount === 1 ? '' : 's') . '.';
+            }
 
             return response()->json([
                 'success' => true,
-                'message' => 'Template ' . ($v1_result_template->is_active ? 'activated' : 'deactivated') . ' successfully.',
+                'message' => $message,
+                'synced_services_count' => $syncedCount,
             ]);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => 'Failed to toggle template: ' . $e->getMessage()], 500);
@@ -209,7 +254,7 @@ class V1ResultTemplateController extends Controller
     }
 
     /**
-     * Delete a V1 result template.
+     * Delete a V1 result template and detach linked services.
      */
     public function destroy(V1ResultTemplate $v1_result_template)
     {
@@ -220,5 +265,19 @@ class V1ResultTemplateController extends Controller
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => 'Failed to delete template: ' . $e->getMessage()], 500);
         }
+    }
+
+    /**
+     * Count services linked to the given shared template (synced automatically on model save).
+     */
+    protected function countLinkedServices(V1ResultTemplate $template): int
+    {
+        if (!Schema::hasColumn('services', 'v1_result_template_id')) {
+            return 0;
+        }
+
+        return Service::withoutGlobalScope('active')
+            ->where('v1_result_template_id', $template->id)
+            ->count();
     }
 }

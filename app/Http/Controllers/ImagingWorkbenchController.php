@@ -736,10 +736,25 @@ class ImagingWorkbenchController extends Controller
     public function getImagingRequest($id)
     {
         try {
-            $request = ImagingServiceRequest::with(['service', 'patient.user', 'doctor', 'resultBy'])
-                ->findOrFail($id);
+            $request = ImagingServiceRequest::with([
+                'service' => fn ($q) => $q->withoutGlobalScope('active')->with('v1ResultTemplate'),
+                'patient.user',
+                'doctor',
+                'resultBy',
+            ])->findOrFail($id);
 
             $serviceId = $request->service_id ?? ($request->productOrServiceRequest?->service_id ?? ($request->service->id ?? null));
+            $serviceConfig = $request->service
+                ? $request->service->resolveResultTemplateConfig()
+                : [
+                    'id' => $serviceId,
+                    'name' => $request->service_name,
+                    'template_version' => 1,
+                    'template_body' => '',
+                    'template_structure' => null,
+                    'has_v1_template' => false,
+                    'has_v2_template' => false,
+                ];
 
             return response()->json([
                 'id' => $request->id,
@@ -754,13 +769,7 @@ class ImagingWorkbenchController extends Controller
                         'surname' => $request->patient->user->surname ?? 'N/A',
                     ],
                 ],
-                'service' => [
-                    'id' => $serviceId,
-                    'name' => $request->service_name,
-                    'template_version' => !empty($request->service->result_template_v2) ? 2 : 1,
-                    'template_body' => $request->service->template ?? '',
-                    'template_structure' => $request->service->result_template_v2 ?? null,
-                ],
+                'service' => $serviceConfig,
                 'status' => $request->status,
                 'result' => $request->result,
                 'result_data' => $request->result_data,
@@ -909,8 +918,8 @@ class ImagingWorkbenchController extends Controller
                 $structuredData = json_decode($request->invest_res_template_data, true);
 
                 if ($structuredData) {
-                    $service = Service::find($imagingRequest->service_id);
-                    $template = $service->result_template_v2;
+                    $service = Service::withoutGlobalScope('active')->find($imagingRequest->service_id);
+                    $template = $service?->result_template_v2;
 
                     if ($template && isset($template['parameters'])) {
                         $enhancedData = [];
