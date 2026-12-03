@@ -400,7 +400,7 @@
                         </form>
                     @endif
 
-                    <a href="{{ route('accounting.bank-reconciliation.export', $reconciliation) }}" class="btn btn-outline-info">
+                    <a href="{{ route('accounting.bank-reconciliation.export.pdf', $reconciliation) }}" class="btn btn-outline-info">
                         <i class="mdi mdi-download mr-1"></i> Export PDF
                     </a>
                 </div>

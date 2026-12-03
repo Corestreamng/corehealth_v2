@@ -786,6 +786,8 @@ class KpiController extends Controller
             ->orderBy('display_order')
             ->get();
 
+        $kpisByCategory = $allKpis->groupBy('category');
+
         // Get user's current configuration
         $userConfig = DB::table('dashboard_configs')
             ->where('user_id', Auth::id())
@@ -793,10 +795,49 @@ class KpiController extends Controller
             ->first();
 
         if (request()->expectsJson()) {
-            return response()->json(compact('allKpis', 'userConfig'));
+            return response()->json(compact('allKpis', 'kpisByCategory', 'userConfig'));
         }
 
-        return view('accounting.kpi.configure', compact('allKpis', 'userConfig'));
+        return view('accounting.kpi.configure', compact('allKpis', 'kpisByCategory', 'userConfig'));
+    }
+
+    /**
+     * Save dashboard KPI configuration.
+     */
+    public function saveConfig(Request $request)
+    {
+        $kpisInput = $request->input('kpis', []);
+        $allowedChartTypes = ['gauge', 'line', 'bar', 'number'];
+
+        DB::transaction(function () use ($kpisInput, $allowedChartTypes) {
+            $activeKpiIds = DB::table('financial_kpis')
+                ->where('is_active', true)
+                ->pluck('id');
+
+            foreach ($activeKpiIds as $kpiId) {
+                $settings = $kpisInput[$kpiId] ?? [];
+                $chartType = $settings['chart_type'] ?? 'gauge';
+
+                DB::table('financial_kpis')
+                    ->where('id', $kpiId)
+                    ->update([
+                        'show_on_dashboard' => !empty($settings['show_on_dashboard']),
+                        'display_order' => max(0, (int) ($settings['display_order'] ?? 0)),
+                        'chart_type' => in_array($chartType, $allowedChartTypes, true) ? $chartType : 'gauge',
+                        'updated_at' => now(),
+                    ]);
+            }
+        });
+
+        if ($request->ajax() || $request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => 'Configuration saved successfully.',
+            ]);
+        }
+
+        return redirect()->route('accounting.kpi.dashboard')
+            ->with('success', 'KPI dashboard configuration saved.');
     }
 
     /**

@@ -184,7 +184,7 @@ class CashFlowForecastController extends Controller
 
         if ($request->input('search.value')) {
             $search = $request->input('search.value');
-            $query->where('name', 'like', "%{$search}%");
+            $query->where('forecast_name', 'like', "%{$search}%");
         }
 
         $totalRecords = CashFlowForecast::count();
@@ -193,7 +193,7 @@ class CashFlowForecastController extends Controller
         // Ordering
         $orderColumn = $request->order[0]['column'] ?? 0;
         $orderDir = $request->order[0]['dir'] ?? 'desc';
-        $columns = ['id', 'name', 'start_date', 'end_date', 'status', 'created_at'];
+        $columns = ['id', 'forecast_name', 'start_date', 'end_date', 'status', 'created_at'];
 
         if (isset($columns[$orderColumn])) {
             $query->orderBy($columns[$orderColumn], $orderDir);
@@ -212,15 +212,18 @@ class CashFlowForecastController extends Controller
             ];
 
             $periodCount = $forecast->periods()->count();
+            $creatorName = $forecast->creator
+                ? trim($forecast->creator->surname . ' ' . $forecast->creator->firstname . ($forecast->creator->othername ? ' ' . $forecast->creator->othername : ''))
+                : 'System';
 
             return [
                 'id' => $forecast->id,
-                'name' => $forecast->name,
+                'name' => $forecast->forecast_name,
                 'start_date' => Carbon::parse($forecast->start_date)->format('M d, Y'),
                 'end_date' => Carbon::parse($forecast->end_date)->format('M d, Y'),
                 'periods' => $periodCount . ' periods',
                 'status' => '<span class="badge badge-' . ($statusColors[$forecast->status] ?? 'secondary') . '">' . ucfirst($forecast->status) . '</span>',
-                'created_by' => $forecast->creator->name ?? 'System',
+                'created_by' => $creatorName !== '' ? $creatorName : 'System',
                 'created_at' => $forecast->created_at->format('M d, Y'),
                 'actions' => $this->getActionButtons($forecast),
             ];

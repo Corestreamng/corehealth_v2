@@ -42,7 +42,7 @@ class OpeningBalanceController extends Controller
 
         // Get accounts with opening balances grouped by class
         $classes = AccountClass::with([
-            'accountGroups.accounts' => function ($query) use ($selectedYear) {
+            'groups.accounts' => function ($query) use ($selectedYear) {
                 $query->orderBy('code');
             },
         ])
@@ -65,14 +65,14 @@ class OpeningBalanceController extends Controller
                 ->whereIn('status', \App\Models\Accounting\JournalEntry::LEDGER_STATUSES)
                 ->pluck('id');
 
-            $stats['accounts_with_opening'] = JournalLine::whereIn('journal_entry_id', $openingEntries)
+            $stats['accounts_with_opening'] = JournalEntryLine::whereIn('journal_entry_id', $openingEntries)
                 ->distinct('account_id')
                 ->count('account_id');
 
-            $debitSum = JournalLine::whereIn('journal_entry_id', $openingEntries)
-                ->sum('debit_amount');
-            $creditSum = JournalLine::whereIn('journal_entry_id', $openingEntries)
-                ->sum('credit_amount');
+            $debitSum = JournalEntryLine::whereIn('journal_entry_id', $openingEntries)
+                ->sum('debit');
+            $creditSum = JournalEntryLine::whereIn('journal_entry_id', $openingEntries)
+                ->sum('credit');
 
             $stats['total_debit'] = $debitSum;
             $stats['total_credit'] = $creditSum;

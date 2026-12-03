@@ -330,16 +330,20 @@ class ChartOfAccountsController extends Controller
     {
         $request->validate([
             'account_class_id' => 'required|exists:account_classes,id',
-            'group_code' => 'required|string|max:10|unique:account_groups,group_code',
+            'group_code' => 'required|string|max:10|unique:account_groups,code',
             'name' => 'required|string|max:100',
             'description' => 'nullable|string|max:500',
+            'display_order' => 'nullable|integer|min:0',
         ]);
+
+        $nextOrder = (int) AccountGroup::where('account_class_id', $request->account_class_id)->max('display_order') + 1;
 
         $group = AccountGroup::create([
             'account_class_id' => $request->account_class_id,
-            'group_code' => $request->group_code,
+            'code' => $request->group_code,
             'name' => $request->name,
             'description' => $request->description,
+            'display_order' => $request->input('display_order', $nextOrder),
         ]);
 
         return redirect()->route('accounting.chart-of-accounts.index')
@@ -355,12 +359,17 @@ class ChartOfAccountsController extends Controller
 
         $request->validate([
             'account_class_id' => 'required|exists:account_classes,id',
-            'group_code' => "required|string|max:10|unique:account_groups,group_code,{$id}",
+            'group_code' => "required|string|max:10|unique:account_groups,code,{$id}",
             'name' => 'required|string|max:100',
             'description' => 'nullable|string|max:500',
         ]);
 
-        $group->update($request->only(['account_class_id', 'group_code', 'name', 'description']));
+        $group->update([
+            'account_class_id' => $request->account_class_id,
+            'code' => $request->group_code,
+            'name' => $request->name,
+            'description' => $request->description,
+        ]);
 
         return redirect()->route('accounting.chart-of-accounts.index')
             ->with('success', 'Account group updated.');
@@ -448,7 +457,7 @@ class ChartOfAccountsController extends Controller
             });
         }
 
-        $accounts = $query->orderBy('account_code')
+        $accounts = $query->orderBy('code')
             ->limit(50)
             ->get()
             ->map(function ($account) {
