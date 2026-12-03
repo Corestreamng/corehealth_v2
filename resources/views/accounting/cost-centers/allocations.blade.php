@@ -69,12 +69,12 @@
 <div class="container-fluid">
     @include('accounting.partials.breadcrumb', [
         'items' => [
-            ['name' => 'Cost Centers', 'url' => route('accounting.cost-centers.index')],
-            ['name' => 'Allocations', 'url' => null]
+            ['label' => 'Cost Centers', 'url' => route('accounting.cost-centers.index')],
+            ['label' => 'Allocations', 'url' => null]
         ]
     ])
 
-    @if($stats['total_allocations'] === 0 && $recentAllocations->isEmpty())
+    @if(!\Illuminate\Support\Facades\Schema::hasTable('cost_allocations'))
     <div class="alert alert-info alert-dismissible fade show">
         <i class="mdi mdi-information mr-2"></i>
         <strong>Feature Coming Soon:</strong> The cost allocations feature is currently being set up. The database table will be created in the next system update.

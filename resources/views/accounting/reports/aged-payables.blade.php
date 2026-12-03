@@ -641,7 +641,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('/plugins/dataT/datatables.js') }}" defer></script>
 <script>
 $(document).ready(function() {
     // Initialize DataTables only if there's actual data (not just the empty state row)

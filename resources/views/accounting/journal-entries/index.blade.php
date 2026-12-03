@@ -285,7 +285,6 @@
 @endpush
 
 @push('scripts')
-<script src="{{ asset('/plugins/dataT/datatables.js') }}" defer></script>
 <script>
 var selectedEntries = [];
 

@@ -602,6 +602,20 @@ class CostCenterController extends Controller
 
         $fiscalYears = FiscalYear::orderByDesc('start_date')->get();
 
+        // Compute actual expense spend per calendar/fiscal year for this cost center
+        $budgetActuals = JournalEntryLine::where('journal_entry_lines.cost_center_id', $costCenter->id)
+            ->join('journal_entries', 'journal_entry_lines.journal_entry_id', '=', 'journal_entries.id')
+            ->join('accounts', 'journal_entry_lines.account_id', '=', 'accounts.id')
+            ->join('account_groups', 'accounts.account_group_id', '=', 'account_groups.id')
+            ->join('account_classes', 'account_groups.account_class_id', '=', 'account_classes.id')
+            ->whereIn('journal_entries.status', \App\Models\Accounting\JournalEntry::LEDGER_STATUSES)
+            ->where('account_classes.name', 'EXPENSE')
+            ->selectRaw('YEAR(journal_entries.entry_date) as fiscal_year, SUM(journal_entry_lines.debit) as actual_spent')
+            ->groupByRaw('YEAR(journal_entries.entry_date)')
+            ->pluck('actual_spent', 'fiscal_year')
+            ->map(fn ($amount) => (float) $amount)
+            ->toArray();
+
         // Get all accounts grouped by account group for budget allocation
         $accounts = Account::with('accountGroup')
             ->whereHas('accountGroup')
@@ -610,10 +624,10 @@ class CostCenterController extends Controller
             ->groupBy(fn ($account) => $account->accountGroup ? $account->accountGroup->name : 'Uncategorized');
 
         if (request()->expectsJson()) {
-            return response()->json(compact('costCenter', 'budgets', 'fiscalYears', 'accounts'));
+            return response()->json(compact('costCenter', 'budgets', 'fiscalYears', 'accounts', 'budgetActuals'));
         }
 
-        return view('accounting.cost-centers.budgets', compact('costCenter', 'budgets', 'fiscalYears', 'accounts'));
+        return view('accounting.cost-centers.budgets', compact('costCenter', 'budgets', 'fiscalYears', 'accounts', 'budgetActuals'));
     }
 
     /**
@@ -814,7 +828,7 @@ class CostCenterController extends Controller
     public function exportPdf(Request $request)
     {
         $costCenters = CostCenter::with(['department', 'manager'])
-            ->when($request->type, fn ($q, $type) => $q->where('type', $type))
+            ->when($request->center_type ?: $request->type, fn ($q, $type) => $q->where('center_type', $type))
             ->when($request->is_active !== null, fn ($q) => $q->where('is_active', $request->is_active))
             ->orderBy('code')
             ->get();
@@ -836,7 +850,7 @@ class CostCenterController extends Controller
     public function exportExcel(Request $request)
     {
         $costCenters = CostCenter::with(['department', 'manager'])
-            ->when($request->type, fn ($q, $type) => $q->where('type', $type))
+            ->when($request->center_type ?: $request->type, fn ($q, $type) => $q->where('center_type', $type))
             ->when($request->is_active !== null, fn ($q) => $q->where('is_active', $request->is_active))
             ->orderBy('code')
             ->get();

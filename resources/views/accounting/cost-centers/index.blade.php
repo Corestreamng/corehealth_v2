@@ -148,9 +148,9 @@
                     <a href="{{ route('accounting.cost-centers.create') }}" class="btn btn-primary">
                         <i class="mdi mdi-plus mr-1"></i> Add Cost Center
                     </a>
-                    {{-- <a href="{{ route('accounting.cost-centers.allocations.index') }}" class="btn btn-outline-info ml-2">
+                    <a href="{{ route('accounting.cost-centers.allocations.index') }}" class="btn btn-outline-info ml-2">
                         <i class="mdi mdi-arrow-split-vertical mr-1"></i> Allocations
-                    </a> --}}
+                    </a>
                 </div>
                 <div class="btn-group">
                     <a href="{{ route('accounting.cost-centers.export.pdf', request()->query()) }}" class="btn btn-danger">
@@ -285,7 +285,6 @@
 @endsection
 
 @push('scripts')
-<script src="{{ asset('/plugins/dataT/datatables.js') }}" defer></script>
 <script>
 $(document).ready(function() {
     var table = $('#cost-centers-table').DataTable({
