@@ -44,6 +44,16 @@ flowchart TD
 
 ---
 
+## Billing at ordering (optional)
+
+**Where to click:** *Hospital Configuration* → *Order Billing* → **Prescriptions Require Billing**, then **Save Configuration**.
+
+![Order Billing switches in Hospital Configuration](/images/workbenches/hospital-config-order-billing.png)
+
+- **On (default):** the pharmacist sets the quantity and bills each prescription.
+- **Off:** the prescriber sets the quantity in packs (for example 2 Boxes + 3 Strips). The prescription is billed when ordered and lands directly in **Dispense**. A prescription sent without a quantity stays with the pharmacist to set it.
+- **Payment still comes first:** unpaid items and HMO items awaiting validation cannot be dispensed.
+
 ## Dismissed prescriptions (trash and restore)
 Select items in a stage and press **Dismiss**: you may type a **reason** (recorded with who dismissed it and when). Dispensed items cannot be dismissed. Dismissed items leave the queue and sit in the **Dismissed** panel (the round bin button at the bottom right): search by patient, file number or product, tick **Only the selected patient**, page through the list, and press **Restore**. A restored prescription returns to the stage it was at: billed items wait to be dispensed, unbilled items wait to be billed.
 

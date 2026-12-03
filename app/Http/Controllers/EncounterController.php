@@ -5410,7 +5410,7 @@ class EncounterController extends Controller
     {
         try {
             $request->validate(['product_id' => 'required']);
-            $extra = [];
+            $extra = $this->prescribedQuantityInput($request);
             if ($request->has('treatment_plan_id')) {
                 $extra['treatment_plan_id'] = $request->input('treatment_plan_id');
                 $extra['treatment_plan_name'] = $request->input('treatment_plan_name');
@@ -5426,7 +5426,7 @@ class EncounterController extends Controller
             return response()->json([
                 'success' => true,
                 'id' => $presc->id,
-                'item' => ['id' => $presc->id, 'product_id' => $presc->product_id, 'dose' => $presc->dose, 'created_at' => $presc->created_at],
+                'item' => ['id' => $presc->id, 'product_id' => $presc->product_id, 'dose' => $presc->dose, 'qty' => $presc->qty, 'packaging_breakdown' => $presc->packaging_breakdown, 'status' => $presc->status, 'created_at' => $presc->created_at],
                 'message' => 'Prescription added',
             ]);
         } catch (\Exception $e) {

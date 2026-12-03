@@ -706,61 +706,8 @@ class LabWorkbenchController extends Controller
                     continue;
                 }
 
-                // Reuse existing ProductOrServiceRequest created at reception when available.
-                // Only create a new billing record if none exists.
-                $billReq = null;
-                if (!empty($labRequest->service_request_id)) {
-                    $billReq = ProductOrServiceRequest::find($labRequest->service_request_id);
-                }
-
-                if (!$billReq) {
-                    $billReq = new ProductOrServiceRequest();
-                    $billReq->user_id = $labRequest->patient->user_id;
-                    $billReq->staff_user_id = Auth::id();
-                    $billReq->service_id = $labRequest->service_id;
-
-                    // Apply HMO tariff if patient has HMO
-                    try {
-                        $hmoData = HmoHelper::applyHmoTariff(
-                            $labRequest->patient_id,
-                            null,
-                            $labRequest->service_id
-                        );
-                        if ($hmoData) {
-                            $billReq->payable_amount = $hmoData['payable_amount'];
-                            $billReq->claims_amount = $hmoData['claims_amount'];
-                            $billReq->coverage_mode = $hmoData['coverage_mode'];
-                            $billReq->validation_status = $hmoData['validation_status'];
-                        } else {
-                            // Private patient - standard pricing
-                            $service = \App\Models\Service::with('price')->find($labRequest->service_id);
-                            $billReq->payable_amount = $service->price->sale_price ?? 0;
-                        }
-                    } catch (\Exception $e) {
-                        // Fall back to standard price if HMO tariff is missing
-                        $service = \App\Models\Service::with('price')->find($labRequest->service_id);
-                        $billReq->payable_amount = $service->price->sale_price ?? 0;
-                        $billReq->claims_amount = 0;
-                        $billReq->coverage_mode = null;
-
-                        \Illuminate\Support\Facades\Log::warning('HMO tariff not found for service in lab auto-billing, falling back to standard price', [
-                            'patient_id' => $labRequest->patient_id,
-                            'service_id' => $labRequest->service_id,
-                            'error' => $e->getMessage(),
-                        ]);
-                    }
-
-                    $billReq->save();
-                }
-
-                // Update lab request status to billed (2)
-                $labRequest->update([
-                    'status' => 2,
-                    'billed_by' => Auth::id(),
-                    'billed_date' => now(),
-                    'self_perform_intent' => true,
-                    'service_request_id' => $billReq->id,
-                ]);
+                // Shared with auto-billing at ordering (ClinicalOrdersTrait) when billing is switched off.
+                app(\App\Services\ClinicalOrderBillingService::class)->billServiceRequest($labRequest, Auth::id());
 
                 // Log audit
                 $this->logAudit($labRequest->id, 'billing', 'Lab request billed');

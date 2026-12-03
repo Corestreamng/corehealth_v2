@@ -12,6 +12,8 @@ window.WORKBENCH_CONFIG = {
     investigationCategoryId: {{ (int) (appsettings('investigation_category_id', 2) ?: 2) }},
     isApprover: {{ ($isApprover ?? false) ? 'true' : 'false' }},
     requiresApproval: {{ ($requiresApproval ?? false) ? 'true' : 'false' }},
+    // Hospital Config: off = orders are billed when placed and skip the Billing stage
+    requiresBilling: {{ \App\Services\ClinicalOrderBillingService::requiresBilling('lab') ? 'true' : 'false' }},
     currentUserId: {{ Auth::id() ?? 'null' }},
     routes: {
         'lab.workbench': '{{ route("lab.workbench") }}',

@@ -1423,7 +1423,8 @@ class MaternityWorkbenchController extends Controller
                     (string) $pData['product_id'],
                     $pData['dose'] ?? null,
                     $enrollment->patient_id,
-                    null
+                    null,
+                    $this->prescribedQuantityInput($pData)
                 );
                 $created[] = $presc;
             }
@@ -1643,13 +1644,14 @@ class MaternityWorkbenchController extends Controller
                 (string) $request->input('product_id'),
                 $request->input('dose', ''),
                 $enrollment->patient_id,
-                null
+                null,
+                $this->prescribedQuantityInput($request)
             );
 
             return response()->json([
                 'success' => true,
                 'id' => $presc->id,
-                'item' => ['id' => $presc->id, 'product_id' => $presc->product_id, 'dose' => $presc->dose, 'created_at' => $presc->created_at],
+                'item' => ['id' => $presc->id, 'product_id' => $presc->product_id, 'dose' => $presc->dose, 'qty' => $presc->qty, 'packaging_breakdown' => $presc->packaging_breakdown, 'status' => $presc->status, 'created_at' => $presc->created_at],
                 'message' => 'Prescription added',
             ]);
         } catch (\Exception $e) {

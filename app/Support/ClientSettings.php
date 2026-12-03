@@ -36,6 +36,10 @@ class ClientSettings
             'enable_structured_dose' => $structured,
             'default_dose_mode' => $structured ? (appsettings('default_dose_mode') ?? 'structured') : 'simple',
             'allow_doctor_set_procedure_price' => (bool) (appsettings('allow_doctor_set_procedure_price') ?? 0),
+            // "Requires billing" switches: off = orders are billed when placed and skip the billing queue
+            'lab_requires_billing' => \App\Services\ClinicalOrderBillingService::requiresBilling('lab'),
+            'imaging_requires_billing' => \App\Services\ClinicalOrderBillingService::requiresBilling('imaging'),
+            'pharmacy_requires_billing' => \App\Services\ClinicalOrderBillingService::requiresBilling('pharmacy'),
             'procedure_category_id' => (int) (appsettings('procedure_category_id', 8) ?: 8),
             'investigation_category_id' => (int) (appsettings('investigation_category_id', 2) ?: 2),
             'imaging_category_id' => (int) (appsettings('imaging_category_id', 6) ?: 6),

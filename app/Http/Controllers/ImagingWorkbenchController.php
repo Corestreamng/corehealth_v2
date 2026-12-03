@@ -617,62 +617,8 @@ class ImagingWorkbenchController extends Controller
                     continue;
                 }
 
-                // Reuse existing ProductOrServiceRequest created at reception when available.
-                // Only create a new billing record if none exists.
-                $billReq = null;
-                if (!empty($imagingRequest->service_request_id)) {
-                    $billReq = ProductOrServiceRequest::find($imagingRequest->service_request_id);
-                }
-
-                if (!$billReq) {
-                    $billReq = new ProductOrServiceRequest();
-                    $billReq->user_id = $imagingRequest->patient->user_id;
-                    $billReq->staff_user_id = Auth::id();
-                    $billReq->service_id = $imagingRequest->service_id;
-
-                    // Apply HMO tariff if patient has HMO
-                    try {
-                        $hmoData = HmoHelper::applyHmoTariff(
-                            $imagingRequest->patient_id,
-                            null,
-                            $imagingRequest->service_id
-                        );
-                        if ($hmoData) {
-                            $billReq->payable_amount = $hmoData['payable_amount'];
-                            $billReq->claims_amount = $hmoData['claims_amount'];
-                            $billReq->coverage_mode = $hmoData['coverage_mode'];
-                            $billReq->validation_status = $hmoData['validation_status'];
-                        } else {
-                            // Private patient - standard pricing
-                            $service = \App\Models\Service::with('price')->find($imagingRequest->service_id);
-                            $billReq->payable_amount = $service->price->sale_price ?? 0;
-                        }
-                    } catch (\Exception $e) {
-                        // Fall back to standard price if HMO tariff is missing
-                        $service = \App\Models\Service::with('price')->find($imagingRequest->service_id);
-                        $billReq->payable_amount = $service->price->sale_price ?? 0;
-                        $billReq->claims_amount = 0;
-                        $billReq->coverage_mode = null;
-
-                        \Illuminate\Support\Facades\Log::warning('HMO tariff not found for service in imaging auto-billing, falling back to standard price', [
-                            'patient_id' => $imagingRequest->patient_id,
-                            'service_id' => $imagingRequest->service_id,
-                            'error' => $e->getMessage(),
-                        ]);
-                    }
-
-                    $billReq->save();
-                }
-
-                // Update imaging request status to billed (2 = awaiting results)
-                // No sample collection stage for imaging
-                $imagingRequest->update([
-                    'status' => 2,
-                    'billed_by' => Auth::id(),
-                    'billed_date' => now(),
-                    'self_perform_intent' => true,
-                    'service_request_id' => $billReq->id,
-                ]);
+                // Shared with auto-billing at ordering (ClinicalOrdersTrait) when billing is switched off.
+                app(\App\Services\ClinicalOrderBillingService::class)->billServiceRequest($imagingRequest, Auth::id());
 
                 // Log audit
                 $this->logAudit($imagingRequest->id, 'billing', 'Imaging request billed');

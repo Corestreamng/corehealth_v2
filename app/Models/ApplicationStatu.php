@@ -119,6 +119,9 @@ class ApplicationStatu extends Model implements Auditable
         'enable_ei_doctor',
         'show_prescription_dose_on_receipt',
         'allow_doctor_set_procedure_price',
+        'lab_requires_billing',
+        'imaging_requires_billing',
+        'pharmacy_requires_billing',
 
         // WeCare247 Integration
         'wecare_enabled',
@@ -145,6 +148,9 @@ class ApplicationStatu extends Model implements Auditable
         'show_branded_homepage' => 'boolean',
         'show_prescription_dose_on_receipt' => 'boolean',
         'allow_doctor_set_procedure_price' => 'boolean',
+        'lab_requires_billing' => 'boolean',
+        'imaging_requires_billing' => 'boolean',
+        'pharmacy_requires_billing' => 'boolean',
         'wecare_enabled' => 'boolean',
         'wecare_auto_sync_encounters' => 'boolean',
         'wecare_auto_sync_labs' => 'boolean',

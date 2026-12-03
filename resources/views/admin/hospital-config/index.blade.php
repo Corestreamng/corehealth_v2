@@ -2108,6 +2108,48 @@
                                 </div>
 
                                 <hr class="my-3">
+                                <h6 class="text-muted mb-3" style="font-weight: 600;"><i class="mdi mdi-cash-register mr-1"></i> Order Billing</h6>
+
+                                <div class="mb-3">
+                                    <div class="feature-toggle-row">
+                                        <div>
+                                            <label for="lab_requires_billing" class="mb-0" style="font-weight: 600; cursor: pointer;">Lab Requests Require Billing</label>
+                                            <small class="text-muted d-block">When on, new lab requests wait in the Lab Billing queue. When off, each request is billed the moment it is ordered and goes straight to Sample Collection. Payment and HMO validation must still clear before the sample is taken.</small>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="lab_requires_billing" name="lab_requires_billing" value="1" {{ ($config->lab_requires_billing ?? 1) ? 'checked' : '' }}>
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <div class="feature-toggle-row">
+                                        <div>
+                                            <label for="imaging_requires_billing" class="mb-0" style="font-weight: 600; cursor: pointer;">Imaging Requests Require Billing</label>
+                                            <small class="text-muted d-block">When on, new imaging requests wait in the Imaging Billing queue. When off, each request is billed the moment it is ordered and goes straight to Results. Payment and HMO validation must still clear before the scan.</small>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="imaging_requires_billing" name="imaging_requires_billing" value="1" {{ ($config->imaging_requires_billing ?? 1) ? 'checked' : '' }}>
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <div class="mb-3">
+                                    <div class="feature-toggle-row">
+                                        <div>
+                                            <label for="pharmacy_requires_billing" class="mb-0" style="font-weight: 600; cursor: pointer;">Prescriptions Require Billing</label>
+                                            <small class="text-muted d-block">When on, the pharmacist sets the quantity and bills each prescription. When off, the prescriber sets the quantity in packs, the prescription is billed when ordered and goes straight to Dispense. Payment and HMO validation must still clear before dispensing.</small>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="pharmacy_requires_billing" name="pharmacy_requires_billing" value="1" {{ ($config->pharmacy_requires_billing ?? 1) ? 'checked' : '' }}>
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+
+                                <hr class="my-3">
                                 <h6 class="text-muted mb-3" style="font-weight: 600;"><i class="mdi mdi-pill mr-1"></i> Prescription / Dosage Settings</h6>
 
                                 <div class="mb-3">

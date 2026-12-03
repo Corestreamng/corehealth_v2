@@ -51,6 +51,7 @@ class ProductRequest extends Model implements Auditable
         'price_override_at',
         'packaging_id',
         'packaging_qty',
+        'packaging_breakdown',
         'is_free_form',
         'free_form_name',
         'treatment_plan_id',
@@ -73,12 +74,19 @@ class ProductRequest extends Model implements Auditable
 
     protected $appends = ['item_name'];
 
+    /**
+     * Transient (not a column): true when the prescriber set the quantity, so the order can be
+     * billed at creation when "Prescriptions require billing" is off (ClinicalOrderAutoBillObserver).
+     */
+    public bool $qtyFromPrescriber = false;
+
     protected $casts = [
         'adapted_at' => 'datetime',
         'qty_adjusted_at' => 'datetime',
         'price_override_at' => 'datetime',
         'dispense_date' => 'datetime',
         'billed_date' => 'datetime',
+        'packaging_breakdown' => 'array',
     ];
 
     public function treatmentPlan()

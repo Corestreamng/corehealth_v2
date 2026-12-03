@@ -2460,57 +2460,8 @@ class PharmacyWorkbenchController extends Controller
                         continue;
                     }
 
-                    $prodId = $productRequest->product_id;
-
-                    // Reuse existing ProductOrServiceRequest created at reception when available.
-                    // Only create a new billing record if none exists.
-                    $billReq = null;
-                    if (!empty($productRequest->product_request_id)) {
-                        $billReq = ProductOrServiceRequest::find($productRequest->product_request_id);
-                    }
-
-                    if (!$billReq) {
-                        $billReq = new ProductOrServiceRequest();
-                        $billReq->user_id = $request->patient_user_id;
-                        $billReq->staff_user_id = Auth::id();
-                        $billReq->product_id = $prodId;
-                        $billReq->qty = $productRequest->qty; // Use the qty from ProductRequest (may have been adjusted)
-
-                        \Log::info('PharmacyWorkbench: Before applyHmoTariff', [
-                            'product_request_id' => $productRequest->id,
-                            'product_id' => $prodId,
-                            'qty_from_product_request' => $productRequest->qty,
-                            'billReq_qty_before' => $billReq->qty,
-                            'price_override' => $productRequest->price_override,
-                        ]);
-
-                        // Apply HMO tariff if patient has HMO (respects price_override)
-                        $this->applyHmoTariffToRequest($billReq, $patient, $prodId, $productRequest->product, $productRequest->qty, $productRequest->price_override);
-
-                        \Log::info('PharmacyWorkbench: After applyHmoTariff', [
-                            'product_request_id' => $productRequest->id,
-                            'billReq_qty_after' => $billReq->qty,
-                            'payable_amount' => $billReq->payable_amount,
-                            'claims_amount' => $billReq->claims_amount,
-                        ]);
-
-                        $billReq->save();
-
-                        \Log::info('PharmacyWorkbench: After save', [
-                            'product_request_id' => $productRequest->id,
-                            'bill_request_id' => $billReq->id,
-                            'saved_qty' => $billReq->qty,
-                        ]);
-                    }
-
-                    // Update ProductRequest to billed status
-                    // Note: Stock is NOT deducted at billing - it will be deducted at dispense
-                    $productRequest->update([
-                        'status' => 2,
-                        'billed_by' => Auth::id(),
-                        'billed_date' => now(),
-                        'product_request_id' => $billReq->id,
-                    ]);
+                    // Shared with auto-billing at ordering (ClinicalOrdersTrait) when billing is switched off.
+                    app(\App\Services\ClinicalOrderBillingService::class)->billPrescription($productRequest, Auth::id());
 
                     $billedCount++;
                 }
@@ -2588,82 +2539,7 @@ class PharmacyWorkbenchController extends Controller
      */
     private function applyHmoTariffToRequest(ProductOrServiceRequest $billReq, Patient $patient, $productId, $product = null, $qty = 1, $priceOverride = null)
     {
-        // If a pre-billing price override exists, use it instead of tariff/sale price
-        if ($priceOverride !== null) {
-            $overrideTotal = round($priceOverride * $qty, 2);
-
-            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
-                // For HMO patients: look up tariff to determine total, then HMO covers the difference
-                try {
-                    $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
-                    if ($hmoData) {
-                        $tariffTotal = round(($hmoData['payable_amount'] + $hmoData['claims_amount']) * $qty, 2);
-                        $billReq->payable_amount = $overrideTotal;
-                        $billReq->claims_amount = max(0, $tariffTotal - $overrideTotal);
-                        $billReq->coverage_mode = $hmoData['coverage_mode'];
-                        $billReq->validation_status = $hmoData['validation_status'] ?? 'pending';
-
-                        Log::info('Price override applied with HMO tariff', [
-                            'product_id' => $productId,
-                            'price_override' => $priceOverride,
-                            'qty' => $qty,
-                            'override_total' => $overrideTotal,
-                            'tariff_total' => $tariffTotal,
-                            'final_payable' => $billReq->payable_amount,
-                            'final_claims' => $billReq->claims_amount,
-                        ]);
-
-                        return;
-                    }
-                } catch (\Exception $e) {
-                    Log::warning('HMO tariff lookup failed during price override', ['error' => $e->getMessage()]);
-                }
-            }
-
-            // Cash patient or HMO tariff failed: full amount from override
-            $billReq->payable_amount = $overrideTotal;
-            $billReq->claims_amount = 0;
-            $billReq->coverage_mode = 'none';
-
-            Log::info('Price override applied (cash)', [
-                'product_id' => $productId,
-                'price_override' => $priceOverride,
-                'qty' => $qty,
-                'final_payable' => $overrideTotal,
-            ]);
-
-            return;
-        }
-
-        try {
-            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
-                $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
-                if ($hmoData) {
-                    // Multiply by quantity
-                    $billReq->payable_amount = $hmoData['payable_amount'] * $qty;
-                    $billReq->claims_amount = $hmoData['claims_amount'] * $qty;
-                    $billReq->coverage_mode = $hmoData['coverage_mode'];
-                    $billReq->validation_status = $hmoData['validation_status'] ?? 'pending';
-
-                    return;
-                }
-            }
-        } catch (\Exception $e) {
-            Log::warning('HMO tariff lookup failed', [
-                'patient_id' => $patient->id,
-                'product_id' => $productId,
-                'error' => $e->getMessage(),
-            ]);
-        }
-
-        // Fallback: No HMO or tariff lookup failed - use product price
-        if (!$product) {
-            $product = Product::with('price')->find($productId);
-        }
-        $price = optional(optional($product)->price)->current_sale_price ?? 0;
-        $billReq->payable_amount = $price * $qty; // Multiply by quantity
-        $billReq->claims_amount = 0;
-        $billReq->coverage_mode = 'none';
+        app(\App\Services\ClinicalOrderBillingService::class)->priceProduct($billReq, $patient, $productId, $product, $qty, $priceOverride);
     }
 
     /**

@@ -152,6 +152,11 @@ class AppServiceProvider extends ServiceProvider
 
         // NEW: Revenue and AR observers for HMO billing
         ProductOrServiceRequest::observe(ProductOrServiceRequestObserver::class);
+
+        // Orders are billed at creation when a department's "requires billing" switch is off
+        \App\Models\LabServiceRequest::observe(\App\Observers\ClinicalOrderAutoBillObserver::class);
+        \App\Models\ImagingServiceRequest::observe(\App\Observers\ClinicalOrderAutoBillObserver::class);
+        \App\Models\ProductRequest::observe(\App\Observers\ClinicalOrderAutoBillObserver::class);
         HmoRemittance::observe(HmoRemittanceObserver::class);
         PurchaseOrderPayment::observe(PurchaseOrderPaymentObserver::class);
 

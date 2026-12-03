@@ -738,6 +738,7 @@ function updatePendingSubtabBadges(requests) {
     const totalPending = requests.billing.length + requests.results.length + approvalItems + freeformCount;
     $('#all-pending-badge').text(totalPending);
     $('#billing-subtab-badge').text(requests.billing.length);
+    syncBillingStageVisibility(requests.billing.length, 'subtab');
     $('#results-subtab-badge').text(requests.results.length);
     $('#approval-subtab-badge').text(approvalItems);
     $('#freeform-subtab-badge').text(freeformCount);
@@ -1349,6 +1350,7 @@ function formatDateTime(dateString) {
 function loadQueueCounts() {
     $.get(wbRoute('imaging.queue-counts', '/imaging/queue-counts'), function(counts) {
         $('#queue-billing-count').text(counts.billing);
+        syncBillingStageVisibility(counts.billing, 'queue');
         $('#queue-results-count').text(counts.results);
         $('#queue-sample-count').text(0); // Imaging doesn't have sample stage
         $('#queue-freeform-count').text(counts.freeform || 0);
@@ -1890,3 +1892,21 @@ $(document).on('click', '.dismiss-freeform-btn[data-kind="imaging"]', function(e
         }
     });
 });
+
+/**
+ * Billing stage visibility. When Hospital Config switches "requires billing" off, orders are billed
+ * as they are placed, so the Billing queue and sub-tab are hidden. They reappear (relabelled) only
+ * while older unbilled requests remain, so none is ever stranded.
+ */
+function syncBillingStageVisibility(count, where) {
+    const cfg = window.WORKBENCH_CONFIG || {};
+    if (cfg.requiresBilling !== false) return;
+    const show = Number(count) > 0;
+    if (where === 'queue') {
+        $('.queue-item[data-filter="billing"]').toggle(show)
+            .find('.queue-item-label').text('🟡 Unbilled (older requests)');
+    } else {
+        $('.pending-subtab[data-status="billing"]').toggle(show)
+            .find('> span:not(.subtab-badge)').text('Unbilled (older)');
+    }
+}

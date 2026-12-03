@@ -68,7 +68,8 @@ trait ClinicalOrdersTrait
 
         $lab->save();
 
-        return $lab;
+        // Billed here already when "Lab requests require billing" is off (ClinicalOrderAutoBillObserver).
+        return $lab->refresh();
     }
 
     /**
@@ -162,7 +163,8 @@ trait ClinicalOrdersTrait
 
         $imaging->save();
 
-        return $imaging;
+        // Billed here already when "Imaging requests require billing" is off (ClinicalOrderAutoBillObserver).
+        return $imaging->refresh();
     }
 
     /**
@@ -254,9 +256,64 @@ trait ClinicalOrdersTrait
             $presc->treatment_plan_name = $extra['treatment_plan_name'] ?? null;
         }
 
+        // Quantity set by the prescriber: a pack breakdown (preferred) or a plain base-unit qty.
+        $presc->qtyFromPrescriber = $this->applyPrescribedQuantity($presc, $extra);
+
+        // Billed on save when "Prescriptions require billing" is off (ClinicalOrderAutoBillObserver).
         $presc->save();
 
-        return $presc;
+        return $presc->refresh();
+    }
+
+    /**
+     * Set qty / packaging on a prescription from request data.
+     * $extra['packaging_breakdown'] = [['packaging_id' => int|null, 'count' => n], ...] or $extra['qty'] (base units).
+     * Returns true when the prescriber supplied a quantity.
+     */
+    /**
+     * Pick the prescriber's quantity fields out of request input (a Request or one row array).
+     */
+    protected function prescribedQuantityInput($source): array
+    {
+        $get = fn ($k) => is_array($source) ? ($source[$k] ?? null) : $source->input($k);
+        $out = [];
+        if ($get('packaging_breakdown') !== null && $get('packaging_breakdown') !== '') {
+            $out['packaging_breakdown'] = $get('packaging_breakdown');
+        }
+        if ($get('qty') !== null && $get('qty') !== '') {
+            $out['qty'] = $get('qty');
+        }
+
+        return $out;
+    }
+
+    protected function applyPrescribedQuantity(ProductRequest $presc, array $extra): bool
+    {
+        if ($presc->is_free_form || !$presc->product_id) {
+            return false;
+        }
+        $breakdown = $extra['packaging_breakdown'] ?? null;
+        if (is_string($breakdown)) {
+            $breakdown = json_decode($breakdown, true);
+        }
+        if (is_array($breakdown)) {
+            $resolved = \App\Services\ClinicalOrderBillingService::resolvePackQuantity($presc->product_id, $breakdown);
+            if ($resolved) {
+                $presc->qty = $resolved['qty'];
+                $presc->packaging_id = $resolved['packaging_id'];
+                $presc->packaging_qty = $resolved['packaging_qty'];
+                $presc->packaging_breakdown = $resolved['breakdown'];
+
+                return true;
+            }
+        }
+        if (isset($extra['qty']) && is_numeric($extra['qty']) && (float) $extra['qty'] > 0) {
+            $presc->qty = (int) ceil((float) $extra['qty']);
+
+            return true;
+        }
+
+        return false;
     }
 
     /**

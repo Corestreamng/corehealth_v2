@@ -94,6 +94,12 @@ class InboundFhirPrescriptionMutator
             'patient_id' => $patientId,
         ];
 
+        // 5. Quantity (FHIR R4 MedicationRequest.dispenseRequest.quantity, in base units)
+        $qty = $payload['dispenseRequest']['quantity']['value'] ?? null;
+        if (is_numeric($qty) && (float) $qty > 0) {
+            $localParams['qty'] = $qty;
+        }
+
         $mutatedRequest = new Request();
         $mutatedRequest->replace($localParams);
 

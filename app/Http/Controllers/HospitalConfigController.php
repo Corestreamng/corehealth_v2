@@ -210,6 +210,9 @@ class HospitalConfigController extends Controller
             'show_prescription_dose_on_receipt' => 'boolean',
             'show_branded_homepage' => 'boolean',
             'allow_doctor_set_procedure_price' => 'boolean',
+            'lab_requires_billing' => 'boolean',
+            'imaging_requires_billing' => 'boolean',
+            'pharmacy_requires_billing' => 'boolean',
 
             // Emergency Intake Toggles
             'enable_ei_reception' => 'boolean',
@@ -279,6 +282,9 @@ class HospitalConfigController extends Controller
         $validated['show_prescription_dose_on_receipt'] = $request->has('show_prescription_dose_on_receipt');
         $validated['show_branded_homepage'] = $request->has('show_branded_homepage');
         $validated['allow_doctor_set_procedure_price'] = $request->has('allow_doctor_set_procedure_price');
+        $validated['lab_requires_billing'] = $request->has('lab_requires_billing');
+        $validated['imaging_requires_billing'] = $request->has('imaging_requires_billing');
+        $validated['pharmacy_requires_billing'] = $request->has('pharmacy_requires_billing');
         $validated['enable_ei_reception'] = $request->has('enable_ei_reception');
         $validated['enable_ei_imaging'] = $request->has('enable_ei_imaging');
         $validated['enable_ei_hmo'] = $request->has('enable_ei_hmo');

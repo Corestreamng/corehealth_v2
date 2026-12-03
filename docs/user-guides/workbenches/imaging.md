@@ -35,6 +35,23 @@ flowchart TD
 
 ---
 
+## Billing at ordering (optional)
+
+**Objective:** let radiology start work without a separate billing step.
+
+**Where to click:** *Hospital Configuration* → *Order Billing* → **Imaging Requests Require Billing**, then **Save Configuration**.
+
+![Order Billing switches in Hospital Configuration](/images/workbenches/hospital-config-order-billing.png)
+
+- **On (default):** new requests wait under **Awaiting Billing** until someone bills them.
+- **Off:** each request is billed the moment the doctor, nurse or midwife orders it and goes straight to **Results**. The **Awaiting Billing** queue disappears, and comes back as **Unbilled (older requests)** only while requests made before the switch remain.
+- **Payment still comes first:** an unpaid item, or an HMO item still awaiting validation, cannot be scanned until the cashier or HMO desk clears it.
+- **Free-form (external) requests** are never billed and keep their own Free-Form tab.
+
+**Handover:** the cashier sees the bill immediately in the Billing Workbench; HMO items go to the HMO desk for validation.
+
+---
+
 ## 4. Cross-Module Data & Patient Flows
 
 - **Doctor**: Attending clinicians view imaging reports and diagnostic summaries directly within the patient encounter history.
