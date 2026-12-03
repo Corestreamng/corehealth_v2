@@ -2086,6 +2086,15 @@ class EncounterController extends Controller
                                 ->where('claims_amount', '>', 0)
                                 ->whereIn('validation_status', ['validated', 'approved'])
                                 ->whereNotNull('payment_id');
+                        })->orWhere(function ($q2) {
+                            // Nothing owed (a ₦0 bill outside a bundle): HmoHelper::canDeliverService lets it through
+                            $q2->whereNull('parent_id')
+                                ->where(function ($q3) {
+                                    $q3->where('payable_amount', '<=', 0)->orWhereNull('payable_amount');
+                                })
+                                ->where(function ($q3) {
+                                    $q3->where('claims_amount', '<=', 0)->orWhereNull('claims_amount');
+                                });
                         });
                     })
                     // OR bundled procedure items (no separate billing, procedure covers it)

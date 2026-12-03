@@ -177,11 +177,13 @@ class HmoMobileTest extends TestCase
         $this->as('ADMIN');
         $tag = uniqid();
 
-        $this->postJson('/api/mobile/hmo/hmos', ['name' => "Test HMO {$tag}", 'description' => 'x', 'discount' => 10, 'hmo_scheme_id' => 1], self::AJAX)->assertOk();
+        // An insurance scheme (not Self/Private: private patients have no tariffs)
+        $scheme = DB::table('hmo_schemes')->where(fn ($q) => $q->whereNull('code')->orWhere('code', '!=', 'SELF'))->value('id');
+        $this->postJson('/api/mobile/hmo/hmos', ['name' => "Test HMO {$tag}", 'description' => 'x', 'discount' => 10, 'hmo_scheme_id' => $scheme], self::AJAX)->assertOk();
         $hmo = DB::table('hmos')->where('name', "Test HMO {$tag}")->value('id');
         $this->assertNotNull($hmo);
         $this->postJson('/api/mobile/hmo/hmos', ['description' => 'no name'], self::AJAX)->assertStatus(422);
-        $this->putJson("/api/mobile/hmo/hmos/{$hmo}", ['name' => "Test HMO {$tag} B", 'description' => 'y', 'discount' => 20, 'hmo_scheme_id' => 1], self::AJAX)->assertOk();
+        $this->putJson("/api/mobile/hmo/hmos/{$hmo}", ['name' => "Test HMO {$tag} B", 'description' => 'y', 'discount' => 20, 'hmo_scheme_id' => $scheme], self::AJAX)->assertOk();
         $this->assertSame(20, (int) DB::table('hmos')->where('id', $hmo)->value('discount'));
         $this->postJson("/api/mobile/hmo/hmos/{$hmo}/toggle-status", [], self::AJAX)->assertOk();
 
@@ -193,6 +195,14 @@ class HmoMobileTest extends TestCase
         $t = $this->postJson('/api/mobile/hmo/tariffs', ['hmo_id' => $hmo, 'item_type' => 'service', 'service_id' => $service, 'claims_amount' => 800, 'payable_amount' => 200, 'coverage_mode' => 'primary'], self::AJAX);
         $this->assertSame(200, $t->status(), substr($t->getContent(), 0, 300));
         $tid = DB::table('hmo_tariffs')->where('hmo_id', $hmo)->where('service_id', $service)->value('id');
+        $this->assertNotNull($tid, 'The tariff was saved');
+
+        // A Self/Private HMO is refused, not silently dropped
+        $selfHmo = DB::table('hmos')->whereIn('hmo_scheme_id', DB::table('hmo_schemes')->where('code', 'SELF')->select('id'))->value('id');
+        if ($selfHmo) {
+            $this->postJson('/api/mobile/hmo/tariffs', ['hmo_id' => $selfHmo, 'item_type' => 'service', 'service_id' => $service, 'claims_amount' => 0, 'payable_amount' => 100, 'coverage_mode' => 'primary'], self::AJAX)
+                ->assertStatus(422)->assertJsonPath('success', false);
+        }
         $this->putJson("/api/mobile/hmo/tariffs/{$tid}", ['coverage_mode' => 'express', 'claims_amount' => 900, 'payable_amount' => 100], self::AJAX)->assertOk();
         $this->assertEquals(900, DB::table('hmo_tariffs')->where('id', $tid)->value('claims_amount'));
 

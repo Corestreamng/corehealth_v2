@@ -167,4 +167,19 @@ class PharmacyTillActionsTest extends TestCase
         $item = collect($data)->firstWhere('id', $presc->id);
         $this->assertSame($presc->created_at->format('Y-m-d'), $item['day']);
     }
+
+    public function test_a_zero_bill_is_ready_to_dispense(): void
+    {
+        $presc = $this->billedPrescription(5);
+        ProductOrServiceRequest::find($presc->product_request_id)->update(['payable_amount' => 0, 'claims_amount' => 0]);
+
+        $ready = collect($this->getJson("/prescReadyList/{$presc->patient_id}?draw=1&start=0&length=25")->assertOk()->json('data'));
+        $this->assertNotNull($ready->firstWhere('id', $presc->id), 'A ₦0 bill is on the Ready shelf');
+
+        $pending = collect($this->getJson("/prescPendingList/{$presc->patient_id}?draw=1&start=0&length=25")->assertOk()->json('data'));
+        $this->assertNull($pending->firstWhere('id', $presc->id), 'and not on hold');
+
+        $data = $this->getJson("/pharmacy-workbench/patient/{$presc->patient_id}/prescription-data")->assertOk();
+        $this->assertTrue((bool) collect($data->json('items'))->firstWhere('id', $presc->id)['is_ready']);
+    }
 }

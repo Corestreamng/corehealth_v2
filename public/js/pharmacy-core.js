@@ -2062,41 +2062,59 @@ $(document).on('click', '#btn-register-walkin', function() {
 });
 
 // --- Free-Form Dispensing ---
+// Inline on the card (no pop-up): the quantity with steppers, then Confirm or Cancel. Free-form items are not billed.
 $(document).on('click', '.dispense-freeform-inline-btn', function(e) {
     e.preventDefault();
+    const $actions = $(this).closest('.presc-card-actions');
     const requestId = $(this).data('request-id');
-    const card = $(this).closest('.presc-card');
-    const itemName = card.find('.presc-card-title').text();
-    const qty = card.data('qty') || 1;
-    
-    $('#ff-dispense-request-id').val(requestId);
-    $('#ff-dispense-item-name').text(itemName);
-    $('#ff-dispense-qty').val(qty);
-    
-    $('#dispenseFreeFormModal').modal('show');
+    const qty = parseInt($(this).closest('.presc-card').data('qty'), 10) || 1;
+    $actions.data('original', $actions.html());
+    $actions.html(`
+        <div class="till-editor ff-dispense-editor" data-request-id="${requestId}">
+            <div class="till-ed-h">Quantity dispensed</div>
+            <div class="till-pack">
+                <button type="button" class="till-pack-btn ff-step" data-step="-1" aria-label="Less">−</button>
+                <input type="number" class="form-control till-pack-input ff-qty" min="1" value="${qty}" aria-label="Quantity dispensed">
+                <button type="button" class="till-pack-btn ff-step" data-step="1" aria-label="More">+</button>
+            </div>
+            <div class="till-ed-actions">
+                <button type="button" class="btn btn-light btn-sm ff-cancel">Cancel</button>
+                <button type="button" class="btn btn-success btn-sm ff-confirm"><i class="mdi mdi-check"></i> Confirm dispense</button>
+            </div>
+        </div>`);
+    $actions.find('.ff-qty').trigger('focus');
 });
 
-$(document).on('click', '#btn-confirm-ff-dispense', function() {
-    const requestId = $('#ff-dispense-request-id').val();
-    const qtyDispensed = $('#ff-dispense-qty').val();
+$(document).on('click', '.ff-dispense-editor .ff-step', function() {
+    const $q = $(this).closest('.ff-dispense-editor').find('.ff-qty');
+    $q.val(Math.max(1, (parseInt($q.val(), 10) || 1) + parseInt($(this).data('step'), 10)));
+});
+
+$(document).on('click', '.ff-dispense-editor .ff-cancel', function() {
+    const $actions = $(this).closest('.presc-card-actions');
+    $actions.html($actions.data('original'));
+});
+
+$(document).on('click', '.ff-dispense-editor .ff-confirm', function() {
+    const $ed = $(this).closest('.ff-dispense-editor');
+    const qtyDispensed = parseInt($ed.find('.ff-qty').val(), 10);
+    if (!qtyDispensed || qtyDispensed < 1) {
+        toastr.warning('Enter the quantity dispensed');
+        return;
+    }
     const $btn = $(this);
-    
     $btn.prop('disabled', true).html('<i class="mdi mdi-loading mdi-spin"></i> Dispensing...');
-    
+
     $.ajax({
         url: wbRoute('pharmacy.dispense-free-form', '/pharmacy-workbench/dispense-free-form'),
         method: 'POST',
         data: {
             _token: (window.WORKBENCH_CONFIG?.csrf || $('meta[name="csrf-token"]').attr('content')),
-            request_id: requestId,
+            request_id: $ed.data('request-id'),
             qty_dispensed: qtyDispensed
         },
         success: function(response) {
-            $btn.prop('disabled', false).html('<i class="mdi mdi-check"></i> Confirm Dispense');
-            $('#dispenseFreeFormModal').modal('hide');
             toastr.success(response.message || 'Item dispensed successfully');
-            
-            // Reload patient data
             if (currentPatient) {
                 loadPatient(currentPatient);
             }
@@ -2105,7 +2123,7 @@ $(document).on('click', '#btn-confirm-ff-dispense', function() {
             }
         },
         error: function(xhr) {
-            $btn.prop('disabled', false).html('<i class="mdi mdi-check"></i> Confirm Dispense');
+            $btn.prop('disabled', false).html('<i class="mdi mdi-check"></i> Confirm dispense');
             toastr.error(xhr.responseJSON?.message || 'Error dispensing item');
         }
     });

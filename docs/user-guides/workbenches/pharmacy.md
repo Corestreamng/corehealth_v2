@@ -59,6 +59,11 @@ flowchart TD
 3. **Bill.** With items to bill in the till, the main button reads **Bill N item(s)**. Billed items move to **Pending** until paid or validated by the HMO.
 4. **Dispense.** Ready items show the stock in your store and the batch that will be used (oldest first; **Change** picks another batch). Press **Dispense N item(s)**, then **Confirm dispense** in the till.
 5. **Dismiss** (till footer): a red panel asks for an optional reason and dismisses everything in the till.
+6. **Free-form items** (external medications, not billed) sit on their own cards. **Dispense Free-Form** opens the quantity on the card itself: set it with **−**/**+**, then **Confirm dispense** (or **Cancel**).
+
+   ![Free-form item: quantity and confirm on the card](/images/workbenches/pharmacy-freeform-inline-dispense.png)
+
+An item with nothing to pay and nothing to claim (a ₦0 bill) is **Ready to Dispense** as soon as it is billed.
 
 ![Day groups on the shelf; the till refusing an item whose quantity changed](/images/workbenches/pharmacy-till-day-groups.png)
 

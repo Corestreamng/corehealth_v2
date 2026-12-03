@@ -1216,7 +1216,9 @@ class PharmacyWorkbenchController extends Controller
             $isValidated = in_array(optional($posr)->validation_status, ['validated', 'approved', 'awaiting_code']);
             $isParentPaid = !is_null(optional($parentPosr)->payment_id);
             $isParentValidated = in_array(optional($parentPosr)->validation_status, ['validated', 'approved', 'awaiting_code']);
-            $isReady = $isPaid || $isValidated || $isParentPaid || $isParentValidated;
+            // Nothing owed (a ₦0 bill outside a bundle) is ready too, as HmoHelper::canDeliverService allows it
+            $owesNothing = $posr && !$posr->parent_id && (float) $posr->payable_amount <= 0 && (float) $posr->claims_amount <= 0;
+            $isReady = $isPaid || $isValidated || $isParentPaid || $isParentValidated || $owesNothing;
 
             // Status label logic
             $statusLabel = $pr->status == 1 ? 'Unbilled' : 'Billed';
@@ -1359,6 +1361,12 @@ class PharmacyWorkbenchController extends Controller
                   })
                   ->orWhereHas('productOrServiceRequest.parent', function ($sq) {
                       $sq->whereIn('validation_status', ['validated', 'approved', 'awaiting_code']);
+                  })
+                  ->orWhereHas('productOrServiceRequest', function ($sq) {
+                      // Nothing owed (a ₦0 bill outside a bundle)
+                      $sq->whereNull('parent_id')
+                          ->where(fn ($a) => $a->where('payable_amount', '<=', 0)->orWhereNull('payable_amount'))
+                          ->where(fn ($c) => $c->where('claims_amount', '<=', 0)->orWhereNull('claims_amount'));
                   });
             })
             ->count();

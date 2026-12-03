@@ -370,6 +370,14 @@ class TariffManagementController extends Controller
             ], 422);
         }
 
+        // Self/Private HMOs never have a tariff: their patients pay the standard price (HmoTariff refuses the row).
+        if (\App\Helpers\HmoHelper::isPrivateHmo((int) $request->hmo_id)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Self/Private patients pay the standard price, so their HMO has no tariffs.',
+            ], 422);
+        }
+
         // Check for duplicate
         $exists = HmoTariff::where('hmo_id', $request->hmo_id)
             ->where(function ($query) use ($request) {
