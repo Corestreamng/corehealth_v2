@@ -193,7 +193,7 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('banks/active', [BankController::class, 'getActiveBanks'])->name('banks.active');
     });
 
-    Route::group(['middleware' => ['auth', 'role:SUPERADMIN|ADMIN']], function () {
+    Route::group(['middleware' => ['auth', 'role:SUPERADMIN|ADMIN|ACCOUNTS']], function () {
         Route::get('banks', [BankController::class, 'index'])->name('banks.index');
         Route::get('banks/list', [BankController::class, 'list'])->name('banks.list');
         Route::post('banks', [BankController::class, 'store'])->name('banks.store');

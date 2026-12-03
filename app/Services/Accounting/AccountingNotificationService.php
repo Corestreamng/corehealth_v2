@@ -124,6 +124,30 @@ class AccountingNotificationService
     }
 
     /**
+     * Notify when a credit note is created.
+     */
+    public function notifyCreditNoteCreated(CreditNote $creditNote): void
+    {
+        $patientUser = $creditNote->patient?->user;
+        $patientName = $patientUser
+            ? trim($patientUser->surname . ' ' . $patientUser->firstname . ($patientUser->othername ? ' ' . $patientUser->othername : ''))
+            : ($creditNote->patient->full_name ?? 'Unknown');
+
+        $message = $this->formatMessage(
+            '📝 Credit Note Created',
+            [
+                'Credit Note #' => $creditNote->credit_note_number,
+                'Patient' => $patientName !== '' ? $patientName : 'Unknown',
+                'Amount' => number_format($creditNote->total_amount, 2),
+                'Reason' => $this->truncate((string) $creditNote->reason, 100),
+            ],
+            'Draft credit note created.'
+        );
+
+        $this->sendToAccountingStaff($message, $creditNote->created_by);
+    }
+
+    /**
      * Notify when a credit note is submitted for approval.
      */
     public function notifyCreditNoteSubmitted(CreditNote $creditNote): void
@@ -198,6 +222,44 @@ class AccountingNotificationService
         );
 
         $this->sendToAccountingStaff($message, $creditNote->refunded_by);
+    }
+
+    /**
+     * Alias invoked by CreditNoteObserver when a credit note transitions to processed.
+     */
+    public function notifyCreditNoteProcessed(CreditNote $creditNote): void
+    {
+        $this->notifyRefundProcessed($creditNote);
+    }
+
+    /**
+     * Notify when a credit note is voided.
+     */
+    public function notifyCreditNoteVoided(CreditNote $creditNote): void
+    {
+        $patientUser = $creditNote->patient?->user;
+        $patientName = $patientUser
+            ? trim($patientUser->surname . ' ' . $patientUser->firstname . ($patientUser->othername ? ' ' . $patientUser->othername : ''))
+            : ($creditNote->patient->full_name ?? 'Unknown');
+
+        $voidedByUser = $creditNote->voidedBy;
+        $voidedByName = $voidedByUser
+            ? trim($voidedByUser->surname . ' ' . $voidedByUser->firstname . ($voidedByUser->othername ? ' ' . $voidedByUser->othername : ''))
+            : 'Unknown';
+
+        $message = $this->formatMessage(
+            '🚫 Credit Note Voided',
+            [
+                'Credit Note #' => $creditNote->credit_note_number,
+                'Patient' => $patientName !== '' ? $patientName : 'Unknown',
+                'Amount' => number_format($creditNote->total_amount, 2),
+                'Voided By' => $voidedByName !== '' ? $voidedByName : 'Unknown',
+                'Reason' => $this->truncate((string) ($creditNote->void_reason ?? '-'), 150),
+            ],
+            null
+        );
+
+        $this->sendToAccountingStaff($message, $creditNote->voided_by);
     }
 
     /**

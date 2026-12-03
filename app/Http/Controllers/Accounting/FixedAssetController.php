@@ -258,7 +258,7 @@ class FixedAssetController extends Controller
         $categories = FixedAssetCategory::active()->orderBy('name')->get();
         $departments = Department::orderBy('name')->get();
         $suppliers = Supplier::orderBy('company_name')->get();
-        $custodians = User::where('status', 'active')
+        $custodians = User::where('status', 1)
             ->orderBy('surname')
             ->orderBy('firstname')
             ->get(['id', 'surname', 'firstname', 'othername', 'email']);
@@ -402,7 +402,7 @@ class FixedAssetController extends Controller
         $categories = FixedAssetCategory::active()->orderBy('name')->get();
         $departments = Department::orderBy('name')->get();
         $suppliers = Supplier::orderBy('company_name')->get();
-        $custodians = User::where('status', 'active')
+        $custodians = User::where('status', 1)
             ->orderBy('surname')
             ->orderBy('firstname')
             ->get(['id', 'surname', 'firstname', 'othername', 'email']);

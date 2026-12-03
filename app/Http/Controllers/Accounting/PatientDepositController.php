@@ -693,7 +693,7 @@ class PatientDepositController extends Controller
         $term = $request->input('q', '');
 
         if (strlen($term) < 2) {
-            return response()->json([]);
+            return response()->json(['results' => []]);
         }
 
         $patients = Patient::with(['user', 'hmo', 'account'])
@@ -813,7 +813,7 @@ class PatientDepositController extends Controller
      */
     public function export(Request $request)
     {
-        $query = PatientDeposit::with(['patient', 'paymentMethod'])
+        $query = PatientDeposit::with(['patient.user', 'bank'])
             ->when($request->filled('status'), fn ($q) => $q->where('status', $request->status))
             ->when($request->filled('type'), fn ($q) => $q->where('deposit_type', $request->type))
             ->when($request->filled('date_from'), fn ($q) => $q->whereDate('deposit_date', '>=', $request->date_from))

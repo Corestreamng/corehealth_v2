@@ -193,7 +193,7 @@ $(document).ready(function() {
         minimumInputLength: 2,
         width: '100%',
         ajax: {
-            url: '{{ url('/api/patients/search') }}',
+            url: '{{ route("accounting.patient-deposits.search-patients") }}',
             dataType: 'json',
             delay: 250,
             data: function(params) {
@@ -201,10 +201,10 @@ $(document).ready(function() {
             },
             processResults: function(data) {
                 return {
-                    results: data.map(function(patient) {
+                    results: (data.results || []).map(function(patient) {
                         return {
                             id: patient.id,
-                            text: patient.fullname + ' (' + patient.mrn + ')',
+                            text: patient.text || ((patient.name || '') + ' (' + (patient.file_no || '') + ')'),
                             patient: patient
                         };
                     })
@@ -216,10 +216,10 @@ $(document).ready(function() {
 
     // On patient select, load payments
     $('#patientSelect').on('select2:select', function(e) {
-        var patient = e.params.data.patient;
+        var patient = e.params.data.patient || {};
         $('#patientSummary').show();
-        $('#patientSummaryName').text(patient.fullname);
-        loadPatientPayments(patient.id);
+        $('#patientSummaryName').text(patient.name || e.params.data.text || '');
+        loadPatientPayments(patient.id || e.params.data.id);
     });
 
     $('#patientSelect').on('select2:clear', function() {
@@ -230,7 +230,7 @@ $(document).ready(function() {
     });
 
     function loadPatientPayments(patientId) {
-        $.get('/accounting/credit-notes/api/patient/' + patientId + '/payments')
+        $.get('{{ route("accounting.credit-notes.api.patient-payments", "__PATIENT_ID__") }}'.replace('__PATIENT_ID__', patientId))
         .done(function(data) {
             var $select = $('#paymentSelect');
             $select.html('<option value="">-- Select payment to credit --</option>');

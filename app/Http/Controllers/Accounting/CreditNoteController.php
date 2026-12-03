@@ -29,7 +29,7 @@ class CreditNoteController extends Controller
         $this->accountingService = $accountingService;
 
         // Permission middleware (§7.6 - Access Control)
-        $this->middleware('permission:credit-notes.view')->only(['index', 'show', 'datatable']);
+        $this->middleware('permission:credit-notes.view')->only(['index', 'show', 'datatable', 'print']);
         $this->middleware('permission:credit-notes.create')->only(['create', 'store']);
         $this->middleware('permission:credit-notes.edit')->only(['edit', 'update']);
         $this->middleware('permission:credit-notes.approve')->only(['approve', 'reject']);
@@ -279,6 +279,25 @@ class CreditNoteController extends Controller
         $banks = Bank::where('is_active', true)->orderBy('name')->get();
 
         return view('accounting.credit-notes.show', compact('creditNote', 'banks'));
+    }
+
+    /**
+     * Render printable view of a credit note.
+     */
+    public function print($id)
+    {
+        $creditNote = CreditNote::with([
+            'patient.user',
+            'originalPayment',
+            'bank',
+            'createdBy',
+            'submittedBy',
+            'approvedBy',
+            'processedBy',
+            'voidedBy',
+        ])->findOrFail($id);
+
+        return view('accounting.credit-notes.print', compact('creditNote'));
     }
 
     /**
@@ -592,15 +611,21 @@ class CreditNoteController extends Controller
     public function getPatientPayments($patientId)
     {
         $payments = \App\Models\Payment::where('patient_id', $patientId)
-            ->where('status', 'completed')
+            ->whereNull('voided_at')
             ->orderBy('created_at', 'desc')
             ->get()
             ->map(function ($pay) {
+                $reference = $pay->reference_no ?? "PAY-{$pay->id}";
+                $date = $pay->created_at ? $pay->created_at->format('Y-m-d') : '';
+
                 return [
                     'id' => $pay->id,
-                    'reference' => $pay->reference ?? "PAY-{$pay->id}",
-                    'date' => $pay->created_at->format('Y-m-d'),
-                    'amount' => $pay->amount,
+                    'receipt_number' => $reference,
+                    'reference' => $reference,
+                    'payment_date' => $date,
+                    'date' => $date,
+                    'payment_method' => $pay->payment_method ?? 'N/A',
+                    'amount' => (float) ($pay->total ?? 0),
                 ];
             });
 

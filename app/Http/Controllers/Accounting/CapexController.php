@@ -200,8 +200,9 @@ class CapexController extends Controller
             ->orderBy('name')
             ->get();
         $vendors = DB::table('suppliers')
-            ->where('status', 'active')
+            ->where('status', 1)
             ->orderBy('company_name')
+            ->select('*', 'company_name as name')
             ->get();
         $fiscalYears = $this->getFiscalYears();
 
@@ -376,8 +377,9 @@ class CapexController extends Controller
             ->orderBy('name')
             ->get();
         $vendors = DB::table('suppliers')
-            ->where('status', 'active')
+            ->where('status', 1)
             ->orderBy('company_name')
+            ->select('*', 'company_name as name')
             ->get();
         $fiscalYears = $this->getFiscalYears();
 

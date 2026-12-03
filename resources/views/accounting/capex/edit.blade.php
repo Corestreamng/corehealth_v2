@@ -322,7 +322,7 @@
                                     <option value="">-- Select Vendor (Optional) --</option>
                                     @foreach($vendors as $vendor)
                                         <option value="{{ $vendor->id }}" {{ old('vendor_id', $capex->vendor_id) == $vendor->id ? 'selected' : '' }}>
-                                            {{ $vendor->name }}
+                                            {{ $vendor->company_name ?? $vendor->name }}
                                         </option>
                                     @endforeach
                                 </select>

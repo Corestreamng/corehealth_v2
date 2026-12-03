@@ -34,7 +34,7 @@ class AccountingController extends Controller
         $this->middleware('permission:journal.view')->only(['index']);
         $this->middleware('permission:periods.view')->only(['periods']);
         $this->middleware('permission:periods.create')->only(['createFiscalYear']);
-        $this->middleware('permission:periods.close')->only(['closePeriod', 'closeFiscalYear']);
+        $this->middleware('permission:periods.close')->only(['closePeriod', 'closeFiscalYear', 'setActiveFiscalYear']);
     }
 
     /**
@@ -215,5 +215,35 @@ class AccountingController extends Controller
         } catch (\Exception $e) {
             return redirect()->back()->with('error', $e->getMessage());
         }
+    }
+
+    /**
+     * Set an open/closing fiscal year as active.
+     */
+    public function setActiveFiscalYear(Request $request, $yearId)
+    {
+        $fiscalYear = FiscalYear::findOrFail($yearId);
+
+        if ($fiscalYear->isClosed()) {
+            if ($request->ajax() || $request->expectsJson()) {
+                return response()->json([
+                    'success' => false,
+                    'message' => 'Cannot activate a closed fiscal year.',
+                ], 422);
+            }
+
+            return redirect()->back()->with('error', 'Cannot activate a closed fiscal year.');
+        }
+
+        $fiscalYear->update(['status' => FiscalYear::STATUS_OPEN]);
+
+        if ($request->ajax() || $request->expectsJson()) {
+            return response()->json([
+                'success' => true,
+                'message' => "Fiscal year '{$fiscalYear->name}' is now active.",
+            ]);
+        }
+
+        return redirect()->back()->with('success', "Fiscal year '{$fiscalYear->name}' is now active.");
     }
 }

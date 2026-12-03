@@ -34,7 +34,7 @@ class FiscalYear extends Model implements Auditable
         'retained_earnings_entry_id',
     ];
 
-    protected $appends = ['name', 'is_active'];
+    protected $appends = ['name', 'is_active', 'is_closed'];
 
     protected $casts = [
         'start_date' => 'date',
@@ -61,6 +61,14 @@ class FiscalYear extends Model implements Auditable
     public function getIsActiveAttribute(): bool
     {
         return $this->status === self::STATUS_OPEN;
+    }
+
+    /**
+     * Accessor for backward compatibility with code checking is_closed.
+     */
+    public function getIsClosedAttribute(): bool
+    {
+        return $this->status === self::STATUS_CLOSED;
     }
 
     /**

@@ -42,6 +42,7 @@ Route::prefix('accounting')->name('accounting.')->middleware(['auth', 'verified'
     Route::post('/fiscal-years', [AccountingController::class, 'createFiscalYear'])->name('fiscal-years.store');
     Route::post('/periods/{periodId}/close', [AccountingController::class, 'closePeriod'])->name('periods.close');
     Route::post('/fiscal-years/{yearId}/close', [AccountingController::class, 'closeFiscalYear'])->name('fiscal-years.close');
+    Route::post('/fiscal-years/{yearId}/set-active', [AccountingController::class, 'setActiveFiscalYear'])->name('fiscal-years.set-active');
 
     // Opening Balances
     Route::prefix('opening-balances')->name('opening-balances.')->group(function () {
@@ -142,6 +143,7 @@ Route::prefix('accounting')->name('accounting.')->middleware(['auth', 'verified'
         Route::get('/create', [CreditNoteController::class, 'create'])->name('create');
         Route::post('/', [CreditNoteController::class, 'store'])->name('store');
         Route::get('/{id}', [CreditNoteController::class, 'show'])->name('show');
+        Route::get('/{id}/print', [CreditNoteController::class, 'print'])->name('print');
         Route::get('/{id}/edit', [CreditNoteController::class, 'edit'])->name('edit');
         Route::put('/{id}', [CreditNoteController::class, 'update'])->name('update');
         Route::post('/{id}/submit', [CreditNoteController::class, 'submit'])->name('submit');
@@ -248,12 +250,12 @@ Route::prefix('accounting')->name('accounting.')->middleware(['auth', 'verified'
         Route::get('/create', [PatientDepositController::class, 'create'])->name('create');
         Route::post('/', [PatientDepositController::class, 'store'])->name('store');
         Route::get('/search-patients', [PatientDepositController::class, 'searchPatients'])->name('search-patients');
+        Route::get('/export', [PatientDepositController::class, 'export'])->name('export');
         Route::get('/patient/{patient}/summary', [PatientDepositController::class, 'getPatientSummary'])->name('patient-summary');
         Route::get('/{patientDeposit}', [PatientDepositController::class, 'show'])->name('show');
         Route::get('/{patientDeposit}/print-receipt', [PatientDepositController::class, 'printReceipt'])->name('print-receipt');
         Route::post('/{patientDeposit}/apply', [PatientDepositController::class, 'apply'])->name('apply');
         Route::post('/{patientDeposit}/refund', [PatientDepositController::class, 'refund'])->name('refund');
-        Route::get('/export', [PatientDepositController::class, 'export'])->name('export');
     });
 
     // === CASH FLOW FORECAST ===

@@ -341,9 +341,10 @@ $(document).ready(function() {
     $('#filterPatient').select2({
         placeholder: 'Search patient...',
         allowClear: true,
+        minimumInputLength: 2,
         width: '100%',
         ajax: {
-            url: '{{ url('/api/patients/search') }}',
+            url: '{{ route("accounting.patient-deposits.search-patients") }}',
             dataType: 'json',
             delay: 250,
             data: function(params) {
@@ -351,9 +352,7 @@ $(document).ready(function() {
             },
             processResults: function(data) {
                 return {
-                    results: data.map(function(item) {
-                        return { id: item.id, text: item.fullname + ' (' + item.mrn + ')' };
-                    })
+                    results: data.results || []
                 };
             }
         }
