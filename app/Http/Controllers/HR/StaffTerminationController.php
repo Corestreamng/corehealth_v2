@@ -181,7 +181,7 @@ class StaffTerminationController extends Controller
                 'notice_date' => $request->notice_date,
                 'effective_date' => $request->last_working_day,
                 'last_working_day' => $request->last_working_day,
-                'exit_interview_conducted' => $request->exit_interview_scheduled ? false : null,
+                'exit_interview_conducted' => false, // not held yet: the column does not take null
                 'clearance_completed' => false,
                 'final_payment_processed' => false,
                 'processed_by' => auth()->id(),

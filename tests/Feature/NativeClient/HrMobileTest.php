@@ -117,7 +117,7 @@ class HrMobileTest extends TestCase
             $this->getJson("/api/mobile/hr/leave-requests/{$lr}", self::AJAX)->assertOk()->assertJsonStructure(['leaveRequest' => ['staff' => ['user']]]);
         }
         $staff = Staff::query()->value('id');
-        $this->getJson("/api/mobile/hr/staff-registry/staff/{$staff}/detail", self::AJAX)->assertOk()->assertJsonStructure(['staff_id', 'employee_id']);
+        $this->getJson("/api/mobile/hr/staff-registry/staff/{$staff}/detail", self::AJAX)->assertOk()->assertJsonStructure(['staff_id', 'name', 'employee_id']);
     }
 
     public function test_salary_profile_and_payroll_batch_can_be_created_from_the_app()

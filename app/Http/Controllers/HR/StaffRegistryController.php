@@ -501,6 +501,7 @@ class StaffRegistryController extends Controller
 
         return response()->json([
             'staff_id' => $staff->id,
+            'name' => trim(($staff->user?->surname ?? '') . ' ' . ($staff->user?->firstname ?? '') . ' ' . ($staff->user?->othername ?? '')),
             'employee_id' => $staff->employee_id,
             'gender' => $staff->gender ? ucfirst($staff->gender) : null,
             'date_of_birth' => $staff->date_of_birth?->format('d M Y'),

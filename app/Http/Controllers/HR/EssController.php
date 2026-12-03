@@ -1165,7 +1165,7 @@ class EssController extends Controller
                 'id' => $leave->id,
                 'title' => $leaveTypeName . ($leave->is_half_day ? ' (½ Day)' : ''),
                 'start' => $leave->start_date->format('Y-m-d'),
-                'end' => $leave->end_date->addDay()->format('Y-m-d'), // FullCalendar end is exclusive
+                'end' => $leave->end_date->copy()->addDay()->format('Y-m-d'), // FullCalendar end is exclusive
                 'backgroundColor' => $color,
                 'borderColor' => $typeColor,
                 'textColor' => '#fff',
@@ -1174,6 +1174,8 @@ class EssController extends Controller
                     'leave_type' => $leaveTypeName,
                     'start_date' => $leave->start_date->format('M d, Y'),
                     'end_date' => $leave->end_date->format('M d, Y'),
+                    'start_date_raw' => $leave->start_date->format('Y-m-d'),
+                    'end_date_raw' => $leave->end_date->format('Y-m-d'),
                     'total_days' => $leave->total_days,
                     'status' => $leave->status,
                     'status_label' => $statusLabels[$leave->status] ?? ucfirst($leave->status),
