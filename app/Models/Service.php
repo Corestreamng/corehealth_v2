@@ -33,8 +33,13 @@ class Service extends Model implements Auditable
             if ($service->v1_result_template_id) {
                 $linked = V1ResultTemplate::find($service->v1_result_template_id);
                 $service->template = ($linked && $linked->is_active) ? $linked->content : null;
-            } else {
+            } elseif ($service->exists && $service->isDirty('v1_result_template_id')) {
+                // Unlinked on purpose: no V1 template any more.
                 $service->template = null;
+            } elseif ($service->isDirty('template')) {
+                // Not linked: the stored HTML cannot be edited directly (it is kept, unused, so
+                // `templates:sync-service-links` can still match it to a shared template later).
+                $service->template = $service->exists ? $service->getOriginal('template') : null;
             }
         });
     }

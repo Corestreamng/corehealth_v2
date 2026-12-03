@@ -109,5 +109,9 @@ Linked, classified results flow into the **NHMIS Monthly Report** cells. The rec
 
 ---
 
+## Result templates
+
+The result layouts used in **Enter Result** are master templates kept under **Administration → Result Templates** and linked to each test. Editing a master updates every linked test. See [Result Templates](/user-guides/workbenches/result-templates).
+
 ## Developer Reference
 👉 **[Read the Laboratory Developer API Reference](/developer/workbenches/laboratory)**

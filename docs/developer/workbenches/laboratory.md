@@ -47,6 +47,20 @@
 - With `pharmacy_requires_billing` off the prescriber's quantity is **required**: the single-add endpoints (`encounters/{e}/add-prescription`, nursing `clinical-requests/add-prescription`, maternity `enrollment/{id}/add-prescription` and its batch) return `422 {code: "qty_required"}` without `qty` or `packaging_breakdown` (free-form `FF_` items excepted). The orders kit therefore keeps a new medication as a **draft row** and POSTs it only when the first pack quantity is entered; later changes travel with the debounced dose `PUT` (`packaging_breakdown`) and re-price the bill while it is unpaid (`ClinicalOrderBillingService::repriceUnpaidPrescription`, `quantityEditable`).
 - Tests: `tests/Feature/ClinicalOrders/RequiresBillingSettingsTest.php`.
 
+## Result templates (V1 master templates and links)
+
+User guide: [Result Templates](/user-guides/workbenches/result-templates). Applies to Lab (`category_id` 2) and Imaging (6) services.
+
+- **Source of truth:** `v1_result_templates` (`App\Models\V1ResultTemplate`), managed at `GET /v1-result-templates/manage` (`v1-result-templates.index`, sidebar `_nav-admin.blade.php`, `@hasanyrole('SUPERADMIN|ADMIN|super-admin')`). Routes: `.data`, `.store`, `.show`, `.update` (PUT), `.toggle`, `.destroy`, and `.list` (selector feed).
+- **Link:** `services.v1_result_template_id` (nullable FK, `nullOnDelete`), added by `2026_12_03_000002_add_v1_result_template_id_to_services_table`. `services.template` is a mirror, never edited directly.
+- **Propagation:** `V1ResultTemplate::saved` → `syncLinkedServices()` writes `content` (or `null` while inactive) to every linked service; `deleting` detaches them. The update and toggle responses report the count (`Propagated to N linked service(s).`).
+- **`Service::saving`:** linked → `template` = the linked active template's content (or `null`); unlinked on purpose (`v1_result_template_id` changed to null) → `null`; any other direct change to `template` is reverted. An unlinked legacy `template` survives unrelated saves (it is ignored by result entry) so the sync command can still match it.
+- **Result entry:** `Service::resolveResultTemplateConfig()` returns `template_version` (1/2), `template_body` (linked V1 HTML only), `template_structure` (V2), `has_v1_template`, `has_v2_template`, `v1_result_template_id`. Used by `LabWorkbenchController`, `ImagingWorkbenchController`, `LabServiceRequestController`, `ImagingServiceRequestController` (all with `withoutGlobalScope('active')`), so the staff app gets the same payload.
+- **Template builder:** `GET /services/{id}/build-template` (`services.build-template`) links a V1 template (filtered by type: lab/both or imaging/both), saves the V2 structure and `default_version`.
+- **Backfill and matching:** `App\Services\ResultTemplateMatcher::findBestMatch()` scores exact name (1000), identical first heading (500), name containment (150) and shared name/description/heading words, ignoring boilerplate words; minimum score 40, type-filtered by category. The migration links every service that has a `template` and copies the master's **current** content, so edits made at `/v1-result-templates/manage` win over old row copies.
+- **Command:** `php artisan templates:sync-service-links [--dry-run] [--include-empty] [--db=<database>]` re-runs the matching (`--include-empty` also tries Lab/Imaging services with no template; `--db` targets another hospital database). Prints already linked / newly matched / content synced / unmatched.
+- **Tests:** `tests/Feature/Services/ServiceAndV1ResultTemplateTest.php` (edit and toggle reach lab and imaging endpoints; builder V1/V2; the command; the migration backfill uses the manage-edited version and later edits reach the row; unlinked legacy HTML survives unrelated saves).
+
 ## 5. Testing Verification
 ```bash
 vendor/bin/phpunit tests/Feature/Lab/LabWorkbenchTest.php

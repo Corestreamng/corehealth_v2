@@ -27,3 +27,7 @@ vendor/bin/phpunit tests/Feature/Imaging/
 ```
 
 👉 **[Read User Story Guide for Imaging](/user-guides/workbenches/imaging)**
+
+## Result templates
+
+Imaging services use the same V1 master templates and links as the laboratory: see [Laboratory API → Result templates](/developer/workbenches/laboratory#result-templates-v1-master-templates-and-links).

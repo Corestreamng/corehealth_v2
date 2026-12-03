@@ -83,6 +83,7 @@ export default defineConfig({
             { text: 'Medical Laboratory (LIS)', link: '/user-guides/workbenches/laboratory' },
             { text: 'NHMIS Monthly Summary', link: '/user-guides/workbenches/nhmis' },
             { text: 'Imaging & Radiology', link: '/user-guides/workbenches/imaging' },
+            { text: 'Result Templates (Lab & Imaging)', link: '/user-guides/workbenches/result-templates' },
             { text: 'Theatre & Surgery', link: '/user-guides/workbenches/theatre' },
             {
               text: 'Maternity (ANC, Labor & Child Health)',

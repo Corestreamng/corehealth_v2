@@ -67,3 +67,6 @@ The bin button opens **Dismissed** and **Deleted** lists with who, when and why 
 
 ![Imaging trash panel](/images/workbenches/web-imaging-trash-panel.png)
 
+## Result templates
+
+Imaging report layouts are master templates kept under **Administration → Result Templates** and linked to each imaging service. Editing a master updates every linked service. See [Result Templates](/user-guides/workbenches/result-templates).

@@ -358,4 +358,79 @@ class ServiceAndV1ResultTemplateTest extends TestCase
         $this->assertStringContainsString('openBulkResultEntry', $imagingHtml);
         $this->assertStringContainsString('?type=imaging', $imagingHtml);
     }
+
+    /**
+     * The migration's backfill: a service still holding an old copy of a template gets the version
+     * edited at /v1-result-templates/manage, and is linked so later edits keep reaching it.
+     */
+    public function test_migration_backfill_uses_the_version_edited_in_manage(): void
+    {
+        $user = $this->actingAsSuperAdmin();
+        $name = 'Zz Migration Lipid Profile ' . uniqid();
+        $edited = '<table class="table"><tr><td>Lipid profile (edited in manage)</td></tr></table>';
+
+        $master = V1ResultTemplate::create([
+            'name' => $name, 'description' => 'Lipids', 'content' => $edited, 'category' => 'Chemistry',
+            'template_type' => 'lab', 'sort_order' => 1, 'is_active' => true, 'created_by' => $user->id,
+        ]);
+        $service = Service::create([
+            'user_id' => $user->id, 'category_id' => 2, 'service_name' => $name,
+            'service_code' => 'LIP' . mt_rand(100, 999), 'price_assign' => 1, 'status' => 1,
+        ]);
+        DB::table('services')->where('id', $service->id)->update([
+            'v1_result_template_id' => null,
+            'template' => '<table class="table"><tr><td>Lipid profile (old copy)</td></tr></table>',
+        ]);
+
+        $migration = require database_path('migrations/2026_12_03_000002_add_v1_result_template_id_to_services_table.php');
+        $migration->up();
+
+        $service = $service->fresh();
+        $this->assertSame($master->id, (int) $service->v1_result_template_id);
+        $this->assertSame($edited, $service->template);
+
+        // and an edit made afterwards at /v1-result-templates/manage reaches the row
+        $this->putJson(route('v1-result-templates.update', $master->id), [
+            'name' => $name, 'description' => 'Lipids', 'content' => '<p>Lipids v2</p>',
+            'category' => 'Chemistry', 'template_type' => 'lab', 'sort_order' => 1, 'is_active' => 1,
+        ])->assertOk();
+        $this->assertSame('<p>Lipids v2</p>', $service->fresh()->template);
+    }
+
+    /**
+     * A legacy template that matched no shared template is kept (unused) when the service is saved for
+     * another reason, so the sync command can still link it later; it cannot be edited directly.
+     */
+    public function test_an_unlinked_legacy_template_survives_unrelated_saves(): void
+    {
+        $user = $this->actingAsSuperAdmin();
+        $legacy = '<p>Legacy HTML no shared template matches</p>';
+        $service = Service::create([
+            'user_id' => $user->id, 'category_id' => 2, 'service_name' => 'Zz Unmatched ' . uniqid(),
+            'service_code' => 'UNM' . mt_rand(100, 999), 'price_assign' => 1, 'status' => 1,
+        ]);
+        DB::table('services')->where('id', $service->id)->update(['v1_result_template_id' => null, 'template' => $legacy]);
+
+        $service = $service->fresh();
+        $service->service_name = $service->service_name . ' renamed';
+        $service->save();
+        $this->assertSame($legacy, $service->fresh()->template, 'An unrelated save keeps the legacy HTML');
+        $this->assertSame('', $service->fresh()->resolveV1TemplateHtml(), 'Result entry does not use unlinked HTML');
+
+        $service->template = '<p>typed directly</p>';
+        $service->save();
+        $this->assertSame($legacy, $service->fresh()->template, 'Row-level HTML cannot be edited directly');
+
+        // Linking then unlinking on purpose clears it
+        $shared = V1ResultTemplate::create([
+            'name' => 'Zz Shared ' . uniqid(), 'description' => '', 'content' => '<p>Shared</p>', 'category' => 'General',
+            'template_type' => 'lab', 'sort_order' => 1, 'is_active' => true, 'created_by' => $user->id,
+        ]);
+        $service->v1_result_template_id = $shared->id;
+        $service->save();
+        $this->assertSame('<p>Shared</p>', $service->fresh()->template);
+        $service->v1_result_template_id = null;
+        $service->save();
+        $this->assertNull($service->fresh()->template);
+    }
 }
