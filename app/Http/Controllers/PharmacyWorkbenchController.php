@@ -21,6 +21,7 @@ use App\Models\Store;
 use App\Models\StoreContextRule;
 use App\Models\StoreStock;
 use App\Models\User;
+use App\Services\ClinicalOrderBillingService;
 use App\Services\StockService;
 use App\Services\StoreContextResolver;
 use Carbon\Carbon;
@@ -1266,6 +1267,9 @@ class PharmacyWorkbenchController extends Controller
                 'billed_by' => $pr->billed_by ? userfullname($pr->billed_by) : null,
                 'billed_date' => $pr->billed_date ? Carbon::parse($pr->billed_date)->format('Y-m-d H:i') : null,
                 'created_at' => $pr->created_at->format('Y-m-d H:i'),
+                'day' => $pr->created_at->format('Y-m-d'),
+                'packaging_id' => $pr->packaging_id,
+                'packaging_breakdown' => $pr->packaging_breakdown,
                 'global_stock' => $globalStock,
                 'store_stocks' => $storeStocks,
                 'adapted_from_product_name' => optional($pr->adaptedFromProduct)->product_name,
@@ -3424,9 +3428,13 @@ class PharmacyWorkbenchController extends Controller
             'batch_selections' => 'nullable|array', // Optional: manual batch selection
             'batch_selections.*.product_request_id' => 'exists:product_requests,id',
             'batch_selections.*.batch_id' => 'exists:stock_batches,id',
+            // Optional: the quantity the till showed for each item ({id: qty}). An item whose
+            // quantity changed since it was bagged is refused, so nobody dispenses a stale till.
+            'expected_qty' => 'nullable|array',
         ]);
 
         $storeId = $request->store_id;
+        $expectedQty = (array) $request->input('expected_qty', []);
         $store = Store::find($storeId);
         $stockService = app(StockService::class);
 
@@ -3462,6 +3470,17 @@ class PharmacyWorkbenchController extends Controller
                     'id' => $prId,
                     'product' => $productRequest->item_name,
                     'error' => "Cannot dispense - item is '{$statusLabel}' (must be 'Billed')",
+                ];
+
+                continue;
+            }
+
+            if (array_key_exists($prId, $expectedQty) && (int) $expectedQty[$prId] !== (int) ($productRequest->qty ?? 1)) {
+                $validationErrors[] = [
+                    'id' => $prId,
+                    'product' => $productRequest->item_name,
+                    'error' => "Quantity changed to {$productRequest->qty} since it was bagged. Check the till and dispense again.",
+                    'stale' => true,
                 ];
 
                 continue;
@@ -3978,12 +3997,21 @@ class PharmacyWorkbenchController extends Controller
     public function adjustBilledQuantity(Request $request, $id)
     {
         $request->validate([
-            'new_qty' => 'required|integer|min:1',
+            'new_qty' => 'required_without:packaging_breakdown|integer|min:1',
+            'packaging_breakdown' => 'nullable|array',
             'adjustment_reason' => 'required|string|max:500',
         ]);
 
         $productRequest = ProductRequest::with(['product.price', 'productOrServiceRequest.payment', 'patient.hmo'])
             ->findOrFail($id);
+
+        // Pack breakdown from the till's steppers: the server recomputes the base-unit total.
+        $packs = $request->filled('packaging_breakdown')
+            ? ClinicalOrderBillingService::resolvePackQuantity($productRequest->product_id, $request->input('packaging_breakdown'))
+            : null;
+        if ($request->filled('packaging_breakdown') && !$packs) {
+            return response()->json(['success' => false, 'message' => 'Set at least one pack or unit'], 422);
+        }
 
         // Allow adjustment for unbilled (status 1) and billed (status 2) items
         // Do NOT allow for dispensed items (status >= 3)
@@ -4025,7 +4053,18 @@ class PharmacyWorkbenchController extends Controller
         }
 
         $originalQty = $productRequest->qty;
-        $newQty = $request->new_qty;
+        $newQty = $packs ? $packs['qty'] : (int) $request->new_qty;
+        $packFields = $packs
+            ? ['packaging_id' => $packs['packaging_id'], 'packaging_qty' => $packs['packaging_qty'], 'packaging_breakdown' => $packs['breakdown']]
+            : ['packaging_id' => null, 'packaging_qty' => null, 'packaging_breakdown' => null];
+
+        if ($originalQty == $newQty && $packs) {
+            // Same total, different packs (e.g. 1 box instead of 10 strips): record the packs only.
+            $productRequest->update($packFields);
+            optional($productRequest->productOrServiceRequest)->update(['packaging_id' => $packs['packaging_id'], 'packaging_qty' => $packs['packaging_qty']]);
+
+            return response()->json(['success' => true, 'message' => 'Packs updated', 'original_qty' => $originalQty, 'new_qty' => $newQty]);
+        }
 
         if ($originalQty == $newQty) {
             return response()->json([
@@ -4041,42 +4080,36 @@ class PharmacyWorkbenchController extends Controller
             DB::beginTransaction();
 
             // Update product request quantity
-            $productRequest->update([
+            $productRequest->update(array_merge([
                 'qty' => $newQty,
                 'qty_adjusted_from' => $originalQty,
                 'qty_adjustment_reason' => $request->adjustment_reason,
                 'qty_adjusted_at' => now(),
                 'qty_adjusted_by' => Auth::id(),
-            ]);
+            ], $packFields));
 
             // Update the billing record if it exists
             if ($productRequest->productOrServiceRequest) {
                 $posr = $productRequest->productOrServiceRequest;
-                $oldTotal = $posr->payable_amount + $posr->claims_amount;
                 $oldPayableAmount = $posr->payable_amount;
                 $oldClaimsAmount = $posr->claims_amount;
 
-                // Calculate new total amount
-                $newTotal = $unitPrice * $newQty;
-
-                // Recalculate payable and claims amounts based on coverage
-                $newPayableAmount = $newTotal;
-                $newClaimsAmount = 0;
-
-                // If there was HMO coverage, maintain the same coverage ratio
-                if ($oldTotal > 0 && $oldClaimsAmount > 0) {
-                    $payableRatio = $oldPayableAmount / $oldTotal;
-                    $claimsRatio = $oldClaimsAmount / $oldTotal;
-
-                    $newPayableAmount = $newTotal * $payableRatio;
-                    $newClaimsAmount = $newTotal * $claimsRatio;
-                }
-
-                $posr->update([
-                    'qty' => $newQty,
-                    'payable_amount' => $newPayableAmount,
-                    'claims_amount' => $newClaimsAmount,
-                ]);
+                // Re-price for the new quantity the same way it was billed (HMO tariff or
+                // standard price, keeping any pre-billing price override).
+                $posr->qty = $newQty;
+                $posr->packaging_id = $packFields['packaging_id'];
+                $posr->packaging_qty = $packFields['packaging_qty'];
+                app(ClinicalOrderBillingService::class)->priceProduct(
+                    $posr,
+                    $productRequest->patient,
+                    $productRequest->product_id,
+                    $product,
+                    $newQty,
+                    $productRequest->price_override
+                );
+                $posr->save();
+                $newPayableAmount = (float) $posr->payable_amount;
+                $newClaimsAmount = (float) $posr->claims_amount;
 
                 // Log billing adjustment
                 $priceDifference = ($newPayableAmount + $newClaimsAmount) - ($oldPayableAmount + $oldClaimsAmount);

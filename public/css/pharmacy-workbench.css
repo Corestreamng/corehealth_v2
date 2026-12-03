@@ -4688,16 +4688,6 @@
     font-weight: 700;
 }
 
-/* ---- Cart review modal money chips ---- */
-.cart-item-split {
-    margin-top: 2px;
-}
-.cart-item-split .badge {
-    font-weight: 600;
-}
-.cart-section-total {
-    font-size: 0.85rem;
-}
 
 /* ---- Scan/bag flash feedback ---- */
 @keyframes pharmFlashOk {
@@ -5619,3 +5609,170 @@ body.pharm-till-unselectable {
 
 
 
+
+/* =========================================================
+   Till-only actions (pharmacy-till.js): inline editors on bagged
+   lines (packs, price, substitute), stock / batch line, footer
+   confirm panels, and day groups on the shelf tables.
+   ========================================================= */
+.till-qty-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.25rem;
+    border: 1px solid #ced4da;
+    background: #fff;
+    border-radius: 14px;
+    padding: 1px 9px;
+    font-size: 0.76rem;
+    color: #212529;
+    cursor: pointer;
+    min-height: 24px;
+}
+.till-qty-chip .mdi { font-size: 0.8rem; color: #6c757d; }
+.till-qty-chip.active,
+.till-qty-chip:hover { border-color: var(--hospital-primary, #011b33); }
+.till-qty-chip.is-static { cursor: default; background: #f8f9fa; }
+.till-qty-packs { color: #495057; }
+.till-line-acts {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 0.3rem;
+    margin-top: 4px;
+}
+.till-act,
+.till-link {
+    border: 1px solid #dee2e6;
+    background: #f8f9fa;
+    color: #33475b;
+    border-radius: 12px;
+    font-size: 0.7rem;
+    padding: 1px 8px;
+    cursor: pointer;
+    min-height: 22px;
+}
+.till-act.active,
+.till-act:hover { background: #e7f1ff; border-color: #9ec5fe; }
+.till-link { border: none; background: none; color: #0d6efd; padding: 0 2px; text-decoration: underline; }
+.till-line.is-editing { background: #f8fbff; box-shadow: inset 3px 0 0 var(--hospital-primary, #011b33); }
+.till-stock {
+    font-size: 0.72rem;
+    margin-top: 4px;
+    color: #495057;
+}
+.till-stock .till-batch-select { display: block; width: 100% !important; max-width: 100%; margin-top: 3px; font-size: 0.75rem; }
+.till-store-line {
+    font-size: 0.72rem;
+    color: #495057;
+    padding: 0.3rem 0.5rem;
+    border-top: 1px dashed #dee2e6;
+}
+.till-editor {
+    margin-top: 6px;
+    padding: 6px;
+    border: 1px solid #dbe4f0;
+    border-radius: 8px;
+    background: #fff;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.till-ed-h { font-size: 0.7rem; font-weight: 700; text-transform: uppercase; letter-spacing: 0.4px; color: #5b6b7b; }
+.till-ed-total { font-size: 0.75rem; color: #1a237e; }
+.till-ed-actions { display: flex; justify-content: flex-end; gap: 6px; }
+.till-ed-row { display: flex; align-items: center; gap: 6px; }
+.till-ed-row .form-control { width: 90px; }
+.till-packs { display: flex; flex-direction: column; gap: 4px; }
+.till-pack { display: flex; align-items: center; gap: 4px; }
+.till-pack-btn {
+    width: 28px;
+    height: 28px;
+    border: 1px solid #ced4da;
+    background: #f1f3f5;
+    border-radius: 6px;
+    font-weight: 700;
+    line-height: 1;
+    padding: 0;
+}
+.till-pack-input {
+    width: 56px;
+    height: 28px;
+    text-align: center;
+    border: 1px solid #ced4da;
+    border-radius: 6px;
+    font-size: 0.8rem;
+}
+.till-pack-name { font-size: 0.76rem; }
+.till-pack-name small { color: #6c757d; }
+.till-ed-results { display: flex; flex-direction: column; max-height: 180px; overflow-y: auto; }
+.till-result {
+    text-align: left;
+    border: none;
+    border-bottom: 1px solid #f1f3f5;
+    background: #fff;
+    padding: 5px 4px;
+    font-size: 0.76rem;
+}
+.till-result small { color: #6c757d; display: block; }
+.till-result:hover { background: #f1f6ff; }
+.till-chosen { font-size: 0.76rem; }
+.till-panel {
+    margin: 0 0.8rem;
+    padding: 8px;
+    border-radius: 8px;
+    font-size: 0.8rem;
+}
+.till-panel-danger { background: #fff5f5; border: 1px solid #f5c2c7; }
+.till-panel-success { background: #f2fbf5; border: 1px solid #badbcc; }
+.till-panel-h { font-weight: 700; margin-bottom: 4px; }
+.till-panel-actions { display: flex; justify-content: flex-end; gap: 6px; margin-top: 6px; }
+
+/* Day groups on the shelf tables */
+tr.pharm-day-row > td,
+.pharm-shelf table.dataTable tr.pharm-day-row > td:first-child {
+    width: auto !important;
+    text-align: left;
+    background: #f4f6f9 !important;
+    padding: 0.3rem 0.5rem !important;
+    border-top: 2px solid #e2e8f0;
+}
+.pharm-day-h {
+    display: flex;
+    align-items: center;
+    gap: 0.6rem;
+    font-size: 0.78rem;
+    font-weight: 600;
+    color: #33475b;
+}
+.pharm-day-name { flex: 1; }
+.pharm-day-mark {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.3rem;
+    font-weight: 500;
+    margin: 0;
+    cursor: pointer;
+    white-space: nowrap;
+}
+.pharm-day-mark .form-check-input {
+    position: static !important;
+    float: none !important;
+    margin: 0 !important;
+    opacity: 1 !important;
+    left: auto !important;
+}
+
+/* Phones and tablets: thumb-sized controls (44px) inside the till sheet */
+@media (max-width: 991.98px) {
+    .till-qty-chip,
+    .till-act,
+    .till-pack-btn,
+    .till-pack-input,
+    .till-ed-actions .btn,
+    .till-panel-actions .btn,
+    .till-result { min-height: 44px; }
+    .till-pack-btn { width: 44px; height: 44px; font-size: 1.1rem; }
+    .till-pack-input { height: 44px; width: 64px; font-size: 1rem; }
+    .till-line-x { min-width: 44px; min-height: 44px; }
+    .pharm-day-mark { min-height: 44px; }
+    .pharm-day-mark .form-check-input { width: 1.3rem; height: 1.3rem; }
+}

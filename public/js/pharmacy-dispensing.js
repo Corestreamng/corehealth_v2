@@ -94,12 +94,6 @@ function initializeEventListeners() {
         }
     });
 
-    // Closing the dispense cart without dispensing keeps what was ticked. The cart is rebuilt from the bag each
-    // time it opens, and a successful dispense empties everything (pharmOnTillActionSuccess).
-    $('#dispenseCartModal').on('hidden.bs.modal', function() {
-        if (typeof window.pharmResetDispenseCart === 'function') window.pharmResetDispenseCart();
-    });
-
     // Navigation buttons
     $('#btn-back-to-search').on('click', function() {
         // Mobile: go back to search pane
@@ -1022,7 +1016,7 @@ function injectUnifiedPrescPartial(patientId, patientUserId) {
             <ul class="nav nav-tabs nav-tabs-modern mb-3 pharm-stage-filters" id="prescSubTabs" role="tablist">
                 <li class="nav-item" role="presentation">
                     <button class="nav-link active" id="presc-billing-tab" data-bs-toggle="tab" data-bs-target="#presc-billing-pane" type="button" role="tab">
-                        <i class="mdi mdi-cash-register me-1"></i> Billing
+                        <i class="mdi mdi-cash-register me-1"></i> <span class="presc-billing-tab-label">Billing</span>
                         <span class="badge bg-warning ms-1" id="presc-billing-count">0</span>
                     </button>
                 </li>
@@ -1052,10 +1046,8 @@ function injectUnifiedPrescPartial(patientId, patientUserId) {
                 <div class="tab-pane fade show active" id="presc-billing-pane" role="tabpanel">
                     <div class="card-modern card-modern">
                         <div class="card-header bg-light d-flex justify-content-between align-items-center">
-                            <h6 class="mb-0"><i class="mdi mdi-cash-register"></i> Requested Prescriptions (Awaiting Billing)</h6>
-                            <button type="button" class="btn btn-sm btn-outline-primary" onclick="printSelectedBillingPrescriptions()">
-                                <i class="mdi mdi-printer"></i> Print Selected
-                            </button>
+                            <h6 class="mb-0"><i class="mdi mdi-cash-register"></i> <span class="pharm-pane-title">Requested prescriptions, awaiting billing</span></h6>
+                            <span class="small text-muted d-none d-md-inline">Tick items, then bill them in the till</span>
                         </div>
                         <div class="card-body">
                             <input type="hidden" id="presc_patient_user_id" value="${patientUserId}">
@@ -1074,22 +1066,8 @@ function injectUnifiedPrescPartial(patientId, patientUserId) {
                                 </table>
                             </div>
 
-                            <!-- Total and Actions -->
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div>
-                                    <label class="fw-bold">Total: </label>
-                                    <span class="fs-5 text-primary" id="presc_billing_total">₦0.00</span>
-                                    <input type="hidden" id="presc_billing_total_val" value="0">
-                                </div>
-                                <div>
-                                    <button type="button" class="btn btn-danger me-2" onclick="dismissPrescItems('billing')">
-                                        <i class="mdi mdi-close"></i> Dismiss Selected
-                                    </button>
-                                    <button type="button" class="btn btn-primary" onclick="billPrescItems()" id="btn-bill-presc">
-                                        <i class="mdi mdi-check"></i> Bill Selected
-                                    </button>
-                                </div>
-                            </div>
+                            <input type="hidden" id="presc_billing_total_val" value="0">
+                            <span id="presc_billing_total" class="d-none">₦0.00</span>
                         </div>
                     </div>
                 </div>
@@ -1110,11 +1088,6 @@ function injectUnifiedPrescPartial(patientId, patientUserId) {
                                 </ul>
                             </div>
 
-                            <div class="mb-3 d-flex gap-2">
-                                <button type="button" class="btn btn-outline-primary" onclick="printSelectedPendingPrescriptions()">
-                                    <i class="mdi mdi-printer"></i> Print Selected
-                                </button>
-                            </div>
 
                             <!-- Pending DataTable with Card Layout -->
                             <div class="table-responsive">
@@ -1128,20 +1101,6 @@ function injectUnifiedPrescPartial(patientId, patientUserId) {
                                     <tbody></tbody>
                                 </table>
                             </div>
-
-                            <hr>
-
-                            <!-- Pending Actions -->
-                            <div class="d-flex justify-content-between align-items-center">
-                                <div class="text-muted small">
-                                    <i class="mdi mdi-information-outline"></i> Items must be paid/validated before they can be dispensed
-                                </div>
-                                <div>
-                                    <button type="button" class="btn btn-danger" onclick="dismissPrescItems('pending')">
-                                        <i class="mdi mdi-close"></i> Dismiss Selected
-                                    </button>
-                                </div>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -1151,25 +1110,9 @@ function injectUnifiedPrescPartial(patientId, patientUserId) {
                     <div class="card-modern card-modern">
                         <div class="card-header bg-light d-flex justify-content-between align-items-center">
                             <h6 class="mb-0"><i class="mdi mdi-pill"></i> Ready to Dispense</h6>
-                            <button type="button" class="btn btn-outline-primary btn-sm" onclick="openDispenseCartModal()" id="btn-header-cart">
-                                <i class="mdi mdi-cart"></i> Cart <span id="header-cart-count" class="badge bg-primary ms-1" style="display: none;">0</span>
-                            </button>
+                            <span class="small text-muted d-none d-md-inline">Tick items, then dispense them in the till</span>
                         </div>
                         <div class="card-body">
-                            <!-- Step 2: Dispense Cart - Shows selected items with stock status -->
-                            <!-- Cart is now a modal - see dispenseCartModal below -->
-
-                            <div class="alert alert-success mb-3 d-flex align-items-center justify-content-between">
-                                <div>
-                                    <i class="mdi mdi-check-circle-outline"></i>
-                                    <strong>Ready to Dispense</strong> — Select items and review stock before dispensing
-                                </div>
-                                <button type="button" class="btn btn-outline-success btn-sm" onclick="openDispenseCartModal()" id="btn-open-cart">
-                                    <i class="mdi mdi-cart"></i> View Cart
-                                    <span id="floating-cart-count" class="badge bg-success ms-1" style="display: none;">0</span>
-                                </button>
-                            </div>
-
                             <!-- Dispense DataTable with Card Layout -->
                             <div class="table-responsive">
                                 <table class="table table-hover" style="width: 100%" id="presc_dispense_table">
@@ -1183,17 +1126,6 @@ function injectUnifiedPrescPartial(patientId, patientUserId) {
                                 </table>
                             </div>
 
-                            <hr>
-
-                            <!-- Dispense Actions - Simplified -->
-                            <div class="d-flex justify-content-between align-items-center">
-                                <button type="button" class="btn btn-outline-danger" onclick="dismissPrescItems('dispense')">
-                                    <i class="mdi mdi-close"></i> Dismiss Selected
-                                </button>
-                                <button type="button" class="btn btn-success btn-lg px-4" onclick="addSelectedToCartAndOpen()">
-                                    <i class="mdi mdi-cart-plus"></i> Add to Cart &amp; Review
-                                </button>
-                            </div>
                         </div>
                     </div>
                 </div>
@@ -1333,9 +1265,11 @@ function initializePrescriptionDataTables(patientId) {
             const info = pharmDtDrawInfo(this);
             if (info) {
                 $('#unbilled-subtab-badge, #queue-unbilled-count, #presc-billing-count').text(info.recordsTotal);
+                pharmSyncBillingStage(info.recordsTotal);
             }
             // Re-tick bagged rows from the till bag (survives redraws) and keep
             // the "select all" header honest for the current page.
+            if (window.PharmTill) window.PharmTill.groupByDay('billing');
             restoreCheckedItemsState('#presc_billing_table', 'presc-billing-check');
             pharmSyncSelectAll('billing');
             // Attach action button handlers
@@ -1380,6 +1314,7 @@ function initializePrescriptionDataTables(patientId) {
             if (info) {
                 $('#presc-pending-count').text(info.recordsTotal);
             }
+            if (window.PharmTill) window.PharmTill.groupByDay('pending');
             restoreCheckedItemsState('#presc_pending_table', 'presc-pending-check');
             pharmSyncSelectAll('pending');
             // Attach action button handlers
@@ -1426,6 +1361,7 @@ function initializePrescriptionDataTables(patientId) {
             if (info) {
                 $('#billed-subtab-badge, #ready-subtab-badge, #queue-ready-count, #presc-dispense-count').text(info.recordsTotal);
             }
+            if (window.PharmTill) window.PharmTill.groupByDay('dispense');
             restoreCheckedItemsState('#presc_dispense_table', 'presc-dispense-check');
             pharmSyncSelectAll('dispense');
             // Attach action button handlers
@@ -1460,8 +1396,24 @@ function initializePrescriptionDataTables(patientId) {
             if (info) {
                 $('#presc-history-count').text(info.recordsTotal);
             }
+            if (window.PharmTill) window.PharmTill.groupByDay('history');
         }
     });
+}
+
+// Hospital Config "Prescriptions require billing" off: prescriptions are billed when the doctor orders them,
+// so the Billing tab only holds items without a prescriber quantity (and older requests). It is labelled
+// "Needs quantity" and hidden while it is empty.
+function pharmSyncBillingStage(count) {
+    const cfg = window.WORKBENCH_CONFIG || {};
+    if (cfg.pharmacyRequiresBilling !== false) return;
+    $('.presc-billing-tab-label').text('Needs quantity');
+    $('#presc-billing-pane .pharm-pane-title').text('Needs a quantity before it can be billed');
+    const $li = $('#presc-billing-tab').closest('li');
+    $li.toggle(count > 0);
+    if (count === 0 && $('#presc-billing-tab').hasClass('active') && $('#presc-dispense-tab').length) {
+        $('#presc-dispense-tab').tab('show');
+    }
 }
 
 // Helper to format money
@@ -1593,8 +1545,6 @@ let selectedItemsData = {
     dispense: []
 };
 
-// Store dismiss type for modal
-let currentDismissType = null;
 
 // =============================================
 // Till bag — single source of truth for bagged items, DECOUPLED from the
@@ -1614,10 +1564,14 @@ function pharmSnapshotFromCard($card, id) {
     const coverageMode = $card.attr('data-coverage-mode') || null;
     const productCode = $card.attr('data-product-code') || '';
     const productId = $card.attr('data-product-id') || '';
-    const unit = price > 0 && qty > 0 ? (price / qty) : 0;
+    const unitAttr = parseFloat($card.attr('data-unit-price'));
+    const unit = unitAttr > 0 ? unitAttr : (price > 0 && qty > 0 ? (price / qty) : 0);
+    let packs = null;
+    try { packs = JSON.parse($card.attr('data-packaging') || 'null'); } catch (e) { packs = null; }
     return { id: String(id), name: name, qty: qty, price: price, unit: unit,
              payable: payable, claims: claims, coverageMode: coverageMode,
-             productCode: productCode, productId: productId };
+             productCode: productCode, productId: productId, packs: packs,
+             day: $card.closest('tr').attr('data-day') || '' };
 }
 function pharmBagAdd(type, id, item) {
     const sid = String(id);
@@ -1708,6 +1662,7 @@ function pharmSyncSelectAll(type) {
     const ticked = $(cfg.table).find(cfg.cls).filter(':checked').length;
     $(cfg.sel).prop('checked', total > 0 && ticked === total);
     $(cfg.sel).prop('indeterminate', ticked > 0 && ticked < total);
+    if (window.PharmTill) window.PharmTill.syncDayChecks(type);
 }
 
 // Gather selected items data from all tabs.
@@ -1772,83 +1727,9 @@ function updateStickyActionBar(type) {
     setTimeout(() => $('.floating-cart-btn').removeClass('pulse'), 300);
 }
 
+// The till itself (lines, inline editors, dispense / dismiss panels) lives in pharmacy-till.js.
 function renderTillBag(data) {
-    if (!data) data = gatherSelectedItems();
-    const $body = $('#till-bag-body');
-    if (!$body.length) return;
-
-    $('#till-item-count, #till-count-label').text(data.totalCount);
-    $('#till-grand-total').text('₦' + formatMoneyPharmacy(data.grandTotal));
-    const $headTotal = $('#till-head-total');
-    if ($headTotal.length) $headTotal.text('₦' + formatMoneyPharmacy(data.grandTotal));
-    $('#till-patient-total').text('₦' + formatMoneyPharmacy(data.patientTotal));
-    $('#till-claims-total').text('₦' + formatMoneyPharmacy(data.claimsTotal));
-    $('#till-claims-row').toggle(data.claimsTotal > 0);
-    $('#till-print-btn, #till-dismiss-btn').prop('disabled', data.totalCount === 0);
-
-    if (data.totalCount === 0) {
-        $body.html('<div class="pharm-till-empty"><i class="mdi mdi-cart-outline"></i><p>Scan an item or tick items on the shelf to bag them</p></div>');
-        $('#till-primary-cta').prop('disabled', true).removeClass('btn-success').addClass('btn-primary')
-            .html('<i class="mdi mdi-cash-register"></i> Select items').off('click');
-        return;
-    }
-
-    let html = '';
-    function line(type, item) {
-        const code = item.productCode ? '<span class="till-line-code">[' + item.productCode + ']</span>' : '';
-        // Split row only when the payer is an HMO scheme (or a claim exists) — plain
-        // cash lines already state the amount in the price column, keeping the till dense.
-        const rawMode = String(item.coverageMode || '').toLowerCase();
-        const hmoMode = rawMode && rawMode !== 'cash' && rawMode !== 'none' && rawMode !== 'null';
-        const split = (item.claims > 0 || (item.payable > 0 && hmoMode)) ? `
-            <div class="till-split">
-                <span class="till-split-pay"><i class="mdi mdi-cash text-danger me-1"></i>Patient pays ₦${formatMoneyPharmacy(item.payable)}</span>
-                <span class="till-split-claim"><i class="mdi mdi-shield-check text-success me-1"></i>HMO ₦${formatMoneyPharmacy(item.claims)}</span>
-            </div>` : '';
-        const qtyCtl = type === 'billing' ? `
-            <span class="till-qty" data-till-qty-id="${item.id}">
-                <button type="button" class="till-qty-btn" onclick="pharmTillQtyStep('billing', ${item.id}, -1)" title="Decrease quantity">&minus;</button>
-                <span class="till-qty-val">${item.qty}</span>
-                <button type="button" class="till-qty-btn" onclick="pharmTillQtyStep('billing', ${item.id}, 1)" title="Increase quantity">+</button>
-            </span>` : '<span class="till-qty-static">× ' + item.qty + '</span>';
-        return `
-            <div class="till-line" data-till-type="${type}" data-id="${item.id}">
-                <div class="till-line-top">
-                    <span class="till-line-name">${item.name}${code}</span>
-                    <span class="till-line-price">₦${formatMoneyPharmacy(item.price)}</span>
-                    <button type="button" class="till-line-x" onclick="removeItemFromSelection('${type}', ${item.id})" title="Remove from bag">&times;</button>
-                </div>
-                <div class="till-line-mid">
-                    ${qtyCtl}
-                    ${tillCoverageModeBadge(item.coverageMode)}
-                </div>
-                ${split}
-            </div>`;
-    }
-    function section(title, icon, cls, items, type) {
-        if (!items.length) return;
-        html += '<div class="till-section"><div class="till-section-h"><span><i class="mdi ' + icon + ' ' + cls + '"></i> ' + title + '</span><span class="badge">' + items.length + '</span></div>';
-        items.forEach(function(item) { html += line(type, item); });
-        html += '</div>';
-    }
-    section('To bill', 'mdi-cash-register', 'text-primary', data.billing, 'billing');
-    section('On hold', 'mdi-clock-outline', 'text-warning', data.pending, 'pending');
-    section('Ready', 'mdi-pill', 'text-success', data.dispense, 'dispense');
-    $body.html(html);
-
-    const $cta = $('#till-primary-cta').prop('disabled', false).off('click');
-    if (data.billing.length) {
-        $cta.removeClass('btn-success').addClass('btn-primary')
-            .html('<i class="mdi mdi-cash-register"></i> Bill ' + data.billing.length + ' item(s)')
-            .on('click', function() { billPrescItems(); });
-    } else if (data.dispense.length) {
-        $cta.removeClass('btn-primary').addClass('btn-success')
-            .html('<i class="mdi mdi-cart-plus"></i> Review &amp; dispense (' + data.dispense.length + ')')
-            .on('click', function() { addSelectedToCartAndOpen(); });
-    } else {
-        $cta.removeClass('btn-success').addClass('btn-primary').prop('disabled', true)
-            .html('<i class="mdi mdi-clock-outline"></i> Waiting payment / HMO');
-    }
+    if (window.PharmTill) window.PharmTill.render(data);
 }
 
 function tillPrintSelected() {
@@ -1866,122 +1747,6 @@ function tillPrintSelected() {
         return;
     }
     printPrescription(ids);
-}
-
-function tillDismissSelected() {
-    const data = gatherSelectedItems();
-    if (data.billing.length) showDismissModal('billing');
-    else if (data.pending.length) showDismissModal('pending');
-    else if (data.dispense.length) showDismissModal('dispense');
-}
-
-// Open the cart review modal listing all selected items
-function openCartReviewModal() {
-    const data = gatherSelectedItems();
-    $('#modal-cart-count').text(data.totalCount);
-
-    let html = '';
-
-    if (data.totalCount === 0) {
-        html = `<div style="text-align:center;padding:2rem;color:#adb5bd;">
-            <i class="mdi mdi-cart-outline" style="font-size:3rem;display:block;margin-bottom:0.5rem;"></i>
-            <p>No items selected</p>
-            <p class="small">Check items in any tab, then open the cart</p>
-        </div>`;
-    } else {
-        function cartItem(item, type) {
-            const code = item.productCode ? ` <small class="text-muted">[${item.productCode}]</small>` : '';
-            const split = (item.payable > 0 || item.claims > 0) ? `
-                <div class="cart-item-split">
-                    <span class="badge bg-danger-subtle text-danger me-1">Pay ₦${formatMoneyPharmacy(item.payable)}</span>
-                    <span class="badge bg-success-subtle text-success">HMO ₦${formatMoneyPharmacy(item.claims)}</span>
-                </div>` : '';
-            return `
-                <div class="cart-item">
-                    <div style="flex:1">
-                        <div class="cart-item-name">${item.name}${code}</div>
-                        <div class="cart-item-meta">Qty: ${item.qty} · ${tillCoverageModeBadge(item.coverageMode)}</div>
-                        ${split}
-                    </div>
-                    <span class="cart-item-price">₦${formatMoneyPharmacy(item.price)}</span>
-                    <button class="cart-item-remove" onclick="removeItemFromSelection('${type}', ${item.id})" title="Remove">
-                        <i class="mdi mdi-close-circle"></i>
-                    </button>
-                </div>`;
-        }
-        function sectionTotal(items) {
-            const pay = items.reduce((sum, i) => sum + (i.payable || 0), 0);
-            const claim = items.reduce((sum, i) => sum + (i.claims || 0), 0);
-            const total = items.reduce((sum, i) => sum + (i.price || 0), 0);
-            let chips = `<span class="text-muted me-2">Total ₦${formatMoneyPharmacy(total)}</span>`;
-            if (pay > 0 || claim > 0) {
-                chips = `<span class="text-danger me-2">Patient pays ₦${formatMoneyPharmacy(pay)}</span>
-                         <span class="text-success me-2">HMO claim ₦${formatMoneyPharmacy(claim)}</span>`
-                    + chips;
-            }
-            return chips;
-        }
-
-        // Billing section
-        if (data.billing.length > 0) {
-            html += `<div class="cart-section">
-                <div class="cart-section-header">
-                    <span><i class="mdi mdi-cash-register text-primary"></i> To bill</span>
-                    <span class="badge bg-primary">${data.billing.length}</span>
-                </div>`;
-            data.billing.forEach(item => { html += cartItem(item, 'billing'); });
-            html += `<div class="cart-section-total">${sectionTotal(data.billing)}</div>
-                <div class="cart-action-row">
-                    <button class="btn btn-primary btn-sm" onclick="billPrescItems()">
-                        <i class="mdi mdi-cash-register"></i> Bill (${data.billing.length})
-                    </button>
-                    <button class="btn btn-outline-danger btn-sm" onclick="showDismissModal('billing')">
-                        <i class="mdi mdi-close-circle"></i> Dismiss
-                    </button>
-                </div></div>`;
-        }
-
-        // Pending section
-        if (data.pending.length > 0) {
-            html += `<div class="cart-section">
-                <div class="cart-section-header">
-                    <span><i class="mdi mdi-clock-outline text-warning"></i> On hold / Awaiting payment</span>
-                    <span class="badge bg-warning text-dark">${data.pending.length}</span>
-                </div>`;
-            data.pending.forEach(item => { html += cartItem(item, 'pending'); });
-            html += `<div class="cart-section-total">${sectionTotal(data.pending)}</div>
-                <div class="cart-action-row">
-                    <button class="btn btn-outline-primary btn-sm" onclick="printSelectedPendingPrescriptions()">
-                        <i class="mdi mdi-printer"></i> Print
-                    </button>
-                    <button class="btn btn-outline-danger btn-sm" onclick="showDismissModal('pending')">
-                        <i class="mdi mdi-close-circle"></i> Dismiss
-                    </button>
-                </div></div>`;
-        }
-
-        // Dispense section
-        if (data.dispense.length > 0) {
-            html += `<div class="cart-section">
-                <div class="cart-section-header">
-                    <span><i class="mdi mdi-pill text-success"></i> Ready to dispense</span>
-                    <span class="badge bg-success">${data.dispense.length}</span>
-                </div>`;
-            data.dispense.forEach(item => { html += cartItem(item, 'dispense'); });
-            html += `<div class="cart-section-total">${sectionTotal(data.dispense)}</div>
-                <div class="cart-action-row">
-                    <button class="btn btn-success btn-sm" onclick="$('#cartReviewModal').modal('hide'); addSelectedToCartAndOpen();">
-                        <i class="mdi mdi-cart-plus"></i> Add to Dispense Cart (${data.dispense.length})
-                    </button>
-                    <button class="btn btn-outline-danger btn-sm" onclick="showDismissModal('dispense')">
-                        <i class="mdi mdi-close-circle"></i> Dismiss
-                    </button>
-                </div></div>`;
-        }
-    }
-
-    $('#cart-review-body').html(html);
-    $('#cartReviewModal').modal('show');
 }
 
 // =============================================
@@ -2290,65 +2055,6 @@ function pharmPickScanResult(index, qty) {
 // Till qty stepper — billing (unbilled) rows only. Persists server-side through the
 // existing adjust-quantity endpoint, then the shelf re-renders from the server so the
 // displayed payable/claims are always the billed truth, never a client estimate.
-function pharmTillQtyStep(type, id, delta) {
-    if (type !== 'billing') return;
-    if (!currentPatient) { toastr.error('Select a patient first'); return; }
-
-    // Read the current quantity from the bag first (the row may not be on the
-    // DataTable's current page); fall back to the visible card when present.
-    const bagItem = pharmBag.billing.get(String(id));
-    const $cb = $('.presc-billing-check[data-id="' + id + '"]').first();
-    const $card = $cb.length ? $cb.closest('tr').find('.presc-card') : $();
-    let cur = bagItem ? (bagItem.qty || 1) : 1;
-    if ($card.length) {
-        const cardQty = parseInt($card.attr('data-qty')) || 0;
-        if (cardQty > 0) cur = cardQty;
-    }
-    const next = cur + delta;
-    if (next < 1) return;
-
-    const $qty = $('#till-bag-body .till-qty[data-till-qty-id="' + id + '"]').first();
-    if ($qty.hasClass('till-qty-saving')) return;
-    $qty.addClass('till-qty-saving');
-    $qty.find('button').prop('disabled', true);
-
-    $.ajax({
-        url: wbUrl('/pharmacy-workbench/prescription/' + id + '/adjust-quantity'),
-        method: 'POST',
-        headers: { 'X-CSRF-TOKEN': $('meta[name="csrf-token"]').attr('content') },
-        data: {
-            new_qty: next,
-            adjustment_reason: 'Quantity changed at checkout till'
-        },
-        success: function(response) {
-            pharmBeep('ok');
-            // Re-enable immediately — the till must not stay disabled waiting on a
-            // table redraw that may not touch the current page.
-            $qty.removeClass('till-qty-saving');
-            $qty.find('button').prop('disabled', false);
-
-            // Sync the bagged snapshot with the server-confirmed quantity and
-            // rebuild the till right away (money scales linearly for unbilled rows).
-            pharmBagUpdateQty('billing', id, next);
-            prescBillingTotal = pharmBagList('billing').reduce(function(sum, i) { return sum + (i.price || 0); }, 0);
-            updatePrescBillingTotalPharmacy();
-            updateStickyActionBar('billing');
-
-            // Refresh the billing shelf from the server so the card's qty /
-            // payable / claims are authoritative; restoreCheckedItemsState will
-            // re-tick the row and re-snapshot it when it is on the drawn page.
-            if ($.fn.DataTable.isDataTable('#presc_billing_table')) {
-                $('#presc_billing_table').DataTable().ajax.reload(null, false);
-            }
-        },
-        error: function(xhr) {
-            $qty.removeClass('till-qty-saving');
-            $qty.find('button').prop('disabled', false);
-            toastr.error((xhr.responseJSON && xhr.responseJSON.message) || 'Could not change quantity');
-        }
-    });
-}
-
 // ONE place that empties everything a pharmacist can have "in hand": the till bag, the ticked rows, the
 // totals, the sticky bars and floating cart, the cart-review modal and the separate dispense cart (which
 // holds request ids that are sent to the server). Called when the patient changes, when the patient screen
@@ -2365,8 +2071,8 @@ window.pharmResetCarts = function(reason) {
     try { hideAllStickyBars(); } catch (e) { /* no bars */ }
     $('#floating-cart').hide();
     try { renderTillBag(); } catch (e) { /* till not drawn */ }
-    if (typeof window.pharmResetDispenseCart === 'function') window.pharmResetDispenseCart();
-    try { $('#cartReviewModal').modal('hide'); } catch (e) { /* not open */ }
+    if (window.PharmTill) window.PharmTill.reset();
+    try { renderTillBag(); } catch (e) { /* till not drawn */ }
 };
 
 // After the server's list of this patient's items arrives: drop from the bag anything that no longer
@@ -2378,10 +2084,24 @@ window.pharmPruneBag = function(items) {
         var st = parseInt(it.status, 10);
         stageOf[String(it.id)] = st === 1 ? 'billing' : (it.is_ready ? 'dispense' : 'pending');
     });
+    var byId = {};
+    (items || []).forEach(function(it) { byId[String(it.id)] = it; });
     var dropped = 0;
+    var changed = 0;
     ['billing', 'pending', 'dispense'].forEach(function(type) {
         Array.from(pharmBag[type].keys()).forEach(function(id) {
-            if (stageOf[id] !== type) { pharmBag[type].delete(id); dropped++; }
+            if (stageOf[id] !== type) { pharmBag[type].delete(id); dropped++; return; }
+            // Same stage: follow a quantity / packs / bill changed elsewhere (doctor, another till).
+            var it = byId[id];
+            var bagged = pharmBag[type].get(id);
+            var qty = parseInt(it.qty, 10) || 1;
+            if (qty !== bagged.qty) { pharmBagUpdateQty(type, id, qty); changed++; }
+            if (type !== 'billing') {
+                bagged.payable = parseFloat(it.payable_amount || 0);
+                bagged.claims = parseFloat(it.claims_amount || 0);
+                bagged.price = bagged.payable + bagged.claims;
+            }
+            bagged.packs = it.packaging_breakdown || null;
         });
     });
     if (dropped) {
@@ -2390,9 +2110,10 @@ window.pharmPruneBag = function(items) {
             var type = $c.hasClass('presc-billing-check') ? 'billing' : ($c.hasClass('presc-pending-check') ? 'pending' : 'dispense');
             if ($c.prop('checked') && !pharmBag[type].has(String($c.data('id')))) $c.prop('checked', false);
         });
-        try { updateStickyActionBar(); } catch (e) { /* bars not drawn */ }
         if (window.toastr) toastr.info(dropped + ' item(s) changed since you selected them and were removed from the bag');
     }
+    if (changed && window.toastr) toastr.info(changed + ' bagged item(s) had their quantity changed; the till is updated');
+    try { updateStickyActionBar(); } catch (e) { /* bars not drawn */ }
 };
 
 // Called after a till CTA action (bill / dispense) completes — keeps the cashier
@@ -2406,8 +2127,7 @@ window.pharmOnTillActionSuccess = function(type) {
             clearSelection(t);
         });
     } catch (e) { /* tables may be mid-redraw */ }
-    try { $('#cartReviewModal').modal('hide'); } catch (e) { /* not open */ }
-    if (typeof window.pharmResetDispenseCart === 'function') window.pharmResetDispenseCart();
+    if (window.PharmTill) window.PharmTill.reset();
     pharmBeep('ok');
     if (type === 'billed' && $('#presc-pending-pane').length && !$('#presc-pending-pane').hasClass('active')
         && $('#presc-pending-tab').length) {
@@ -2697,8 +2417,8 @@ $(document).on('click', '.pharm-till-drag', function(e) {
 // Clear all selections across all tabs
 function clearAllSelections() {
     ['billing', 'pending', 'dispense'].forEach(type => clearSelection(type));
-    if (typeof window.pharmResetDispenseCart === 'function') window.pharmResetDispenseCart();
-    $('#cartReviewModal').modal('hide');
+    if (window.PharmTill) window.PharmTill.reset();
+    updateStickyActionBar();
 }
 
 // Remove single item from selection (till-line × button).
@@ -2729,11 +2449,6 @@ function removeItemFromSelection(type, itemId) {
         }
         pharmBagRemove(type, itemId);
         updateStickyActionBar(type);
-    }
-
-    // Re-render modal if open
-    if ($('#cartReviewModal').hasClass('show')) {
-        openCartReviewModal();
     }
 }
 
@@ -2774,47 +2489,6 @@ function clearSelection(type) {
 
     // Clear stored data
     selectedItemsData[type] = [];
-}
-
-// Show dismiss confirmation modal
-function showDismissModal(type) {
-    currentDismissType = type;
-    const items = selectedItemsData[type];
-
-    if (!items || items.length === 0) {
-        toastr.warning('Please select at least one item to dismiss');
-        return;
-    }
-
-    // Update modal content
-    $('#dismiss-count').text(items.length);
-
-    // Build items preview
-    let previewHtml = '<ul class="list-unstyled mb-0">';
-    items.forEach(item => {
-        previewHtml += `
-            <li class="d-flex justify-content-between align-items-center py-2 border-bottom">
-                <span><strong>${item.name}</strong> <small class="text-muted">× ${item.qty}</small></span>
-                <span class="text-success">₦${formatMoneyPharmacy(item.price)}</span>
-            </li>
-        `;
-    });
-    previewHtml += '</ul>';
-    $('#dismiss-items-preview').html(previewHtml);
-
-    // Show modal
-    $('#dismissConfirmModal').modal('show');
-}
-
-// Confirm dismiss action
-function confirmDismiss() {
-    if (!currentDismissType) return;
-
-    // Close modal
-    $('#dismissConfirmModal').modal('hide');
-
-    // Call the actual dismiss function
-    dismissPrescItemsConfirmed(currentDismissType);
 }
 
 // Hide floating cart (for patient switches / tab resets)
@@ -3292,6 +2966,7 @@ function renderPrescCardPharmacy(row, type) {
              data-product-id="${row.product_id || ''}" 
              data-product-code="${row.product_code || ''}"
              data-qty="${qty}"
+             data-packaging="${escapeHtml(JSON.stringify(row.packaging_breakdown || null))}"
              data-payable="${payableAmount}"
              data-claims="${claimsAmount}"
              data-coverage-mode="${row.coverage_mode || ''}"
@@ -3316,7 +2991,7 @@ function renderPrescCardPharmacy(row, type) {
             <div class="presc-card-body mt-2">
                 <div class="presc-card-quick">
                     <span class="presc-quick-chip"><i class="mdi mdi-medical-bag"></i> <strong>Dose:</strong> ${row.dose || 'N/A'}</span>
-                    <span class="presc-quick-chip"><i class="mdi mdi-counter"></i> <strong>Qty:</strong> ${qty}</span>
+                    <span class="presc-quick-chip"><i class="mdi mdi-counter"></i> <strong>Qty:</strong> ${qty}${pharmPacksText(row.packaging_breakdown)}</span>
                 </div>
                 <div class="presc-card-extras">
                     ${hmoInfo}
@@ -3334,6 +3009,13 @@ function renderPrescCardPharmacy(row, type) {
             ${actionButtons}
         </div>
     `;
+}
+
+// " (2 Box + 3 tablet)" from a stored pack breakdown, or '' when the quantity was set as plain units.
+function pharmPacksText(breakdown) {
+    if (!Array.isArray(breakdown) || !breakdown.length) return '';
+    if (breakdown.length === 1 && !breakdown[0].packaging_id) return '';
+    return ' (' + breakdown.map(function(r) { return escapeHtml(String(r.count) + ' ' + (r.name || 'unit')); }).join(' + ') + ')';
 }
 
 // Toggle the verbose billing/stock details block on a prescription card.
@@ -3698,7 +3380,8 @@ function refreshCurrentPatientData() {
                        activeSubtab.includes('dispense') ? 'dispense' : null;
 
         if (tabKey && checkedItemsState[tabKey].size> 0) {
-            console.log('Skipping auto-refresh: active tab has checked items');
+            // Keep the shelf still while items are ticked, but never let the till go stale.
+            if (window.PharmTill) window.PharmTill.reconcile();
             return;
         }
     }

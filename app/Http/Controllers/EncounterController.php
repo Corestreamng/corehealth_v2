@@ -1639,6 +1639,8 @@ class EncounterController extends Controller
             ->addColumn('requested_by', function ($item) {
                 return $item->doctor_id ? userfullname($item->doctor_id) : 'N/A';
             })
+            // Day the item was requested (hospital time zone): the workbench groups items by day.
+            ->addColumn('day', fn ($item) => $item->created_at ? $item->created_at->format('Y-m-d') : null)
             ->addColumn('requested_at', function ($item) {
                 return $item->created_at ? date('M j, Y h:i A', strtotime($item->created_at)) : '';
             })
@@ -1966,6 +1968,8 @@ class EncounterController extends Controller
             ->addColumn('requested_by', function ($item) {
                 return $item->doctor_id ? userfullname($item->doctor_id) : 'N/A';
             })
+            // Day the item was requested (hospital time zone): the workbench groups items by day.
+            ->addColumn('day', fn ($item) => $item->created_at ? $item->created_at->format('Y-m-d') : null)
             ->addColumn('requested_at', function ($item) {
                 return $item->created_at ? date('M j, Y h:i A', strtotime($item->created_at)) : '';
             })
@@ -2148,6 +2152,8 @@ class EncounterController extends Controller
             ->addColumn('requested_by', function ($item) {
                 return $item->doctor_id ? userfullname($item->doctor_id) : 'N/A';
             })
+            // Day the item was requested (hospital time zone): the workbench groups items by day.
+            ->addColumn('day', fn ($item) => $item->created_at ? $item->created_at->format('Y-m-d') : null)
             ->addColumn('requested_at', function ($item) {
                 return $item->created_at ? date('M j, Y h:i A', strtotime($item->created_at)) : '';
             })
@@ -2307,6 +2313,8 @@ class EncounterController extends Controller
             ->addColumn('requested_by', function ($item) {
                 return $item->doctor_id ? userfullname($item->doctor_id) : 'N/A';
             })
+            // Day the item was requested (hospital time zone): the workbench groups items by day.
+            ->addColumn('day', fn ($item) => $item->created_at ? $item->created_at->format('Y-m-d') : null)
             ->addColumn('requested_at', function ($item) {
                 return $item->created_at ? date('M j, Y h:i A', strtotime($item->created_at)) : '';
             })

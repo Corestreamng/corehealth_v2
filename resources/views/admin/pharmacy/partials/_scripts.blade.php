@@ -13,6 +13,8 @@ window.WORKBENCH_CONFIG = {
     baseUrl: '{{ url("/") }}',
     activeStoreId: '{{ $resolvedStore->id ?? "" }}',
     activeStoreName: '{{ addslashes($resolvedStore->store_name ?? "") }}',
+    // Hospital Config "Prescriptions require billing": off = billed when the doctor orders.
+    pharmacyRequiresBilling: {{ \App\Services\ClinicalOrderBillingService::requiresBilling('pharmacy') ? 'true' : 'false' }},
     routes: {
         'pharmacy.queue-counts': '{{ route("pharmacy.queue-counts") }}',
         'pharmacy.dispense-free-form': '{{ route("pharmacy.dispense-free-form") }}',
@@ -35,6 +37,7 @@ window.WORKBENCH_CONFIG = {
 <script src="{{ versioned_asset('js/pharmacy-stock.js') }}"></script>
 <script src="{{ versioned_asset('js/pharmacy-reports.js') }}"></script>
 <script src="{{ versioned_asset('js/pharmacy-core.js') }}"></script>
+<script src="{{ versioned_asset('js/pharmacy-till.js') }}"></script>
 <script src="{{ versioned_asset('js/pharmacy-trash.js') }}"></script>
 <script src="{{ versioned_asset('js/billing-my-transactions.js') }}"></script>
 <script src="{{ versioned_asset('js/my-activity.js') }}"></script>
