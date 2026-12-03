@@ -219,6 +219,31 @@ class RequiresBillingSettingsTest extends TestCase
         $this->assertEquals(14, (int) ProductRequest::find($id)->qty, "Prescription and bill stay in step");
     }
 
+    public function test_batch_save_takes_a_quantity_per_row_and_requires_it_when_billing_is_off(): void
+    {
+        $this->setBilling(true, true, false);
+        $url = "/encounters/{$this->encounter->id}/save-prescriptions";
+        $drug = Product::query()->where('status', 1)->where('product_type', 'drug')->whereHas('price')->first();
+        if (!$drug) {
+            $this->markTestSkipped('Needs a priced drug.');
+        }
+
+        $this->postJson($url, [
+            'consult_presc_id' => [$drug->id],
+            'consult_presc_dose' => ['1 tab BD'],
+        ])->assertStatus(422)->assertJsonPath('code', 'qty_required');
+
+        $this->postJson($url, [
+            'consult_presc_id' => [$drug->id, 'FF_Herbal tea'],
+            'consult_presc_dose' => ['1 tab BD', 'as needed'],
+            'consult_presc_packs' => [json_encode([['packaging_id' => '', 'count' => 12]]), null],
+        ])->assertOk();
+
+        $presc = ProductRequest::where('encounter_id', $this->encounter->id)->where('product_id', $drug->id)->first();
+        $this->assertEquals(12, (int) $presc->qty);
+        $this->assertEquals(2, (int) $presc->status, 'Billed at ordering');
+    }
+
     public function test_pack_breakdown_ignores_levels_of_other_products(): void
     {
         $other = Product::query()->where('id', '!=', $this->product->id)->first();

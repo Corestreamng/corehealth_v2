@@ -268,6 +268,8 @@ Route::prefix('mobile/doctor')->middleware(['auth:sanctum', 'native.workspace:do
     Route::post('encounters/{encounter}/add-lab', [EncounterController::class, 'addSingleLabRequest']);
     Route::post('encounters/{encounter}/add-imaging', [EncounterController::class, 'addSingleImagingRequest']);
     Route::post('encounters/{encounter}/add-prescription', [EncounterController::class, 'addSinglePrescriptionRequest']);
+    // Pack sizes of a product, for the prescriber's quantity (web clinical-orders-shared.js: /products/{id}/packagings)
+    Route::get('products/{product}/packagings', [\App\Http\Controllers\ProductController::class, 'getPackagings'])->whereNumber('product');
     Route::post('encounters/{encounter}/add-procedure', [EncounterController::class, 'addSingleProcedureRequest']);
 
     // ── Note updates ─────────────────────────────────────────────
@@ -663,6 +665,8 @@ Route::prefix('mobile/pharmacy')->middleware(['auth:sanctum', 'native.workspace:
     Route::post('validate-cart-stock', [PharmacyWorkbenchController::class, 'validateCartStock']);
     Route::post('dispense', [PharmacyWorkbenchController::class, 'dispenseMedication']);
     Route::post('dispense-with-batch', [PharmacyWorkbenchController::class, 'dispenseMedicationWithBatch']);
+    // Pack sizes of a product, for quantities in packs (web pharmacy-till.js: /products/{id}/packagings)
+    Route::get('products/{product}/packagings', [\App\Http\Controllers\ProductController::class, 'getPackagings'])->whereNumber('product');
     Route::post('dispense-free-form', [PharmacyWorkbenchController::class, 'dispenseFreeFormMedication']);
     Route::get('my-transactions', [PharmacyWorkbenchController::class, 'getMyTransactions']);
     Route::get('my-activity', [ProcessedTransactionsController::class, 'activity']); // what I did, by stage

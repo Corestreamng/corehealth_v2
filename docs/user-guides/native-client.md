@@ -302,7 +302,7 @@ Sections: **Prescriptions**, **New request**, **History**, **Patient**. The bann
 
 ![A patient's prescriptions](/images/workbenches/native-phone-pharmacy-patient.png)
 
-Prescriptions are in the stages the web uses. Pick a stage, tick items and act on them:
+Prescriptions are in the stages the web uses, grouped by the day they were prescribed (newest first). Pick a stage, tick items, or tick **Mark all** on a day's header to take that whole day, and act on them:
 
 | Stage | Meaning | Actions on the selection |
 |---|---|---|
@@ -311,13 +311,21 @@ Prescriptions are in the stages the web uses. Pick a stage, tick items and act o
 | **Ready** | Paid or HMO validated | **Dispense**, print the slip, dismiss |
 | **Free-form** | External items | **Mark dispensed**, dismiss |
 
-![Selecting items](/images/workbenches/native-phone-pharmacy-select.png)
+![Day groups with Mark all](/images/workbenches/native-phone-pharmacy-select.png)
 
-Each item's **⋮** menu has **Adjust price** (before billing, with a reason), **Adjust quantity** (with a reason), **Adapt to another product** (with a note), print slip and dismiss. **Dispense** opens a sheet: the store, whether each item is in stock there, and the batch (oldest expiry first, or choose one). Nothing is sent until you confirm, and the server re-checks stock.
+When your hospital bills prescriptions as they are ordered (Hospital Config → Order Billing), **To bill** is called **Needs quantity**: it only holds items the prescriber sent without a quantity, and it disappears when it is empty, so the patient opens on **Ready**.
+
+Each item's **⋮** menu has **Adjust price** (before billing, with a reason), **Quantity (packs)**: a stepper for each pack size of the product (for example *Pack (20)*) plus single tablets, with the total underneath; applying it re-prices a bill that is not yet paid (the reason is optional), **Adapt to another product** (with a note), print slip and dismiss. **Dispense** opens a sheet: the store, whether each item is in stock there, and the batch (oldest expiry first, or choose one). Nothing is sent until you confirm, and the server re-checks stock.
 
 ![Dispense sheet](/images/workbenches/native-phone-pharmacy-dispense.png)
 
-Your selection is only ever for this patient: it is cleared when you leave the patient, and after an action succeeds.
+Your selection is only ever for this patient: it is cleared when you leave the patient, and after an action succeeds. Switching stage reloads the patient's items from the server, and if someone changed a quantity after you opened the list, **Dispense** refuses that item and the list reloads, so you never dispense from an out-of-date list.
+
+![Quantity in packs](/images/workbenches/native-phone-pharmacy-pack-quantity.png)
+
+![Day groups on a computer](/images/workbenches/native-desktop-pharmacy-day-groups.png)
+
+**Prescribing on the app** (doctor's Medications tab, Nursing and Maternity clinical orders): each medication has the same pack steppers. When prescriptions are billed at ordering, the quantity is **required** (the app tells you which item is missing it), so the pharmacy receives a correct bill; otherwise it is optional. With a structured dose the packs fill in from the calculated quantity until you change them.
 
 **New request** searches the catalogue (stock and price shown) to add items with quantity and dose, adds an external item as free-form, or adds a bundle's product items after you confirm it. **History** lists what was dispensed, by whom and how it was paid.
 

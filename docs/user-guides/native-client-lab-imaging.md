@@ -9,7 +9,7 @@ The Laboratory and Imaging workspaces are one flow in the staff app: request, bi
 
 ![Lab desk on a phone](/images/workbenches/native-phone-lab-desk.png)
 
-- **Desk:** search a patient by name, file number, phone or **lab number**; tap a tile (Emergency, Billing, Sample, Results, Approval, Free-form, Completed, All pending) to list that queue, paged by the server. Filter by **bench** (department) and dates. Tapping a request opens its patient at the right stage. **Approvals**, New Patient, Walk-in, Emergency Intake, **My Transactions** (what you billed, sampled, resulted and approved), **Reports**, **Trash & Dismissed**, Contacts and Price List are under the main action and **More**.
+- **Desk:** search a patient by name, file number, phone or **lab number**; tap a tile (Emergency, Billing, Sample, Results, Approval, Free-form, Completed, All pending) to list that queue, paged by the server. Filter by **bench** (department) and dates. Tapping a request opens its patient at the right stage. When your hospital bills lab or imaging requests as they are ordered (Hospital Config → Order Billing), new requests skip **Billing**, and the Billing tile and stage disappear while nothing is waiting there. **Approvals**, New Patient, Walk-in, Emergency Intake, **My Transactions** (what you billed, sampled, resulted and approved), **Reports**, **Trash & Dismissed**, Contacts and Price List are under the main action and **More**.
 - **A patient** has **Pending**, **New request**, **History** and their details. Every request card shows what it is, its stage, who requested it and when, the payment or HMO status and who billed, sampled or resulted it.
 
 ![A patient's requests](/images/workbenches/native-phone-lab-requests.png)

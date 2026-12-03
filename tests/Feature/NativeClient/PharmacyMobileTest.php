@@ -74,4 +74,19 @@ class PharmacyMobileTest extends TestCase
         $this->assertLessThanOrEqual($all, $none);
         $this->assertSame(0, (int) $none, 'A period before the hospital existed has nothing in it.');
     }
+
+    public function test_pack_sizes_reach_the_pharmacy_and_the_prescriber()
+    {
+        $product = \App\Models\Product::query()->first();
+        if (!$product) {
+            $this->markTestSkipped('No product.');
+        }
+        Sanctum::actingAs($this->staff('PHARMACIST'));
+        $web = $this->getJson("/products/{$product->id}/packagings")->assertOk()->json();
+        $this->assertSame($web, $this->getJson("/api/mobile/pharmacy/products/{$product->id}/packagings", self::AJAX)->assertOk()->json());
+
+        Sanctum::actingAs($this->staff('DOCTOR'));
+        $this->getJson("/api/mobile/doctor/products/{$product->id}/packagings", self::AJAX)->assertOk()->assertJsonStructure(['base_unit_name', 'packagings']);
+        $this->getJson("/api/mobile/pharmacy/products/{$product->id}/packagings", self::AJAX)->assertStatus(403);
+    }
 }

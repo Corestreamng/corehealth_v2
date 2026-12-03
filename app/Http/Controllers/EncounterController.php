@@ -3761,6 +3761,29 @@ class EncounterController extends Controller
                 }
             }
 
+            // Prescriber quantity per row (staff app): consult_presc_packs[i] = pack breakdown (array or JSON),
+            // consult_presc_qty[i] = base units. Required for every billed row when prescriptions are billed at ordering.
+            $rowQty = function (int $r) use ($request) {
+                return $this->prescribedQuantityInput([
+                    'packaging_breakdown' => $request->input("consult_presc_packs.$r"),
+                    'qty' => $request->input("consult_presc_qty.$r"),
+                ]);
+            };
+            $missing = [];
+            foreach ($request->consult_presc_id as $r => $pid) {
+                if ($this->missingPrescriberQuantity($pid, $rowQty($r))) {
+                    $missing[] = $r + 1;
+                }
+            }
+            if ($missing) {
+                return response()->json([
+                    'success' => false,
+                    'code' => 'qty_required',
+                    'message' => 'Set the quantity to dispense for item(s) ' . implode(', ', $missing) . ': prescriptions are billed when ordered.',
+                    'rows' => $missing,
+                ], 422);
+            }
+
             // Delete existing prescriptions for this encounter
             ProductRequest::where('encounter_id', $encounter->id)->delete();
 
@@ -3779,6 +3802,7 @@ class EncounterController extends Controller
                 $presc->encounter_id = $encounter->id;
                 $presc->patient_id = $encounter->patient_id;
                 $presc->doctor_id = Auth::id();
+                $presc->qtyFromPrescriber = $this->applyPrescribedQuantity($presc, $rowQty($r));
                 $presc->save();
             }
 
