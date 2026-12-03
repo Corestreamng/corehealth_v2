@@ -212,11 +212,4 @@ vendor/bin/phpunit tests/Feature/NativeClient          # registry ↔ sidebar pa
 
 ## HR and Staff Self Service (native)
 
-- **Routes:** `mobile/hr/*` (`native.workspace:hr`) and `mobile/hr/ess/*` (`native.workspace:staff_workspace`) are generated from the web `hr/*` routes: the same `App\Http\Controllers\HR\*` methods and the web's own `permission:` middleware (`ess.access` for self service). Where a web method returned a view, it now answers JSON when the request expects it (`if (request()->expectsJson()) return response()->json(...)`), so no rule is copied.
-- **App:** `HrApi` (`/api/mobile/hr`), `features/hr/hr_modules.dart` (module specs on the shared finance module engine, which now takes any `AuthedApi`), `hr_screens.dart` (`HrModulesScreen`, `HrWorkbenchScreen`, `EssScreen`).
-- **Lists** are server-paged DataTables (leave requests and balances now include their `id`); the smaller master lists (cadres, grade levels, units, pay heads) come as one list.
-- **Search** parameter: DataTables sends `search[value]`; `Request::searchText()` reads both that and plain `search`, so no controller breaks on an array.
-- **Detail screens:** payroll (`payroll/{id}` + `payroll/{id}/payslips`), salary profile (`salary-profiles/{id}` items), leave request, disciplinary query, suspension, termination and staff (`staff-registry/staff/{id}/detail`) read their own web JSON. `SalaryProfileSheet` and `PayrollBatchSheet` (`features/hr/hr_forms.dart`) send the web's own store payloads; the server works out gross, deductions and net.
-- **Calendars:** `HrCalendarView` reads `leave-calendar/events|stats|on-leave-today`, `tracking/calendar/events` and `ess/team-calendar/events|on-leave` as a month agenda.
-- **Bugs fixed on the way (web too):** master import used a wrong `Unit` class; payroll batch by department used a missing `salaryProfile` relation.
-- **Rate limit:** `throttle:api` is 1200 a minute for signed-in staff (60 for anonymous); the app retries a refused read once.
+See [Staff App: HR and Self Service API](/developer/native-client-hr).

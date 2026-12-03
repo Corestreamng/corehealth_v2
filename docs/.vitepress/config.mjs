@@ -37,6 +37,7 @@ export default defineConfig({
             { text: 'Staff App: Laboratory and Imaging', link: '/user-guides/native-client-lab-imaging' },
             { text: 'Staff App: Store, Requisitions and Accounting', link: '/user-guides/native-client-store-accounts' },
             { text: 'Staff App: HMO Executive', link: '/user-guides/native-client-hmo' },
+            { text: 'Staff App: Human Resources and My Workspace', link: '/user-guides/native-client-hr' },
           ]
         },
         {
@@ -203,6 +204,7 @@ export default defineConfig({
             { text: 'Laboratory (LIS) API', link: '/developer/workbenches/laboratory' },
             { text: 'NHMIS Monthly Summary API', link: '/developer/workbenches/nhmis' },
             { text: 'Native Clients (Staff & Patient Apps)', link: '/developer/native-client' },
+            { text: 'Staff App: HR and Self Service API', link: '/developer/native-client-hr' },
             { text: 'Ecosystem & Release Sync', link: '/developer/ecosystem-and-releases' },
             { text: 'Imaging & Radiology API', link: '/developer/workbenches/imaging' },
             { text: 'Theatre & Surgery API', link: '/developer/workbenches/theatre' },
