@@ -7093,6 +7093,9 @@ class NursingWorkbenchController extends Controller
     {
         try {
             $request->validate(['product_id' => 'required', 'patient_id' => 'required|integer']);
+            if ($missing = $this->missingPrescriberQuantity($request->input('product_id'), $this->prescribedQuantityInput($request))) {
+                return response()->json(['success' => false, 'code' => 'qty_required', 'message' => $missing], 422);
+            }
             $presc = $this->addSinglePrescription(
                 (string) $request->input('product_id'),
                 $request->input('dose', ''),
@@ -7116,9 +7119,9 @@ class NursingWorkbenchController extends Controller
     {
         try {
             $dose = request()->input('dose', '');
-            $presc = $this->updateSinglePrescriptionDose($prescription->id, $dose);
+            $presc = $this->updateSinglePrescriptionDose($prescription->id, $dose, $this->prescribedQuantityInput(request()));
 
-            return response()->json(['success' => true, 'id' => $presc->id, 'message' => 'Dose updated']);
+            return response()->json(['success' => true, 'id' => $presc->id, 'qty' => $presc->qty, 'status' => (int) $presc->status, 'packaging_breakdown' => $presc->packaging_breakdown, 'message' => 'Dose updated']);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }

@@ -1417,6 +1417,11 @@ class MaternityWorkbenchController extends Controller
         }
 
         try {
+            foreach ($request->prescriptions as $pData) {
+                if ($missing = $this->missingPrescriberQuantity($pData['product_id'] ?? null, $this->prescribedQuantityInput($pData))) {
+                    return response()->json(['success' => false, 'code' => 'qty_required', 'message' => $missing], 422);
+                }
+            }
             $created = [];
             foreach ($request->prescriptions as $pData) {
                 $presc = $this->addSinglePrescription(
@@ -1640,6 +1645,9 @@ class MaternityWorkbenchController extends Controller
         try {
             $enrollment = MaternityEnrollment::findOrFail($id);
             $request->validate(['product_id' => 'required']);
+            if ($missing = $this->missingPrescriberQuantity($request->input('product_id'), $this->prescribedQuantityInput($request))) {
+                return response()->json(['success' => false, 'code' => 'qty_required', 'message' => $missing], 422);
+            }
             $presc = $this->addSinglePrescription(
                 (string) $request->input('product_id'),
                 $request->input('dose', ''),
@@ -1663,9 +1671,9 @@ class MaternityWorkbenchController extends Controller
     {
         try {
             $dose = request()->input('dose', '');
-            $presc = $this->updateSinglePrescriptionDose($prescription->id, $dose);
+            $presc = $this->updateSinglePrescriptionDose($prescription->id, $dose, $this->prescribedQuantityInput(request()));
 
-            return response()->json(['success' => true, 'id' => $presc->id, 'message' => 'Dose updated']);
+            return response()->json(['success' => true, 'id' => $presc->id, 'qty' => $presc->qty, 'status' => (int) $presc->status, 'packaging_breakdown' => $presc->packaging_breakdown, 'message' => 'Dose updated']);
         } catch (\Exception $e) {
             return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
         }

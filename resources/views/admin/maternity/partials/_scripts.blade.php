@@ -7,6 +7,7 @@
 <script src="{{ asset('js/clinical-context.js') }}"></script>
 <script>
 window.WORKBENCH_CONFIG = {
+    pharmacyRequiresBilling: {{ \App\Services\ClinicalOrderBillingService::requiresBilling('pharmacy') ? 'true' : 'false' }},
     csrf: '{{ csrf_token() }}',
     baseUrl: '{{ url("/") }}',
     addServiceRoute: '{{ route("nursing-workbench.billing.add-service") }}',

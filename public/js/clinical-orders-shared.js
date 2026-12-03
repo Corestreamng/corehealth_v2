@@ -818,7 +818,216 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
             var perDay = FREQ_MULTIPLIER_MAP[freq] || 1;
             var qty = Math.ceil(totalDays * perDay);
             $row.find(qtySel).val(qty);
+            fitPacksToQty($row.closest('tr'), qty);
         }
+    }
+
+
+    /* ═══════════════════════════════════════════
+       PACK QUANTITY  (prescriber sets qty across packaging levels)
+       ═══════════════════════════════════════════
+       A strip of steppers under each prescription's dose: one per packaging level (largest first)
+       plus the base unit, e.g. [2] Box [3] Strip [4] Tablet = 64 Tablets. It is sent as
+       packaging_breakdown with the debounced dose save; the server recomputes the base units.
+       With Hospital Config "Prescriptions require billing" off, the first quantity bills the
+       prescription and it goes straight to Dispense. */
+
+    var _packCache = {};
+
+    function _url(path) {
+        return (typeof window.wbUrl === 'function') ? window.wbUrl(path) : path;
+    }
+
+    function pharmacyBillsAtOrdering() {
+        var cfg = window.WORKBENCH_CONFIG || {};
+        return cfg.pharmacyRequiresBilling === false;
+    }
+
+    function loadPackagings(productId) {
+        if (!_packCache[productId]) {
+            _packCache[productId] = $.get(_url('/products/' + productId + '/packagings'));
+        }
+        return _packCache[productId];
+    }
+
+    /** Prefix of the dose handler this row belongs to ('' doctor, 'cr-' nurse, 'mco-' maternity). */
+    function _rowPrefix($tr) {
+        var name = $tr.find('input[name$="_presc_dose[]"]').attr('name') || '';
+        if (name.indexOf('cr_') === 0) return 'cr-';
+        if (name.indexOf('mco_') === 0) return 'mco-';
+        return '';
+    }
+
+    function attachPackQty($tr, item) {
+        if (!$tr || !$tr.length || $tr.find('.co-pack-qty').length) return;
+        var $doseInput = $tr.find('input[name$="_presc_dose[]"]').first();
+        var $cell = $doseInput.length ? $doseInput.closest('td') : $tr.children('td').eq(1);
+        var required = pharmacyBillsAtOrdering();
+        var $strip = $(
+            '<div class="co-pack-qty' + (required ? ' co-pack-required' : '') + '" data-product-id="' + item.product_id + '">' +
+                '<span class="co-field-label">Quantity' + (required ? ' <em>(required)</em>' : ' <em>(optional)</em>') + '</span>' +
+                '<div class="co-pack-steppers"><span class="text-muted small">Loading packs…</span></div>' +
+                '<span class="co-pack-total"></span>' +
+                '<span class="co-pack-status"></span>' +
+            '</div>'
+        );
+        $cell.append($strip);
+
+        loadPackagings(item.product_id).done(function (resp) {
+            var levels = (resp.packagings || []).slice().sort(function (a, b) { return b.base_unit_qty - a.base_unit_qty; })
+                .filter(function (l) { return l.base_unit_qty > 1; });
+            var base = resp.base_unit_name || 'unit';
+            var initial = {};
+            (item.packaging_breakdown || []).forEach(function (r) { initial[r.packaging_id || ''] = r.count; });
+            if (!item.packaging_breakdown && item.qty && item.status && item.status > 1) initial[''] = item.qty;
+
+            var html = '';
+            levels.forEach(function (l) {
+                html += _stepHtml(l.id, l.name, l.base_unit_qty, initial[l.id] || 0, l.is_default_dispense);
+            });
+            html += _stepHtml('', base, 1, initial[''] || 0, false);
+            $strip.data('base-name', base).find('.co-pack-steppers').html(html);
+            _renderPackTotal($strip);
+            if (item.status) _showPackStatus($tr, item.status);
+        }).fail(function () {
+            $strip.find('.co-pack-steppers').html('<span class="text-muted small">Packs unavailable</span>');
+        });
+
+        $strip.on('input change', '.co-pack-count', function () {
+            _renderPackTotal($strip);
+            _syncQtyField($tr, $strip);
+            if ($tr.hasClass('co-draft-row')) {
+                _placeDraftMedication($tr);
+            } else {
+                _savePackQty($tr);
+            }
+        });
+        $strip.on('click', '.co-pack-btn', function () {
+            var $in = $(this).siblings('.co-pack-count');
+            var v = Math.max(0, (parseFloat($in.val()) || 0) + ($(this).data('step') || 0));
+            $in.val(v).trigger('change');
+        });
+    }
+
+    function _stepHtml(pkgId, name, perUnit, value, isDefault) {
+        return '<div class="co-pack-step' + (isDefault ? ' co-pack-default' : '') + '" title="' + (perUnit > 1 ? perUnit + ' units each' : '') + '">' +
+            '<button type="button" class="co-pack-btn" data-step="-1" aria-label="Fewer ' + name + '">−</button>' +
+            '<input type="number" inputmode="numeric" min="0" step="1" class="co-pack-count" data-packaging-id="' + pkgId + '" data-base="' + perUnit + '" value="' + value + '" aria-label="' + name + '">' +
+            '<button type="button" class="co-pack-btn" data-step="1" aria-label="More ' + name + '">+</button>' +
+            '<span class="co-pack-name">' + name + '</span>' +
+        '</div>';
+    }
+
+    function _packTotal($strip) {
+        var total = 0;
+        $strip.find('.co-pack-count').each(function () {
+            total += (parseFloat(this.value) || 0) * (parseFloat($(this).data('base')) || 1);
+        });
+        return Math.ceil(total);
+    }
+
+    function _renderPackTotal($strip) {
+        var total = _packTotal($strip);
+        $strip.find('.co-pack-total').text(total > 0 ? '= ' + total + ' ' + ($strip.data('base-name') || 'units') : '');
+        $strip.toggleClass('co-pack-missing', total <= 0);
+    }
+
+    /** Structured mode keeps "Qty to dispense" equal to the pack total. */
+    function _syncQtyField($tr, $strip) {
+        var total = _packTotal($strip);
+        $tr.find('.dose-qty, .cr-dose-qty').val(total > 0 ? total : '');
+    }
+
+    /** Fill the steppers from a base-unit quantity: whole default-dispense packs, rounded up. */
+    function fitPacksToQty($tr, qty) {
+        var $strip = $tr.find('.co-pack-qty');
+        if (!$strip.length || !qty) return;
+        var $inputs = $strip.find('.co-pack-count');
+        if (!$inputs.length) return;
+        var $target = $strip.find('.co-pack-default .co-pack-count');
+        if (!$target.length) $target = $inputs.last(); // base unit
+        $inputs.val(0);
+        var per = parseFloat($target.data('base')) || 1;
+        $target.val(Math.ceil(qty / per));
+        _renderPackTotal($strip);
+        if ($tr.hasClass('co-draft-row')) _placeDraftMedication($tr);
+    }
+
+    function packPayload($tr) {
+        var $strip = $tr ? $tr.find('.co-pack-qty') : $();
+        if (!$strip.length || _packTotal($strip) <= 0) return {};
+        var rows = [];
+        $strip.find('.co-pack-count').each(function () {
+            var c = parseFloat(this.value) || 0;
+            if (c > 0) rows.push({ packaging_id: $(this).data('packaging-id') || '', count: c });
+        });
+        return { packaging_breakdown: rows };
+    }
+
+    /** Push a pack change through the same debounced dose save. */
+    function _savePackQty($tr) {
+        var p = _rowPrefix($tr);
+        var $qty = $tr.find('.dose-qty, .cr-dose-qty').first();
+        var $dose = $tr.find('input[name$="_presc_dose[]"]').first();
+        var el = $qty.length ? $qty[0] : $dose[0];
+        $tr.data('pack-driven', true); // the steppers changed: keep their exact mix
+        if (el) updateDoseValue(el, p);
+    }
+
+    /** Draft prescription row: shown at once, placed (POST) when the first quantity is entered. */
+    function _addDraftMedication(config) {
+        var $table = $(config.tableSelector);
+        var productId = config.payload.product_id;
+        var $row = $(config.buildRowHtml({ success: true, id: '', item: { product_id: productId } })).filter('tr').first();
+        $row.attr('data-record-id', '').addClass('co-draft-row').data('draft-config', config);
+        $table.append($row);
+        attachPackQty($row, { product_id: productId });
+        $row.find('.co-pack-status').html('<span class="badge bg-warning text-dark">Not ordered yet · set the quantity</span>');
+        updateStatusLine(config.tableSelector, config.type);
+        // Lets the view fill an initial dose (e.g. from the AI scribe) into the draft row
+        if (config.onDraft) config.onDraft($row);
+    }
+
+    function _placeDraftMedication($tr) {
+        var config = $tr.data('draft-config');
+        var qty = packPayload($tr);
+        if (!config || !qty.packaging_breakdown || $tr.data('placing')) return;
+        $tr.data('placing', true);
+        var dose = $tr.find('.structured-dose-value, .cr-structured-dose-value').val() ||
+            $tr.find('input[name$="_presc_dose[]"]').first().val() || '';
+        var payload = $.extend({}, config.payload, { dose: dose }, qty, { _token: config.csrfToken });
+        if (window._activeTreatmentPlan && window._activeTreatmentPlan.id) {
+            payload.treatment_plan_id = window._activeTreatmentPlan.id;
+            payload.treatment_plan_name = window._activeTreatmentPlan.name;
+        }
+        $tr.find('.co-pack-status').html('<span class="badge bg-light text-dark">Ordering…</span>');
+        $.ajax({ url: config.url, method: 'POST', data: payload })
+            .done(function (response) {
+                if (!response || !response.success) {
+                    $tr.data('placing', false);
+                    $tr.find('.co-pack-status').html('<span class="badge bg-danger">' + ((response && response.message) || 'Not ordered') + '</span>');
+                    return;
+                }
+                $tr.attr('data-record-id', response.id).removeClass('co-draft-row').removeData('draft-config');
+                _showPackStatus($tr, response.item ? response.item.status : 1);
+                $(document).trigger('co:prescription-placed', [response]);
+                // Changes made while the order was being placed are sent with the normal save
+                if (JSON.stringify(packPayload($tr)) !== JSON.stringify(qty)) _savePackQty($tr);
+            })
+            .fail(function (xhr) {
+                $tr.data('placing', false);
+                var msg = xhr.responseJSON ? (xhr.responseJSON.message || 'Server error') : 'Server error';
+                $tr.find('.co-pack-status').html('<span class="badge bg-danger">' + msg + '</span>');
+            });
+    }
+
+    function _showPackStatus($tr, status) {
+        var $s = $tr.find('.co-pack-status');
+        if (!$s.length) return;
+        status = parseInt(status, 10);
+        if (status === 2) $s.html('<span class="badge bg-success">Billed · ready to dispense</span>');
+        else if (status === 3) $s.html('<span class="badge bg-secondary">Dispensed</span>');
+        else $s.html('');
     }
 
     /**
@@ -840,9 +1049,14 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
             // --- Structured Case ---
             // Only auto-calc qty when the changed field is NOT the qty field itself
             var qtySel  = p ? '.cr-dose-qty' : '.dose-qty';
+            var $trRow = $(el).closest('tr');
             if (!$(el).hasClass(qtySel.substring(1))) {
                 autoCalculateQty($row, p);
+            } else if (!$trRow.data('pack-driven')) {
+                // Typed straight into "Qty to dispense": mirror it in the pack steppers
+                fitPacksToQty($trRow, parseFloat($(el).val()) || 0);
             }
+            $trRow.removeData('pack-driven');
 
             var amtSel     = p ? '.cr-dose-amount' : '.dose-amount';
             var unitSel    = p ? '.cr-dose-unit' : '.dose-unit';
@@ -881,7 +1095,8 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
         var $tr = $(el).closest('tr');
         var recordId = $tr.attr('data-record-id');
         if (recordId && _doseUpdateHandlers[p]) {
-            _doseUpdateHandlers[p](recordId, doseValue, flashEl);
+            // 4th argument: the prescriber's pack quantity (merged into the PUT payload by each view)
+            _doseUpdateHandlers[p](recordId, doseValue, flashEl, packPayload($tr));
         }
     }
 
@@ -953,6 +1168,8 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
                 }
                 if (!$td.length) return;
 
+                // Keep the pack-quantity strip (and its handlers) across the dose-mode rebuild
+                var $pack = $td.children('.co-pack-qty').detach();
                 var hiddenId = $td.find('input[name="' + config.idInputName + '"]').prop('outerHTML') || '';
                 if (isStructured) {
                     var val = $td.find('input[name="' + config.doseInputName + '"]').val() || '';
@@ -1000,6 +1217,12 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
 
                     $td.html('<input type="text" class="form-control form-control-sm" name="' +
                         config.doseInputName + '" value="' + collapsed + '" placeholder="e.g. 500mg BD x 5days" ' + focusAttr + ' ' + blurAttr + ' ' + idleAttr + ' required>' + hiddenId);
+                }
+                if ($pack.length) {
+                    $td.append($pack);
+                    // Structured mode: "Qty to dispense" mirrors the pack total
+                    var t = _packTotal($pack);
+                    if (t > 0) $td.find('.dose-qty, .cr-dose-qty').val(t);
                 }
             });
         }
@@ -1284,6 +1507,15 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
             addedIds[config.type].add(config.referenceId);
         }
 
+        // Prescriptions billed at ordering need the quantity first: start a draft row and place the
+        // order only once the prescriber enters a pack quantity (the server rejects it without one).
+        if (config.type === 'meds' && pharmacyBillsAtOrdering() && config.payload &&
+            String(config.payload.product_id).indexOf('FF_') !== 0 &&
+            !config.payload.qty && !config.payload.packaging_breakdown) {
+            _addDraftMedication(config);
+            return;
+        }
+
         // Show placeholder row with spinner
         var tempId = 'temp_' + Date.now();
         var $table = $(config.tableSelector);
@@ -1310,7 +1542,11 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
                 $('#' + tempId).remove();
                 if (response.success) {
                     var rowHtml = config.buildRowHtml(response);
-                    $table.append(rowHtml);
+                    var $newRow = $(rowHtml);
+                    $table.append($newRow);
+                    if (config.type === 'meds' && response.item && response.item.product_id) {
+                        attachPackQty($newRow.filter('tr').first(), response.item);
+                    }
                     // ID already tracked optimistically
                     // Update status line
                     updateStatusLine(config.tableSelector, config.type);
@@ -1694,6 +1930,9 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
                 data: config.payload,
                 success: function (response) {
                     if (config.flashTarget) _showSaveState(config.flashTarget, 'saved');
+                    if (config.flashTarget && response && response.status !== undefined) {
+                        _showPackStatus($(config.flashTarget).closest('tr'), response.status);
+                    }
                     if (config.onSuccess) config.onSuccess(response);
                 },
                 error: function () {
@@ -2592,6 +2831,9 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
         buildStructuredDoseHtml: buildStructuredDoseHtml,
         updateDoseValue: updateDoseValue,
         autoCalculateQty: autoCalculateQty,
+        attachPackQty: attachPackQty,
+        packPayload: packPayload,
+        fitPacksToQty: fitPacksToQty,
         collapseStructuredDose: collapseStructuredDose,
         onDoseUpdate: onDoseUpdate,
         scheduleIdleUpdate: scheduleIdleUpdate,

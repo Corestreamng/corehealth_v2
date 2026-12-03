@@ -79,6 +79,10 @@ Document performed nursing procedures, record consumed materials using intellige
 
 ### 2. Exact UI Location / Where to Click
 - Click the **Procedures** tab (`#procedures-tab`) or **Clinical Requests** tab (`#clinical-requests-tab`).
+
+> **Quantity in packs.** Every medication added here shows the same **Quantity** strip as the doctor's prescription screen (one stepper per pack size plus single units), in both dose modes. When Hospital Config → **Prescriptions Require Billing** is off, the quantity is required: the drug stays a draft (**Not ordered yet · set the quantity**) until it is set, then it is billed and goes straight to the pharmacy's Dispense list. See [Doctor clinical orders](../doctor/clinical-orders.md#b-prescribing-new-medications).
+
+![Quantity set: billed and ready to dispense](/images/workbenches/doctor-prescription-qty-billed.png)
 - In the item search bar, enter keywords using `ClinicalSearchHelper`.
 
 ### 3. Intelligent Multi-Token Search & Dual Badge Invariant

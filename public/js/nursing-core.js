@@ -1368,10 +1368,12 @@ ClinicalRequests = (function() {
                 crDoseStructuredMode = nurseDoseState.isStructured;
 
                 // Phase 2b (Plan §4.3): Register debounced dose auto-save for medications
-                ClinicalOrdersKit.onDoseUpdate('cr-', function(recordId, doseValue, flashEl) {
+                // A drafted prescription (billing at ordering) was ordered once its quantity was set
+                $(document).off('co:prescription-placed.presc').on('co:prescription-placed.presc', function () { initPrescHistory(); });
+                ClinicalOrdersKit.onDoseUpdate('cr-', function (recordId, doseValue, flashEl, packQty) {
                     ClinicalOrdersKit.debouncedUpdate({
         url: wbUrl('/nursing-workbench/clinical-requests/prescriptions/' + recordId + '/dose'),
-                        payload: { dose: doseValue },
+                        payload: $.extend({ dose: doseValue }, packQty || {}),
                         csrfToken: CSRF_TOKEN,
                         flashTarget: flashEl,
                         onSuccess: function() { initPrescHistory(); }

@@ -210,6 +210,42 @@ class ClinicalOrderBillingService
         }
     }
 
+    /**
+     * The prescriber changed the quantity of a billed, not yet dispensed prescription: re-price its
+     * bill while it is still unpaid. A paid bill is left alone (the pharmacist adjusts it at the till).
+     */
+    /** Can the prescriber still change this prescription's quantity? (unbilled, or billed and unpaid) */
+    public function quantityEditable(ProductRequest $presc): bool
+    {
+        $status = (int) ($presc->status ?? 1);
+        if ($status === 1) {
+            return true;
+        }
+        if ($status !== 2 || !$presc->product_request_id) {
+            return false;
+        }
+        $bill = ProductOrServiceRequest::find($presc->product_request_id);
+
+        return $bill && !$bill->payment_id && !$bill->hmo_remittance_id && !$bill->submitted_to_hmo_at;
+    }
+
+    public function repriceUnpaidPrescription(ProductRequest $presc): bool
+    {
+        if ((int) $presc->status !== 2 || !$this->quantityEditable($presc)) {
+            return false;
+        }
+        $bill = ProductOrServiceRequest::find($presc->product_request_id);
+        $qty = max(1, (int) $presc->qty);
+        $patient = $presc->patient ?? Patient::find($presc->patient_id);
+        $bill->qty = $qty;
+        $bill->packaging_id = $presc->packaging_id;
+        $bill->packaging_qty = $presc->packaging_qty;
+        $this->priceProduct($bill, $patient, $presc->product_id, $presc->product, $qty, $presc->price_override);
+        $bill->save();
+
+        return true;
+    }
+
     /** Price a service bill: HMO tariff for insured patients, standard price otherwise. */
     public function priceService(ProductOrServiceRequest $billReq, int $patientId, $serviceId): void
     {

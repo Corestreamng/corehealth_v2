@@ -17,6 +17,7 @@
         enableStructuredDose: {{ $clientSettings['enable_structured_dose'] ? 'true' : 'false' }},
         defaultDoseMode: '{{ $clientSettings['default_dose_mode'] }}',
         allowDoctorSetProcedurePrice: {{ $clientSettings['allow_doctor_set_procedure_price'] ? 'true' : 'false' }},
+        pharmacyRequiresBilling: {{ $clientSettings['pharmacy_requires_billing'] ? 'true' : 'false' }},
         procedureCategoryId: {{ $clientSettings['procedure_category_id'] }},
         investigationCategoryId: {{ $clientSettings['investigation_category_id'] }},
         imagingCategoryId: {{ $clientSettings['imaging_category_id'] }},

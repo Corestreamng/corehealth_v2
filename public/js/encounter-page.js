@@ -584,32 +584,45 @@ function setSearchValProd(name, id, price, coverageMode = null, claims = null, p
                 '<td><button class="btn btn-danger btn-sm" onclick="removeProdRow(this)"><span class="co-remove-btn"><i class="fa fa-times"></i></span></button></td>' +
                 '</tr>';
         },
+        // Billing at ordering: the row starts as a draft until the quantity is set; fill the dose now
+        onDraft: function () { fillInitialDose(); },
         onSuccess: function (resp) {
             if ($.fn.DataTable.isDataTable('#presc_history_list')) {
                 $('#presc_history_list').DataTable().ajax.reload(null, false);
             }
-            if (initialDose) {
-                var $row = $('tr[data-row-id="' + rowId + '"]');
-                if ($row.length) {
-                    if (typeof doseStructuredMode !== 'undefined' && doseStructuredMode) {
-                        var parts = initialDose.split('|');
-                        if (parts.length >= 7) {
-                            $row.find('.dose-amount').val(parts[0]);
-                            $row.find('.dose-unit').val(parts[1]);
-                            $row.find('.dose-route').val(parts[2]);
-                            $row.find('.dose-frequency').val(parts[3]);
-                            $row.find('.dose-duration').val(parts[4]);
-                            $row.find('.dose-duration-unit').val(parts[5]);
-                            $row.find('.dose-qty').val(parts[6]);
-                            $row.find('.structured-dose-value').val(initialDose);
-                        }
+            fillInitialDose();
+        }
+    });
+    $('#consult_presc_res').html('');
+
+    function fillInitialDose() {
+        if (initialDose) {
+            var $row = $('tr[data-row-id="' + rowId + '"]');
+            if ($row.length) {
+                if (typeof doseStructuredMode !== 'undefined' && doseStructuredMode) {
+                    var parts = initialDose.split('|');
+                    if (parts.length >= 7) {
+                        $row.find('.dose-amount').val(parts[0]);
+                        $row.find('.dose-unit').val(parts[1]);
+                        $row.find('.dose-route').val(parts[2]);
+                        $row.find('.dose-frequency').val(parts[3]);
+                        $row.find('.dose-duration').val(parts[4]);
+                        $row.find('.dose-duration-unit').val(parts[5]);
+                        $row.find('.dose-qty').val(parts[6]);
+                        $row.find('.structured-dose-value').val(initialDose);
                     }
                 }
             }
         }
-    });
-    $('#consult_presc_res').html('');
+    }
 }
+
+// A drafted prescription was ordered once its quantity was set: refresh the drug history
+$(document).on('co:prescription-placed', function () {
+    if ($.fn.DataTable.isDataTable('#presc_history_list')) {
+        $('#presc_history_list').DataTable().ajax.reload(null, false);
+    }
+});
 
 let searchProdTimeout = null;
 let searchProdRequest = null;
@@ -2476,10 +2489,10 @@ doseStructuredMode = doctorDoseState.isStructured;
 
 // Phase 2b (Plan §4.3): Register debounced dose auto-save for medications
 // When any structured dose field changes → updateDoseValue fires → triggers this handler
-ClinicalOrdersKit.onDoseUpdate('', function (recordId, doseValue, flashEl) {
+ClinicalOrdersKit.onDoseUpdate('', function (recordId, doseValue, flashEl, packQty) {
     ClinicalOrdersKit.debouncedUpdate({
         url: wbUrl('/encounters/' + encounterId + '/prescriptions/' + recordId + '/dose'),
-        payload: { dose: doseValue },
+        payload: $.extend({ dose: doseValue }, packQty || {}),
         csrfToken: $('meta[name="csrf-token"]').attr('content'),
         flashTarget: flashEl,
         onSuccess: function () { $('#presc_history_list').DataTable().ajax.reload(null, false); }

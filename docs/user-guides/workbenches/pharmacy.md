@@ -51,7 +51,7 @@ flowchart TD
 ![Order Billing switches in Hospital Configuration](/images/workbenches/hospital-config-order-billing.png)
 
 - **On (default):** the pharmacist sets the quantity and bills each prescription.
-- **Off:** the prescriber sets the quantity in packs (for example 2 Boxes + 3 Strips). The prescription is billed when ordered and lands directly in **Dispense**. A prescription sent without a quantity stays with the pharmacist to set it.
+- **Off:** the prescriber must set the quantity in packs (for example 2 Boxes + 3 Strips); a prescription without one is not accepted. It is billed when ordered and lands directly in **Dispense**. Prescriptions copied in bulk (treatment plans, re-prescribe) that carry no quantity wait under **Needs quantity** for the pharmacist.
 - **Payment still comes first:** unpaid items and HMO items awaiting validation cannot be dispensed.
 
 ## Dismissed prescriptions (trash and restore)

@@ -924,3 +924,62 @@ tr.calc-enter {
     text-decoration: line-through;
 }
 
+
+/* ── Pack quantity strip (prescriber sets qty across packaging levels) ── */
+.co-pack-qty {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px 10px;
+    margin-top: 6px;
+    padding: 6px 8px;
+    border: 1px dashed #ced4da;
+    border-radius: 8px;
+    background: #f8f9fa;
+}
+.co-pack-qty .co-field-label { margin: 0; white-space: nowrap; }
+.co-pack-qty .co-field-label em { font-style: normal; font-weight: 400; color: #6c757d; }
+.co-pack-steppers {
+    display: flex;
+    gap: 6px;
+    overflow-x: auto;           /* phones: one row that scrolls sideways */
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+}
+.co-pack-step {
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    flex: 0 0 auto;
+    padding: 2px 4px;
+    border: 1px solid #dee2e6;
+    border-radius: 6px;
+    background: #fff;
+}
+.co-pack-step.co-pack-default { border-color: var(--hospital-primary, #011b33); }
+.co-pack-btn {
+    min-width: 30px;
+    height: 30px;
+    border: 0;
+    border-radius: 4px;
+    background: #e9ecef;
+    font-weight: 700;
+    line-height: 1;
+}
+.co-pack-count {
+    width: 48px;
+    height: 30px;
+    text-align: center;
+    border: 1px solid #ced4da;
+    border-radius: 4px;
+    -moz-appearance: textfield;
+}
+.co-pack-count::-webkit-outer-spin-button,
+.co-pack-count::-webkit-inner-spin-button { -webkit-appearance: none; margin: 0; }
+.co-pack-name { font-size: 12px; padding: 0 4px; white-space: nowrap; }
+.co-pack-total { font-weight: 600; font-size: 12px; color: var(--hospital-primary, #011b33); }
+.co-pack-required.co-pack-missing { border-color: #fd7e14; background: #fff8f1; }
+@media (max-width: 576px) {
+    .co-pack-btn { min-width: 44px; height: 44px; }
+    .co-pack-count { height: 44px; width: 52px; }
+}

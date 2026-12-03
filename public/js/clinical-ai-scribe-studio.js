@@ -1703,7 +1703,7 @@ class ClinicalAiScribeStudio {
                             })
                         });
                     } else if (ord.order_type === 'PRODUCT') {
-                        await fetch('/nursing-workbench/clinical-requests/add-prescription', {
+                        const rxResp = await fetch('/nursing-workbench/clinical-requests/add-prescription', {
                             method: 'POST',
                             headers: {
                                 'Content-Type': 'application/json',
@@ -1716,12 +1716,18 @@ class ClinicalAiScribeStudio {
                                 dose: ord.dosage || ''
                             })
                         });
+                        if (rxResp.status === 422) {
+                            const rxBody = await rxResp.json().catch(() => ({}));
+                            if (rxBody.code === 'qty_required' && typeof toastr !== 'undefined') {
+                                toastr.warning(`${ord.item_name}: set the quantity in Clinical Requests to order it (prescriptions are billed when ordered).`);
+                            }
+                        }
                     }
                 } else if (this.role === 'maternity') {
                     const enrollmentId = window.enrollmentId || (window.WORKBENCH_CONFIG ? window.WORKBENCH_CONFIG.enrollmentId : null);
                     if (enrollmentId) {
                         if (ord.order_type === 'PRODUCT') {
-                            await fetch(`/maternity-workbench/enrollment/${enrollmentId}/add-prescription`, {
+                            const rxResp = await fetch(`/maternity-workbench/enrollment/${enrollmentId}/add-prescription`, {
                                 method: 'POST',
                                 headers: {
                                     'Content-Type': 'application/json',
@@ -1733,6 +1739,12 @@ class ClinicalAiScribeStudio {
                                     dose: ord.dosage || ''
                                 })
                             });
+                        if (rxResp.status === 422) {
+                            const rxBody = await rxResp.json().catch(() => ({}));
+                            if (rxBody.code === 'qty_required' && typeof toastr !== 'undefined') {
+                                toastr.warning(`${ord.item_name}: set the quantity in Clinical Requests to order it (prescriptions are billed when ordered).`);
+                            }
+                        }
                         } else if (ord.order_type === 'SERVICE') {
                             await fetch(`/maternity-workbench/enrollment/${enrollmentId}/add-lab`, {
                                 method: 'POST',

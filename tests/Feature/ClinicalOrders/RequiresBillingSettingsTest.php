@@ -141,16 +141,82 @@ class RequiresBillingSettingsTest extends TestCase
         $this->assertEqualsWithDelta($price * 23, (float) $bill->payable_amount, 0.01);
     }
 
-    public function test_prescription_without_quantity_waits_for_the_pharmacist(): void
+    public function test_quantity_is_required_when_prescriptions_are_billed_at_ordering(): void
+    {
+        $this->setBilling(true, true, false);
+
+        $this->postJson("/encounters/{$this->encounter->id}/add-prescription", [
+            'product_id' => $this->product->id,
+            'dose' => '1 tab BD',
+        ])->assertStatus(422)->assertJsonPath('code', 'qty_required');
+
+        // Free-form items are not billed, so they need no quantity.
+        $this->postJson("/encounters/{$this->encounter->id}/add-prescription", [
+            'product_id' => 'FF_Herbal tea',
+            'dose' => 'as needed',
+        ])->assertOk();
+
+        // With the billing stage on, the quantity stays optional.
+        $this->setBilling(true, true, true);
+        $this->postJson("/encounters/{$this->encounter->id}/add-prescription", [
+            'product_id' => $this->product->id,
+            'dose' => '1 tab BD',
+        ])->assertOk();
+    }
+
+    public function test_simple_mode_dose_text_with_quantity_is_billed(): void
     {
         $this->setBilling(true, true, false);
 
         $id = $this->postJson("/encounters/{$this->encounter->id}/add-prescription", [
             'product_id' => $this->product->id,
-            'dose' => '1 tab BD',
+            'dose' => '400mg TDS x 5 days',
+            'packaging_breakdown' => [['packaging_id' => '', 'count' => 15]],
         ])->assertOk()->json('id');
 
-        $this->assertEquals(1, (int) ProductRequest::find($id)->status);
+        $presc = ProductRequest::find($id);
+        $this->assertSame('400mg TDS x 5 days', $presc->dose);
+        $this->assertEquals(15, (int) $presc->qty);
+        $this->assertEquals(2, (int) $presc->status);
+    }
+
+    public function test_quantity_set_later_through_the_dose_save_bills_then_reprices(): void
+    {
+        $this->setBilling(true, true, false);
+
+        // Billing at ordering: the kit places the order with its first quantity.
+        $id = $this->postJson("/encounters/{$this->encounter->id}/add-prescription", [
+            'product_id' => $this->product->id, 'dose' => '',
+            'packaging_breakdown' => [['packaging_id' => '', 'count' => 10]],
+        ])->assertOk()->json('id');
+
+        $resp = $this->putJson("/encounters/{$this->encounter->id}/prescriptions/{$id}/dose", [
+            'dose' => '1 tab BD x 5 days',
+            'packaging_breakdown' => [['packaging_id' => '', 'count' => 10]],
+        ])->assertOk();
+        $this->assertSame(2, $resp->json('status'));
+        $presc = ProductRequest::find($id);
+        $bill = ProductOrServiceRequest::find($presc->product_request_id);
+        $this->assertEquals(10, (int) $bill->qty);
+
+        // Changed while still unpaid: the bill follows.
+        $this->putJson("/encounters/{$this->encounter->id}/prescriptions/{$id}/dose", [
+            'dose' => '1 tab BD x 7 days',
+            'packaging_breakdown' => [['packaging_id' => '', 'count' => 14]],
+        ])->assertOk();
+        $bill->refresh();
+        $this->assertEquals(14, (int) $bill->qty);
+        $price = (float) optional($this->product->price)->current_sale_price;
+        $this->assertEqualsWithDelta($price * 14, (float) $bill->payable_amount, 0.01);
+
+        // Paid: the prescriber can no longer change what was charged.
+        $bill->update(['payment_id' => 999999999]);
+        $this->putJson("/encounters/{$this->encounter->id}/prescriptions/{$id}/dose", [
+            'dose' => '1 tab BD x 9 days',
+            'packaging_breakdown' => [['packaging_id' => '', 'count' => 18]],
+        ])->assertOk();
+        $this->assertEquals(14, (int) $bill->fresh()->qty);
+        $this->assertEquals(14, (int) ProductRequest::find($id)->qty, "Prescription and bill stay in step");
     }
 
     public function test_pack_breakdown_ignores_levels_of_other_products(): void

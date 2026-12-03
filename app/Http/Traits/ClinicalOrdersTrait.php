@@ -271,6 +271,32 @@ trait ClinicalOrdersTrait
      * Returns true when the prescriber supplied a quantity.
      */
     /**
+     * With Hospital Config "Prescriptions require billing" off, the prescriber's quantity is what the
+     * patient is billed for, so it is required. Returns an error message, or null when the order may go ahead.
+     */
+    protected function missingPrescriberQuantity($productId, array $qtyInput): ?string
+    {
+        if (\App\Services\ClinicalOrderBillingService::requiresBilling('pharmacy')) {
+            return null;
+        }
+        if (strpos((string) $productId, 'FF_') === 0) {
+            return null; // free-form items are not billed
+        }
+        $breakdown = $qtyInput['packaging_breakdown'] ?? null;
+        if (is_string($breakdown)) {
+            $breakdown = json_decode($breakdown, true);
+        }
+        if (is_array($breakdown) && \App\Services\ClinicalOrderBillingService::resolvePackQuantity($productId, $breakdown)) {
+            return null;
+        }
+        if (isset($qtyInput['qty']) && is_numeric($qtyInput['qty']) && (float) $qtyInput['qty'] > 0) {
+            return null;
+        }
+
+        return 'Set the quantity to dispense: prescriptions are billed when ordered.';
+    }
+
+    /**
      * Pick the prescriber's quantity fields out of request input (a Request or one row array).
      */
     protected function prescribedQuantityInput($source): array
@@ -319,10 +345,30 @@ trait ClinicalOrdersTrait
     /**
      * Update a single prescription's dose (debounced auto-save).
      */
-    protected function updateSinglePrescriptionDose(int $id, ?string $dose): ProductRequest
+    protected function updateSinglePrescriptionDose(int $id, ?string $dose, array $qtyInput = []): ProductRequest
     {
         $presc = ProductRequest::findOrFail($id);
         $presc->dose = $dose ?? '';
+
+        // Pack quantity from the prescriber (sent with the debounced dose save).
+        $billing = app(\App\Services\ClinicalOrderBillingService::class);
+        if (!empty($qtyInput) && $billing->quantityEditable($presc)) {
+            $before = (int) $presc->qty;
+            $hadQty = (bool) $presc->packaging_breakdown;
+            $set = $this->applyPrescribedQuantity($presc, $qtyInput);
+            $presc->save();
+            if ($set) {
+                if ((int) $presc->status === 1) {
+                    // "Prescriptions require billing" off: the first quantity bills it (straight to Dispense)
+                    $billing->autoBillIfBillingOff($presc, Auth::id(), true);
+                } elseif ((int) $presc->status === 2 && ($before !== (int) $presc->qty || !$hadQty)) {
+                    $billing->repriceUnpaidPrescription($presc);
+                }
+            }
+
+            return $presc->refresh();
+        }
+
         $presc->save();
 
         return $presc;

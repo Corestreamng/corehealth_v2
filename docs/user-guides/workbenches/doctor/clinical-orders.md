@@ -82,9 +82,18 @@ The **Medications** tab manages electronic prescribing, structured dosage format
      - **Frequency**: Select dosing interval (`OD` - once daily, `BD` - twice daily, `TID` - three times daily, `QID` - four times daily, `PRN` - as needed, `Stat` - immediate single dose).
      - **Duration**: Specify duration in days or weeks (e.g., `7 days`, `30 days`).
   4. **Automated Quantity & Copay Calculation**: The system automatically computes total quantity to dispense (e.g., 1 tablet BD for 30 days = 60 tablets) and calculates total price alongside patient HMO co-pay deductibles.
-  5. **Doctor's Dispensing Notes**: Add explicit instructions for the pharmacist and patient label (e.g., *"Take with or immediately after food"*, *"Complete full 5-day course"*).
-  6. **Allergy Guardian Safeguard**: If a prescribed drug belongs to a class documented in the patient's allergy profile (e.g., Penicillins, Sulfa drugs), the system displays a high-priority red alert modal and halts the prescription.
-  7. **Save as Template**: Click **Save as Template** to save frequently ordered drug combinations as a reusable clinic pack.
+  5. **Quantity in packs** (both **Structured Dose** and **Simple Note** modes): under the dose, the **Quantity** strip has one stepper per pack size the pharmacy stocks (for example **Tin**, **Box**, **Strip**) plus the single unit (**tablet**). Tap **+**/**−** or type a number at any level; the total in units shows beside it (e.g. *2 Strip + 4 tablet = 24 tablet*). In Structured Dose mode the calculated quantity fills the steppers for you (rounded up to whole default packs), and changing the steppers updates **Qty to dispense**. Switching dose mode keeps the quantity.
+     - **When the pharmacy bills prescriptions** (Hospital Config → **Prescriptions Require Billing** on): the quantity is *optional*; the pharmacist confirms it.
+     - **When prescriptions are billed at ordering** (that switch off): the quantity is *required*, because the patient is billed for exactly that amount. Picking a drug adds it as a draft marked **Not ordered yet · set the quantity**; nothing reaches the pharmacy until you set a quantity. As soon as you do, the prescription is billed and goes straight to the pharmacy's **Dispense** list (**Billed · ready to dispense**). You can still change the quantity until the patient pays, and the bill follows.
+
+![Draft prescription waiting for its quantity](/images/workbenches/doctor-prescription-qty-draft.png)
+
+![Quantity set: billed and ready to dispense](/images/workbenches/doctor-prescription-qty-billed.png)
+
+![Pack quantity steppers under a structured dose](/images/workbenches/doctor-prescription-pack-quantity.png)
+  6. **Doctor's Dispensing Notes**: Add explicit instructions for the pharmacist and patient label (e.g., *"Take with or immediately after food"*, *"Complete full 5-day course"*).
+  7. **Allergy Guardian Safeguard**: If a prescribed drug belongs to a class documented in the patient's allergy profile (e.g., Penicillins, Sulfa drugs), the system displays a high-priority red alert modal and halts the prescription.
+  8. **Save as Template**: Click **Save as Template** to save frequently ordered drug combinations as a reusable clinic pack.
 
 ![Doctor Add Prescription Subtab](/images/workbenches/doctor-orders-prescription-new.jpg)
 

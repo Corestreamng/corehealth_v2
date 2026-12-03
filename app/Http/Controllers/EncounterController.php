@@ -5411,6 +5411,9 @@ class EncounterController extends Controller
         try {
             $request->validate(['product_id' => 'required']);
             $extra = $this->prescribedQuantityInput($request);
+            if ($missing = $this->missingPrescriberQuantity($request->input('product_id'), $extra)) {
+                return response()->json(['success' => false, 'code' => 'qty_required', 'message' => $missing], 422);
+            }
             if ($request->has('treatment_plan_id')) {
                 $extra['treatment_plan_id'] = $request->input('treatment_plan_id');
                 $extra['treatment_plan_name'] = $request->input('treatment_plan_name');
@@ -5446,9 +5449,9 @@ class EncounterController extends Controller
             if ($prescription->encounter_id != $encounter->id) {
                 return response()->json(['success' => false, 'message' => 'Prescription does not belong to this encounter'], 403);
             }
-            $presc = $this->updateSinglePrescriptionDose($prescription->id, $request->input('dose', ''));
+            $presc = $this->updateSinglePrescriptionDose($prescription->id, $request->input('dose', ''), $this->prescribedQuantityInput($request));
 
-            return response()->json(['success' => true, 'id' => $presc->id, 'message' => 'Dose updated']);
+            return response()->json(['success' => true, 'id' => $presc->id, 'qty' => $presc->qty, 'status' => (int) $presc->status, 'packaging_breakdown' => $presc->packaging_breakdown, 'message' => 'Dose updated']);
         } catch (\Exception $e) {
             Log::error('updatePrescriptionDoseRequest: ' . $e->getMessage());
 

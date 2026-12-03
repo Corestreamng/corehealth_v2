@@ -88,6 +88,10 @@ In `#anc-tab`, click **`+ New ANC Visit`** (`#btn-new-anc-visit`):
 
 In `#clinical-orders-tab`, midwives prescribe routine preventive care and laboratory workups:
 
+> **Quantity in packs.** Every medication added here shows the same **Quantity** strip as the doctor's prescription screen (one stepper per pack size plus single units), in both dose modes. When Hospital Config → **Prescriptions Require Billing** is off, the quantity is required: the drug stays a draft (**Not ordered yet · set the quantity**) until it is set, then it is billed and goes straight to the pharmacy's Dispense list. See [Doctor clinical orders](../doctor/clinical-orders.md#b-prescribing-new-medications).
+
+![Quantity set: billed and ready to dispense](/images/workbenches/doctor-prescription-qty-billed.png)
+
 ### 1. Routine Nutritional Hematinics
 - **Ferrous Sulfate (Iron)**: `200mg orally once daily` (or Ferrous Fumarate).
 - **Folic Acid**: `5mg orally once daily` for neural tube defect prevention.
