@@ -45,9 +45,13 @@ flowchart LR
 
 ## 5. Tariff Overrides & Custom Coverage Rules
 
+> **Private patients have no tariff.** A patient with no HMO, or on an HMO under the **Self/Private** scheme, always pays the hospital's standard price. Their items never go to HMO validation, and the Self/Private scheme does not appear in Tariff Management.
+
 ```mermaid
 flowchart TD
-    A["Doctor/Nurse Orders Item"] --> B["HmoHelper::applyHmoTariff"]
+    A["Doctor/Nurse Orders Item"] --> P{"Private patient? (no HMO or Self/Private scheme)"}
+    P -- "Yes" --> S["Standard price, patient pays in full"]
+    P -- "No" --> B["HmoHelper::applyHmoTariff"]
     B --> C{"Check Active Tariff Overrides"}
     C -- "Match Found (Exact/Category/All)" --> D["Apply Override Pricing & Coverage Mode"]
     C -- "No Override" --> E["Apply Standard HmoTariff Matrix"]

@@ -285,7 +285,7 @@ class paymentController extends Controller
 
                 // Create HMO Claim if patient has HMO and there are claims
                 $patient = Patient::find($request->patient_id);
-                if ($patient && $patient->hmo_id) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     $claimsTotal = 0;
 
                     // Calculate total claims from services

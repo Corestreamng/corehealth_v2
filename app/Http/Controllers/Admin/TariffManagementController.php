@@ -30,10 +30,10 @@ class TariffManagementController extends Controller
      */
     public function index()
     {
-        $hmos = Hmo::with('scheme')->where('status', 1)->orderBy('name', 'ASC')->get();
+        $hmos = Hmo::insured()->with('scheme')->where('status', 1)->orderBy('name', 'ASC')->get();
         $products = Product::where('status', 1)->orderBy('product_name', 'ASC')->get();
         $services = Service::where('status', 1)->orderBy('service_name', 'ASC')->get();
-        $schemes = HmoScheme::where('status', 1)->orderBy('name', 'ASC')->get();
+        $schemes = HmoScheme::where('status', 1)->where(fn ($q) => $q->whereNull('code')->orWhere('code', '!=', \App\Helpers\HmoHelper::SELF_PAY_SCHEME_CODE))->orderBy('name', 'ASC')->get();
         $productCategories = ProductCategory::orderBy('category_name', 'ASC')->get();
         $serviceCategories = ServiceCategory::orderBy('category_name', 'ASC')->get();
 
@@ -74,7 +74,7 @@ class TariffManagementController extends Controller
                     $tariffsQuery->where('service_id', $id)->whereNull('product_id');
                 }
 
-                $schemes = HmoScheme::with(['hmos' => fn ($q) => $q->where('status', 1)])->get();
+                $schemes = HmoScheme::with(['hmos' => fn ($q) => $q->where('status', 1)])->where(fn ($q) => $q->whereNull('code')->orWhere('code', '!=', \App\Helpers\HmoHelper::SELF_PAY_SCHEME_CODE))->get();
                 $tariffs = $tariffsQuery->get()->keyBy('hmo_id');
 
                 $schemeSummary = [];
@@ -1431,7 +1431,7 @@ class TariffManagementController extends Controller
                 ->get();
             $entityType = 'Scheme';
         } else {
-            $entities = Hmo::where('status', 1)->with('scheme')->orderBy('name')->get();
+            $entities = Hmo::insured()->where('status', 1)->with('scheme')->orderBy('name')->get();
             $entityType = 'HMO';
         }
 
@@ -1611,10 +1611,10 @@ class TariffManagementController extends Controller
 
     public function overridesView()
     {
-        $hmos = Hmo::with('scheme')->where('status', 1)->orderBy('name', 'ASC')->get();
+        $hmos = Hmo::insured()->with('scheme')->where('status', 1)->orderBy('name', 'ASC')->get();
         $products = Product::where('status', 1)->orderBy('product_name', 'ASC')->get();
         $services = Service::where('status', 1)->orderBy('service_name', 'ASC')->get();
-        $schemes = HmoScheme::where('status', 1)->orderBy('name', 'ASC')->get();
+        $schemes = HmoScheme::where('status', 1)->where(fn ($q) => $q->whereNull('code')->orWhere('code', '!=', \App\Helpers\HmoHelper::SELF_PAY_SCHEME_CODE))->orderBy('name', 'ASC')->get();
         $productCategories = ProductCategory::orderBy('category_name', 'ASC')->get();
         $serviceCategories = ServiceCategory::orderBy('category_name', 'ASC')->get();
 

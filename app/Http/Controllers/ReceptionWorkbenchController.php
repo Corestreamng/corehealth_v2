@@ -908,7 +908,7 @@ class ReceptionWorkbenchController extends Controller
         $validationStatus = 'not_required';
         $coveragePercent = 0;
 
-        if ($patient->hmo_id && $patient->hmo_id > 1) { // HMO ID 1 is usually "Private"
+        if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) { // Self/Private scheme patients never get a tariff
             try {
                 $hmoData = HmoHelper::applyHmoTariff($patientId, $productId, $serviceId);
 
@@ -1036,7 +1036,7 @@ class ReceptionWorkbenchController extends Controller
                     $serviceRequest->staff_user_id = Auth::id();
 
                     // Apply HMO tariff if applicable
-                    if ($patient->hmo_id && $patient->hmo_id > 1) {
+                    if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                         try {
                             $hmoData = HmoHelper::applyHmoTariff($patient->id, null, $booking['service_id']);
                             if ($hmoData) {
@@ -1414,7 +1414,7 @@ class ReceptionWorkbenchController extends Controller
         }
 
         // Apply HMO tariff if applicable
-        if ($patient->hmo_id && $patient->hmo_id > 1) {
+        if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
             try {
                 $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, $serviceId);
                 if ($hmoData) {

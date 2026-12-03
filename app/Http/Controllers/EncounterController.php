@@ -1563,7 +1563,7 @@ class EncounterController extends Controller
         // Batch-load HMO tariff previews so estimate badges show correct values before billing
         $patient = Patient::find($patient_id);
         $tariffMap = [];
-        if ($patient && $patient->hmo_id) {
+        if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
             $productIds = $items->pluck('product_id')->unique()->filter()->values()->toArray();
             $previews = HmoHelper::batchPreviewTariffs($patient->hmo_id, $productIds);
             $tariffMap = $previews['products'];
@@ -1607,7 +1607,7 @@ class EncounterController extends Controller
                 return optional(optional($item->product)->price)->current_sale_price ?? 0;
             })
             ->addColumn('payable_amount', function ($item) use ($tariffTotals, $patient) {
-                if ($patient && $patient->hmo_id && isset($tariffTotals[$item->id])) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && isset($tariffTotals[$item->id])) {
                     return $tariffTotals[$item->id]['payable_amount'];
                 }
                 $posr = $item->productOrServiceRequest;
@@ -1619,14 +1619,14 @@ class EncounterController extends Controller
                 return $cashPrice * ($item->qty ?? 1);
             })
             ->addColumn('claims_amount', function ($item) use ($tariffTotals, $patient) {
-                if ($patient && $patient->hmo_id && isset($tariffTotals[$item->id])) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && isset($tariffTotals[$item->id])) {
                     return $tariffTotals[$item->id]['claims_amount'];
                 }
 
                 return optional($item->productOrServiceRequest)->claims_amount ?? 0;
             })
             ->addColumn('coverage_mode', function ($item) use ($tariffTotals, $patient) {
-                if ($patient && $patient->hmo_id && isset($tariffTotals[$item->id])) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && isset($tariffTotals[$item->id])) {
                     return $tariffTotals[$item->id]['coverage_mode'] ?? 'primary';
                 }
                 $posr = $item->productOrServiceRequest;
@@ -1689,7 +1689,7 @@ class EncounterController extends Controller
                 return $storeStocks;
             })
             ->addColumn('tariff_preview', function ($item) use ($tariffMap, $patient) {
-                if (!$patient || !$patient->hmo_id) {
+                if (!$patient || \App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     return null;
                 }
                 $t = $tariffMap[$item->product_id] ?? null;

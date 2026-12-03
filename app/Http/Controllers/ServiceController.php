@@ -381,7 +381,7 @@ class ServiceController extends Controller
         if ($patientId) {
             try {
                 $patient = \App\Models\Patient::find($patientId);
-                if ($patient && $patient->hmo_id) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     $allServiceIds = $directServices->pluck('id')
                         ->merge($relatedCombos->pluck('id'))
                         ->unique()

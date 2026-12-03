@@ -7,6 +7,62 @@ use App\Models\Patient;
 
 class HmoHelper
 {
+    /** HMO scheme code that marks self-paying (private) patients. */
+    public const SELF_PAY_SCHEME_CODE = 'SELF';
+
+    /** @var array<int, bool> */
+    private static array $privateHmoCache = [];
+
+    /**
+     * IDs of HMOs whose scheme is Self/Private. Patients on these HMOs pay the
+     * standard price: they never get a tariff, a claim or HMO validation.
+     *
+     * @return array<int>
+     */
+    public static function selfPayHmoIds(): array
+    {
+        return \App\Models\Hmo::whereHas('scheme', fn ($q) => $q->where('code', self::SELF_PAY_SCHEME_CODE))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+    }
+
+    /**
+     * True when an HMO id means "private / self-pay" (null, or an HMO in the SELF scheme).
+     */
+    public static function isPrivateHmo($hmoId): bool
+    {
+        if (empty($hmoId)) {
+            return true;
+        }
+        $hmoId = (int) $hmoId;
+        if (!array_key_exists($hmoId, self::$privateHmoCache)) {
+            self::$privateHmoCache[$hmoId] = in_array($hmoId, self::selfPayHmoIds(), true);
+        }
+
+        return self::$privateHmoCache[$hmoId];
+    }
+
+    /**
+     * True when a patient pays privately (no HMO, or an HMO in the Self/Private scheme).
+     *
+     * @param \App\Models\Patient|int|null $patient
+     */
+    public static function isPrivatePatient($patient): bool
+    {
+        if (!$patient instanceof Patient) {
+            $patient = $patient ? Patient::find($patient) : null;
+        }
+
+        return !$patient || self::isPrivateHmo($patient->hmo_id);
+    }
+
+    /** Forget cached lookups (tests, or after an HMO's scheme changes). */
+    public static function flushPrivateHmoCache(): void
+    {
+        self::$privateHmoCache = [];
+    }
+
     /**
      * Apply HMO tariff to a ProductOrServiceRequest
      *
@@ -20,8 +76,8 @@ class HmoHelper
     {
         $patient = Patient::with('hmo')->find($patientId);
 
-        if (!$patient || !$patient->hmo_id) {
-            return null; // Not an HMO patient
+        if (!$patient || self::isPrivateHmo($patient->hmo_id)) {
+            return null; // Private / self-pay patient: standard price, no tariff
         }
 
         // Check for Tariff Override
@@ -65,7 +121,7 @@ class HmoHelper
     {
         $result = ['products' => [], 'services' => []];
 
-        if (!$hmoId) {
+        if (self::isPrivateHmo($hmoId)) {
             return $result;
         }
 
@@ -277,7 +333,7 @@ class HmoHelper
         }
 
         // If no tariff passed, look it up (only when HMO context exists)
-        if (!$tariff && $request->hmo_id) {
+        if (!$tariff && $request->hmo_id && !self::isPrivateHmo($request->hmo_id)) {
             $lookedUp = HmoTariff::where('hmo_id', $request->hmo_id)
                 ->when($request->product_id, fn ($q) => $q->where('product_id', $request->product_id)->whereNull('service_id'))
                 ->when($request->service_id, fn ($q) => $q->where('service_id', $request->service_id)->whereNull('product_id'))

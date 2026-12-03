@@ -495,7 +495,7 @@ class EmergencyIntakeController extends Controller
         $serviceRequest->staff_user_id = Auth::id();
 
         // Apply HMO tariff if applicable
-        if ($patient->hmo_id && $patient->hmo_id > 1 && $serviceId) {
+        if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && $serviceId) {
             try {
                 $hmoData = HmoHelper::applyHmoTariff($patient->id, null, $serviceId);
                 if ($hmoData) {
@@ -583,7 +583,7 @@ class EmergencyIntakeController extends Controller
         $serviceRequest->staff_user_id = Auth::id();
 
         // Apply HMO tariff if applicable
-        if ($patient->hmo_id && $patient->hmo_id > 1 && $serviceId) {
+        if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && $serviceId) {
             try {
                 $hmoData = HmoHelper::applyHmoTariff($patient->id, null, $serviceId);
                 if ($hmoData) {
@@ -644,7 +644,7 @@ class EmergencyIntakeController extends Controller
             $serviceRequest->staff_user_id = Auth::id();
 
             // Apply HMO tariff
-            if ($patient->hmo_id && $patient->hmo_id > 1) {
+            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 try {
                     $hmoData = HmoHelper::applyHmoTariff($patient->id, null, $item['id']);
                     if ($hmoData) {

@@ -182,7 +182,7 @@ class PharmacyWorkbenchController extends Controller
         // Batch-load tariff previews for unbilled items
         $patient = Patient::find($patientId);
         $tariffMap = [];
-        if ($patient && $patient->hmo_id) {
+        if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
             $productIds = $items->pluck('product_id')->unique()->filter()->values()->toArray();
             $previews = HmoHelper::batchPreviewTariffs($patient->hmo_id, $productIds);
             $tariffMap = $previews['products'];
@@ -235,7 +235,7 @@ class PharmacyWorkbenchController extends Controller
 
                 // For HMO patients, billing estimate must come from tariff lookup per item.
                 // Do not trust stale pre-linked POSR cash values in unbilled stage.
-                if ($patient && $patient->hmo_id && isset($tariffTotals[$item->id])) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && isset($tariffTotals[$item->id])) {
                     return $tariffTotals[$item->id]['payable_amount'];
                 }
 
@@ -250,7 +250,7 @@ class PharmacyWorkbenchController extends Controller
             ->addColumn('claims_amount', function ($item) use ($tariffTotals, $patient) {
                 $posr = $item->productOrServiceRequest;
 
-                if ($patient && $patient->hmo_id && isset($tariffTotals[$item->id])) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && isset($tariffTotals[$item->id])) {
                     return $tariffTotals[$item->id]['claims_amount'];
                 }
 
@@ -263,7 +263,7 @@ class PharmacyWorkbenchController extends Controller
             ->addColumn('coverage_mode', function ($item) use ($tariffTotals, $patient) {
                 $posr = $item->productOrServiceRequest;
 
-                if ($patient && $patient->hmo_id && isset($tariffTotals[$item->id])) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && isset($tariffTotals[$item->id])) {
                     return $tariffTotals[$item->id]['coverage_mode'] ?? 'primary';
                 }
 
@@ -307,7 +307,7 @@ class PharmacyWorkbenchController extends Controller
                 return $procedureItem ? $procedureItem->is_bundled : false;
             })
             ->addColumn('tariff_preview', function ($item) use ($tariffMap, $patient) {
-                if (!$patient || !$patient->hmo_id) {
+                if (!$patient || \App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     return null;
                 }
                 $t = $tariffMap[$item->product_id] ?? null;
@@ -2046,7 +2046,7 @@ class PharmacyWorkbenchController extends Controller
                 $claimsAmount = 0;
                 $coverageMode = null;
 
-                if ($patient && $patient->hmo_id) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     try {
                         $tariffInfo = HmoHelper::applyHmoTariff($patient->id, $product->id);
                         if ($tariffInfo) {
@@ -2157,7 +2157,7 @@ class PharmacyWorkbenchController extends Controller
 
             // Batch-load HMO tariffs for combos
             $comboTariffMap = [];
-            if ($patient && $patient->hmo_id) {
+            if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $svcIds = $combos->pluck('id')->toArray();
                 $previews = HmoHelper::batchPreviewTariffs($patient->hmo_id, [], $svcIds);
                 $comboTariffMap = $previews['services'] ?? [];
@@ -2170,7 +2170,7 @@ class PharmacyWorkbenchController extends Controller
                 $claimsAmount = 0;
                 $coverageMode = null;
 
-                if ($patient && $patient->hmo_id) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     $t = $comboTariffMap[$combo->id] ?? null;
                     if ($t && isset($t['payable_amount'])) {
                         $payableAmount = $t['payable_amount'];
@@ -2187,7 +2187,7 @@ class PharmacyWorkbenchController extends Controller
                         $itemClaimsAmount = 0;
                         $itemCoverageMode = null;
 
-                        if ($patient && $patient->hmo_id && $prod) {
+                        if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id) && $prod) {
                             try {
                                 $tariffInfo = HmoHelper::applyHmoTariff($patient->id, $prod->id);
                                 if ($tariffInfo) {
@@ -2592,7 +2592,7 @@ class PharmacyWorkbenchController extends Controller
         if ($priceOverride !== null) {
             $overrideTotal = round($priceOverride * $qty, 2);
 
-            if ($patient->hmo_id) {
+            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 // For HMO patients: look up tariff to determine total, then HMO covers the difference
                 try {
                     $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
@@ -2636,7 +2636,7 @@ class PharmacyWorkbenchController extends Controller
         }
 
         try {
-            if ($patient->hmo_id) {
+            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
                 if ($hmoData) {
                     // Multiply by quantity

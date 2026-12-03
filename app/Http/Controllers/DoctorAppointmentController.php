@@ -605,7 +605,7 @@ class DoctorAppointmentController extends Controller
                 $serviceRequest->staff_user_id = Auth::id();
 
                 // Apply HMO tariff if applicable
-                if ($patient->hmo_id && $patient->hmo_id > 1) {
+                if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     try {
                         $hmoData = HmoHelper::applyHmoTariff($patient->id, null, $serviceRequest->service_id);
                         if ($hmoData) {

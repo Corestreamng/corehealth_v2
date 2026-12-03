@@ -32,11 +32,18 @@
     - **Explicit Override**: If `coverage_mode` is set on the override (`express`, `primary`, or `secondary`), it dictates the request's coverage mode and validation status (`express` &rarr; `approved`, `primary`/`secondary` &rarr; `pending`).
     - **Inherit (Null)**: If omitted, the request inherits the underlying `HmoTariff.coverage_mode` for that specific item, falling back to `express` if unlisted.
 
+### Private (self-pay) patients never have a tariff
+- A patient is **private** when `patients.hmo_id` is null, or the HMO belongs to the scheme with code `SELF` (`HmoHelper::SELF_PAY_SCHEME_CODE`). Check with `HmoHelper::isPrivatePatient($patient)` / `HmoHelper::isPrivateHmo($hmoId)`; never test `hmo_id` or `hmo_id > 1` directly when pricing.
+- `HmoHelper::applyHmoTariff()` returns `null` and `batchPreviewTariffs()` returns empty maps for private patients, so callers bill the standard price with no claim, coverage mode or validation.
+- `HmoTariff` refuses to save a row for a SELF HMO (its `saving` hook returns `false`), and tariff generation (`ProductObserver`, `ServiceObserver`, `PriceObserver`, `ServicePriceObserver`, `HmoObserver`, `hmo:generate-tariffs`) iterates `Hmo::insured()`, which excludes SELF HMOs. Tariff Management screens hide the SELF scheme and its HMOs.
+- Migration `2026_12_03_100000_purge_self_pay_hmo_tariffs` backed up SELF tariff rows and overrides to `storage/app/backups/self_pay_tariffs.json`, deleted them, and re-priced private patients' open bills (unpaid, not remitted or submitted, not yet approved) to the standard price. `down()` restores the tariff rows from that file.
+
 ## 3. Testing Verification
 ```bash
 # Tariff Overrides & Pricing Pipeline Tests
 vendor/bin/phpunit tests/Feature/HMO/TariffOverrideTest.php
 vendor/bin/phpunit tests/Feature/HMO/TariffManagementTest.php
+vendor/bin/phpunit tests/Feature/HMO/PrivatePatientNoTariffTest.php
 ```
 
 👉 **[Read User Story Guide for HMO](/user-guides/workbenches/hmo)**

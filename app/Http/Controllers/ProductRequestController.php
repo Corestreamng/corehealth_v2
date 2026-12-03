@@ -439,7 +439,7 @@ class ProductRequestController extends Controller
                         // Price override: patient pays the override amount, HMO covers difference
                         $overrideTotal = round($priceOverride * $prod_req->qty, 2);
 
-                        if ($patient && $patient->hmo_id) {
+                        if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                             try {
                                 $hmoData = HmoHelper::applyHmoTariff($patient->id, $prod_id, null);
                                 if ($hmoData) {
@@ -472,7 +472,7 @@ class ProductRequestController extends Controller
                             'payable_amount' => $bill_req->payable_amount,
                             'claims_amount' => $bill_req->claims_amount,
                         ]);
-                    } elseif ($patient && $patient->hmo_id) {
+                    } elseif ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                         try {
                             $hmoData = HmoHelper::applyHmoTariff($patient->id, $prod_id, null);
                             if ($hmoData) {
@@ -539,7 +539,7 @@ class ProductRequestController extends Controller
 
                     // Apply HMO tariff
                     $patient = Patient::find($request->patient_id);
-                    if ($patient && $patient->hmo_id) {
+                    if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                         try {
                             $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
                             if ($hmoData) {

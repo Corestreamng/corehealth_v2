@@ -1219,7 +1219,7 @@ class NursingWorkbenchController extends Controller
         $qty = 1
     ) {
         try {
-            if ($patient->hmo_id) {
+            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
                 if ($hmoData) {
                     $billReq->payable_amount = $hmoData['payable_amount'] * $qty;
@@ -1572,7 +1572,7 @@ class NursingWorkbenchController extends Controller
         $hmoMap = [];
         if ($patientId) {
             $patient = Patient::find($patientId);
-            if ($patient && $patient->hmo_id) {
+            if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $serviceIds = $directServices->pluck('id')
                     ->merge($relatedCombos->pluck('id'))
                     ->unique()
@@ -1687,7 +1687,7 @@ class NursingWorkbenchController extends Controller
         $hmoServiceMap = [];
         if ($patientId) {
             $patient = Patient::find($patientId);
-            if ($patient && $patient->hmo_id) {
+            if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $productIds = $products->pluck('id')->toArray();
                 if (!empty($productIds)) {
                     $tariffs = HmoTariff::where('hmo_id', $patient->hmo_id)

@@ -693,7 +693,7 @@ class StockUtilizationController extends Controller
         $qty = $request->qty;
 
         try {
-            if ($patient->hmo_id) {
+            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
                 if ($hmoData) {
                     return response()->json([
@@ -777,7 +777,7 @@ class StockUtilizationController extends Controller
                         $hmoData = null;
 
                         try {
-                            if ($patient->hmo_id) {
+                            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                                 $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
                             }
                         } catch (\Exception $e) {

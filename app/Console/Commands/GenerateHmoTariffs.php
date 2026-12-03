@@ -43,7 +43,7 @@ class GenerateHmoTariffs extends Command
     {
         $this->info('Starting HMO tariff generation...');
 
-        $hmos = Hmo::where('status', 1)->get();
+        $hmos = Hmo::insured()->where('status', 1)->get();
         $products = Product::all();
         $services = service::all();
 

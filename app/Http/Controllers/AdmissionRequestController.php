@@ -813,7 +813,7 @@ class AdmissionRequestController extends Controller
                 'requires_validation' => false,
             ];
 
-            if ($patient->hmo_id) {
+            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 try {
                     $hmoData = HmoHelper::applyHmoTariff(
                         $patient->id,

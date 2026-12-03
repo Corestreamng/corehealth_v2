@@ -816,7 +816,7 @@ class PatientProcedureController extends Controller
                 $billing->claims_amount = $claimsAmount;
                 $billing->coverage_mode = $coverageMode;
 
-                if ($coverageMode !== 'cash' && $patient->hmo_id) {
+                if ($coverageMode !== 'cash' && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     $billing->hmo_id = $patient->hmo_id;
                     $billing->validation_status = ($coverageMode === 'express') ? 'approved' : 'pending';
                     $billing->auth_code = !empty($authCode) ? $authCode : null;

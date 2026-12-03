@@ -38,6 +38,11 @@ class HmoTariff extends Model
             if (($tariff->product_id && $tariff->service_id) || (!$tariff->product_id && !$tariff->service_id)) {
                 throw new \Exception('Either product_id OR service_id must be set, not both, not neither.');
             }
+
+            // Self/Private (SELF scheme) patients pay the standard price: never store a tariff for them.
+            if ($tariff->hmo_id && \App\Helpers\HmoHelper::isPrivateHmo($tariff->hmo_id)) {
+                return false;
+            }
         });
     }
 

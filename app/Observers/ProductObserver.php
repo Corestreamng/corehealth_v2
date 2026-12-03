@@ -19,7 +19,7 @@ class ProductObserver
     public function created(Product $product)
     {
         try {
-            $hmos = Hmo::where('status', 1)->get();
+            $hmos = Hmo::insured()->where('status', 1)->get();
 
             if ($hmos->isEmpty()) {
                 return;

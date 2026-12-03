@@ -374,12 +374,12 @@ class PriceController extends Controller
         // Resolve target HMO IDs based on scope
         switch ($scope) {
             case 'all':
-                $targetHmoIds = Hmo::where('status', 1)->pluck('id')->toArray();
+                $targetHmoIds = Hmo::insured()->where('status', 1)->pluck('id')->toArray();
 
                 break;
             case 'scheme':
                 $cleanSchemeIds = array_map('intval', array_filter($schemeIds));
-                $targetHmoIds = Hmo::where('status', 1)
+                $targetHmoIds = Hmo::insured()->where('status', 1)
                     ->whereIn('hmo_scheme_id', $cleanSchemeIds)
                     ->pluck('id')->toArray();
 

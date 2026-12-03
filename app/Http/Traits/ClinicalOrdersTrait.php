@@ -492,7 +492,7 @@ trait ClinicalOrdersTrait
             $billing->coverage_mode = $covMode;
             $billing->payable_amount = isset($data['payable_amount']) ? (float)$data['payable_amount'] : (float)($data['custom_price'] ?? 0);
             $billing->claims_amount = isset($data['claims_amount']) ? (float)$data['claims_amount'] : 0;
-            if ($covMode !== 'cash' && $patient->hmo_id) {
+            if ($covMode !== 'cash' && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $billing->hmo_id = $patient->hmo_id;
                 $billing->validation_status = ($covMode === 'express') ? 'approved' : 'pending';
                 if (!empty($data['auth_code'])) {

@@ -91,7 +91,7 @@ class ProcessDailyBedBills extends Command
                     $bill_req->created_at = Carbon::now();
 
                     // Apply HMO tariff if patient has HMO
-                    if ($admission->patient->hmo_id) {
+                    if (!\App\Helpers\HmoHelper::isPrivateHmo($admission->patient->hmo_id)) {
                         try {
                             $hmoData = HmoHelper::applyHmoTariff(
                                 $admission->patient_id,

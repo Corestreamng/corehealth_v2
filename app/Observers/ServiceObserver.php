@@ -19,7 +19,7 @@ class ServiceObserver
     public function created(Service $service)
     {
         try {
-            $hmos = Hmo::where('status', 1)->get();
+            $hmos = Hmo::insured()->where('status', 1)->get();
 
             if ($hmos->isEmpty()) {
                 return;

@@ -19,6 +19,12 @@ class HmoObserver
      */
     public function created(Hmo $hmo)
     {
+        // Self/Private (SELF scheme) HMOs never carry tariffs: those patients pay the standard price.
+        \App\Helpers\HmoHelper::flushPrivateHmoCache();
+        if (\App\Helpers\HmoHelper::isPrivateHmo($hmo->id)) {
+            return;
+        }
+
         try {
             $tariffs = [];
 

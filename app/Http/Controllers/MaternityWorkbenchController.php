@@ -3920,7 +3920,7 @@ class MaternityWorkbenchController extends Controller
         $hmoMap = [];
         if ($patientId) {
             $patient = Patient::find($patientId);
-            if ($patient && $patient->hmo_id) {
+            if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $serviceIds = $directServices->pluck('id')
                     ->merge($relatedCombos->pluck('id'))
                     ->unique()

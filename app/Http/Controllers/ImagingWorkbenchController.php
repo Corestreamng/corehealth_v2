@@ -183,7 +183,7 @@ class ImagingWorkbenchController extends Controller
 
         // Batch-load tariff previews for unbilled items
         $tariffMap = [];
-        if ($patient->hmo_id) {
+        if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
             $serviceIds = $requests->where('status', 1)->pluck('service_id')->unique()->filter()->values()->toArray();
             $previews = HmoHelper::batchPreviewTariffs($patient->hmo_id, [], $serviceIds);
             $tariffMap = $previews['services'];
@@ -220,7 +220,7 @@ class ImagingWorkbenchController extends Controller
             $req->validation_status = $psr ? $psr->validation_status : null;
 
             // Tariff preview for unbilled items
-            if ($req->status == 1 && $patient->hmo_id) {
+            if ($req->status == 1 && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                 $t = $tariffMap[$req->service_id] ?? null;
                 $req->tariff_preview = $t ?: ['no_tariff' => true];
             }
@@ -1693,7 +1693,7 @@ class ImagingWorkbenchController extends Controller
         if ($patientId) {
             try {
                 $patient = \App\Models\Patient::find($patientId);
-                if ($patient && $patient->hmo_id) {
+                if ($patient && !\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
                     $serviceIds = $directServices->pluck('id')
                         ->merge($relatedCombos->pluck('id'))
                         ->unique()
