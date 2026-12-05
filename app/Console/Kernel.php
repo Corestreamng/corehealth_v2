@@ -21,6 +21,10 @@ class Kernel extends ConsoleKernel
         // Sync HMO executives to messenger group every hour
         $schedule->command('hmo:sync-executives-group')->hourly();
 
+        // Public demo (non-branded installs with a demo:snapshot baseline): back to its baseline every midnight.
+        // A no-op on every branded install.
+        $schedule->command('demo:refresh')->dailyAt('00:00')->withoutOverlapping()->runInBackground();
+
         // NOTE: Automated daily database backup logic has been moved to AppServiceProvider.
         // Shared hosting environments typically do not have cron jobs configured,
         // meaning this scheduler would never trigger.

@@ -2,12 +2,12 @@
 layout: home
 
 hero:
-  name: "CoreHealth v2"
-  text: "Enterprise Hospital Management Information System"
+  name: "CoreHealth EMR"
+  text: "by CorestreamNG: hospital management system & EMR"
   tagline: "High-density clinical workbenches, zero-scroll operational cockpits, and double-entry financial governance."
   image:
-    src: /images/workbenches/cockpit-overview.jpg
-    alt: CoreHealth v2 Operational Cockpit
+    src: /brand/corehealth-emr-logo-512.png
+    alt: CoreHealth EMR by CorestreamNG logo
   actions:
     - theme: brand
       text: Explore Reception Story

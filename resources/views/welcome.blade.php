@@ -7,23 +7,25 @@
         $siteLogo = 'data:image/jpeg;base64,' . $siteLogo;
     }
     $hosColor = $site->hos_color ?? '#123B5D';
-    $sitePhone = $site->contact_phones ?? '+234 (0) 816 087 6560';
-    $siteEmail = $site->contact_emails ?? 'hello@corestream.ng';
-    $siteAddress = $site->contact_address ?? 'Jos, Plateau State, Nigeria';
+    // Branded page: the facility's own details from Hospital Config only (empty stays empty).
+    $sitePhone = trim((string) ($site->contact_phones ?? ''));
+    $siteEmail = trim((string) ($site->contact_emails ?? ''));
+    $siteAddress = trim((string) ($site->contact_address ?? ''));
+    // Non-branded (product) page: CorestreamNG's details from config/seo.php.
+    $vendor = config('seo.vendor');
     $siteDescription = $site->description ?? null;
+    $seo = app(\App\Services\Seo\SeoService::class);
+    $siteLogoUrl = $seo->logoUrl() ?? $siteLogo;
+    $docsUrl = $seo->productUrl() . '/docs/';
+    // Hospital Config may hold several numbers ("a, b"): call links use the first.
+    $telPhone = preg_replace('/[^0-9+]/', '', (string) (preg_split('/[,;\/|]+/', (string) $sitePhone)[0] ?? ''));
 @endphp
 <!DOCTYPE html>
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  @if($isBranded)
-    <title>{{ $siteName }} — CoreHealth Clinical Care & Services</title>
-    <meta name="description" content="{{ $siteDescription ?: ($siteName . ' healthcare operations, digital clinical records, outpatient triage, inpatient care, and patient portal.') }}" />
-  @else
-    <title>CoreHealth — The AI-Powered Operating System for Healthcare</title>
-    <meta name="description" content="CoreHealth unifies EMR, hospital operations, AI clinical documentation and telemedicine in one platform. Start free or book a demo." />
-  @endif
+  @include('partials._seo_head')
 
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
@@ -53,13 +55,8 @@
   <!-- Header + Mega Menu -->
   <header class="header">
     <div class="container header-in">
-      <a href="{{ url('/') }}" class="logo" aria-label="CoreHealth home">
-        <span class="logo-mark">
-          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
-            <path d="M22 12h-4l-3 9L9 3l-3 9H2"/>
-          </svg>
-        </span>
-        Core<b>Health</b>
+      <a href="{{ url('/') }}" class="logo logo-official" aria-label="CoreHealth EMR by CorestreamNG, home">
+        <img src="{{ asset('images/brand/corehealth-emr-lockup.png') }}" alt="CoreHealth EMR by CorestreamNG" width="301" height="46" />
       </a>
 
       <nav class="nav" aria-label="Main">
@@ -159,12 +156,12 @@
             <div class="mega-in">
               <div class="mega-col">
                 <h6>Learn</h6>
-                <a class="mega-link" href="#"><span class="mega-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/></svg></span><div><strong>Documentation</strong><span>Guides and how-tos</span></div></a>
-                <a class="mega-link" href="#"><span class="mega-ico red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><div><strong>API Reference</strong><span>Endpoints and examples</span></div></a>
+                <a class="mega-link" href="{{ $docsUrl }}"><span class="mega-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V2H6.5A2.5 2.5 0 0 0 4 4.5z"/></svg></span><div><strong>Documentation</strong><span>Guides and how-tos</span></div></a>
+                <a class="mega-link" href="{{ $docsUrl }}developer/interoperability/rest-api-crud-endpoints"><span class="mega-ico red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><polyline points="16 18 22 12 16 6"/><polyline points="8 6 2 12 8 18"/></svg></span><div><strong>API Reference</strong><span>Endpoints and examples</span></div></a>
               </div>
               <div class="mega-col">
                 <h6>Stories</h6>
-                <a class="mega-link" href="#impact"><span class="mega-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><div><strong>Case Studies</strong><span>Real deployments</span></div></a>
+                <a class="mega-link" href="#facilities"><span class="mega-ico"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg></span><div><strong>Where it runs</strong><span>Facilities on CoreHealth</span></div></a>
                 <a class="mega-link" href="#"><span class="mega-ico red"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z"/></svg></span><div><strong>Blog</strong><span>Product and industry news</span></div></a>
               </div>
               <div class="mega-col">
@@ -227,9 +224,9 @@
     </details>
     <details>
       <summary>Resources</summary>
-      <a href="#">Documentation</a>
-      <a href="#">API Reference</a>
-      <a href="#impact">Case Studies</a>
+      <a href="{{ $docsUrl }}">Documentation</a>
+      <a href="{{ $docsUrl }}developer/interoperability/rest-api-crud-endpoints">API Reference</a>
+      <a href="#facilities">Where it runs</a>
       <a href="#faq">FAQ</a>
     </details>
     <details>
@@ -252,7 +249,7 @@
           <p class="lead">One platform for patient records, hospital operations, AI documentation and telemedicine. Digitize your facility, report to DHIS2 and NHMIS with confidence, and give clinicians their time back.</p>
           <div class="hero-cta">
             <a href="#signup" class="btn btn-red btn-lg">Start free</a>
-            <a href="#demo" class="btn btn-ghost btn-lg">
+            <a href="{{ route('login') }}#demo-logins" class="btn btn-ghost btn-lg">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--blue)">
                 <polygon points="5 3 19 12 5 21 5 3"/>
               </svg> Try a live demo
@@ -559,20 +556,57 @@
       </div>
     </section>
 
-    <!-- FAQ -->
+    <!-- Modules: every part of CoreHealth, with its guide -->
+    <section class="section soft" id="modules">
+      <div class="container">
+        <div class="head">
+          <span class="eyebrow">Modules</span>
+          <h2>Every department, one system: read how each one works.</h2>
+          <p>Each module has a step-by-step guide in the CoreHealth documentation.</p>
+        </div>
+        <ul class="seo-modules">
+          @foreach($seo->productModules() as $module)
+            <li><a href="{{ $seo->productUrl() . $module['doc'] }}"><strong>{{ $module['name'] }}</strong><span>{{ ucfirst($module['summary']) }}</span></a></li>
+          @endforeach
+        </ul>
+      </div>
+    </section>
+
+    <!-- Facilities running CoreHealth -->
+    <section class="section" id="facilities">
+      <div class="container">
+        <div class="head">
+          <span class="eyebrow">Where CoreHealth runs</span>
+          <h2>Trusted by hospitals and diagnostic centres.</h2>
+          <p>Each facility runs its own branded CoreHealth, hosted by CorestreamNG or on the hospital's own server.</p>
+        </div>
+        <div class="int-grid seo-facilities">
+          @foreach(config('seo.facilities', []) as $facility)
+            @php $facilityLink = $facility['website'] ?? $facility['url'] ?? null; @endphp
+            <div class="int">
+              <span class="tag">{{ $facility['city'] ?: 'Nigeria' }}</span>
+              <h3 class="seo-facility-name">
+                @if($facilityLink)<a href="{{ $facilityLink }}">{{ $facility['name'] }}</a>@else{{ $facility['name'] }}@endif
+              </h3>
+              <p>{{ $facility['deployment'] }}@if(($facility['url'] ?? null) && ($facility['website'] ?? null)). CoreHealth at <a href="{{ $facility['url'] }}">{{ preg_replace('#^https?://#', '', $facility['url']) }}</a>@endif.</p>
+            </div>
+          @endforeach
+        </div>
+      </div>
+    </section>
+
+    <!-- FAQ (also published as FAQPage structured data and in /llms.txt) -->
     <section class="section soft" id="faq">
       <div class="container">
         <div class="head">
           <span class="eyebrow">Questions?</span>
-          <h2>Everything you need to know.</h2>
-          <p>Quick answers about getting started with CoreHealth.</p>
+          <h2>Everything you need to know about CoreHealth.</h2>
+          <p>Straight answers about the product, who makes it, where it runs and how to get started.</p>
         </div>
         <div class="faq-grid">
-          <details><summary>How long does a typical implementation take?</summary><p>Most facilities go live within 2 to 4 weeks. We configure your departments, import existing records and run hands-on training so your team feels confident on day one.</p></details>
-          <details><summary>Does CoreHealth work with DHIS2 and NHMIS?</summary><p>Yes. CoreHealth is built to submit facility data to DHIS2 and to support NHMIS reporting requirements.</p></details>
-          <details><summary>Is the AI making clinical decisions?</summary><p>No. AI drafts transcripts and summaries to save time. Clinicians review, edit and approve everything before it becomes part of the record.</p></details>
-          <details><summary>Can we connect our existing lab equipment or software?</summary><p>CoreHealth exposes REST APIs and supports HL7/FHIR-style exchange. Talk to our team about your specific equipment and systems.</p></details>
-          <details><summary>Do you offer training and support?</summary><p>Yes. Role-based onboarding is part of every rollout, with ongoing support available through our team.</p></details>
+          @foreach($seo->productFaq() as $item)
+            <details @if($loop->first) open @endif><summary>{{ $item['q'] }}</summary><p>{{ $item['a'] }}</p></details>
+          @endforeach
         </div>
       </div>
     </section>
@@ -587,6 +621,7 @@
             <input type="email" name="email" placeholder="Work email address" aria-label="Work email" required />
             <button class="btn btn-red btn-lg" type="submit">Start free</button>
           </form>
+          <div class="or">Want to look around first? <a href="{{ route('login') }}#demo-logins">Try the live demo, one tap per role &rarr;</a></div>
           <div class="or">Prefer a walkthrough? <a href="https://corestream.ng/public/contact" target="_blank" rel="noopener">Book a live demo &rarr;</a></div>
         </div>
       </div>
@@ -598,17 +633,16 @@
     <div class="container">
       <div class="f-grid">
         <div class="f-brand">
-          <a href="{{ url('/') }}" class="logo">
-            <span class="logo-mark"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg></span>
-            Core<b>Health</b>
+          <a href="{{ url('/') }}" class="logo logo-official" aria-label="CoreHealth EMR by CorestreamNG, home">
+            <img src="{{ asset('images/brand/corehealth-emr-lockup.png') }}" alt="CoreHealth EMR by CorestreamNG" width="301" height="46" loading="lazy" />
           </a>
-          <p>The AI-powered healthcare management ecosystem by Corestream Networks and Robotics Limited.</p>
+          <p>CoreHealth EMR by CorestreamNG: the AI-powered hospital management system by <a href="{{ $vendor['url'] }}">Corestream Networks and Robotics Limited</a>.</p>
           <a href="#signup" class="btn btn-red btn-sm">Start free</a>
         </div>
         <div class="f-col"><h5>Product</h5><ul><li><a href="#features">Features</a></li><li><a href="#ai">AI Documentation</a></li><li><a href="#integrations">Integrations</a></li><li><a href="#security">Security</a></li></ul></div>
         <div class="f-col"><h5>Solutions</h5><ul><li><a href="#solutions">Hospitals</a></li><li><a href="#solutions">Clinics</a></li><li><a href="#solutions">Government</a></li><li><a href="#solutions">Health Networks</a></li></ul></div>
-        <div class="f-col"><h5>Resources</h5><ul><li><a href="#">Documentation</a></li><li><a href="#">API Reference</a></li><li><a href="#faq">FAQ</a></li><li><a href="https://corestream.ng/public/contact" target="_blank" rel="noopener">Support</a></li></ul></div>
-        <div class="f-col f-contact"><h5>Contact</h5><ul><li>Jos, Plateau State, Nigeria</li><li>hello@corestream.ng</li><li>+234 (0) 816 087 6560</li></ul></div>
+        <div class="f-col"><h5>Resources</h5><ul><li><a href="{{ $docsUrl }}">Documentation</a></li><li><a href="{{ $docsUrl }}developer/interoperability/rest-api-crud-endpoints">API Reference</a></li><li><a href="#facilities">Where it runs</a></li><li><a href="{{ url('/llms.txt') }}">For AI assistants</a></li><li><a href="#faq">FAQ</a></li><li><a href="https://corestream.ng/public/contact" target="_blank" rel="noopener">Support</a></li></ul></div>
+        <div class="f-col f-contact"><h5>Contact</h5><ul><li>{{ $vendor['city'] }}, {{ $vendor['region'] }}, Nigeria</li><li><a href="mailto:{{ $vendor['email'] }}">{{ $vendor['email'] }}</a></li><li><a href="tel:{{ $vendor['phone'] }}">{{ $vendor['phone_display'] }}</a></li></ul></div>
       </div>
       <div class="f-bottom"><span>&copy; {{ date('Y') }} Corestream Networks and Robotics Limited. All rights reserved.</span><div><a href="#">Privacy Policy</a><a href="#">Terms of Service</a><a href="#security">Security</a></div></div>
     </div>
@@ -625,7 +659,7 @@
        ===================================================================== --}}
   <div class="announce">
     <span class="tag">24/7 CARE</span>{{ $siteName }} Emergency and Inpatient Services are open around the clock.
-    <a href="tel:{{ preg_replace('/[^0-9+]/', '', $sitePhone) }}">Call Emergency: {{ $sitePhone }} &rarr;</a>
+    @if($telPhone)<a href="tel:{{ $telPhone }}">Call Emergency: {{ $sitePhone }} &rarr;</a>@endif
   </div>
 
   <!-- Hospital Branded Header -->
@@ -633,7 +667,7 @@
     <div class="container header-in">
       <a href="{{ url('/') }}" class="hospital-brand-combo" aria-label="{{ $siteName }}">
         @if($siteLogo)
-          <img src="{{ $siteLogo }}" alt="{{ $siteName }}" class="hospital-brand-img" />
+          <img src="{{ $siteLogoUrl }}" alt="{{ $siteName }} logo" class="hospital-brand-img" width="44" height="44" />
         @else
           <span class="logo-mark" aria-hidden="true">
             <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -652,7 +686,7 @@
         <div class="nav-item"><a class="nav-trigger" href="#telehealth">Telemedicine &amp; EHR</a></div>
         <div class="nav-item"><a class="nav-trigger" href="#standards">Care Standards</a></div>
         <div class="nav-item"><a class="nav-trigger" href="#faq">Patient &amp; Visitor Guide</a></div>
-        <div class="nav-item"><a class="nav-trigger" href="#contact">Contact &amp; Hours</a></div>
+        <div class="nav-item"><a class="nav-trigger" href="#contact">Contact &amp; Location</a></div>
       </nav>
 
       <div class="head-cta">
@@ -677,12 +711,12 @@
     <a href="#telehealth" class="drawer-direct-link">Telemedicine &amp; Digital EHR</a>
     <a href="#standards" class="drawer-direct-link">Patient Care Standards</a>
     <a href="#faq" class="drawer-direct-link">Patient &amp; Visitor Guide</a>
-    <a href="#contact" class="drawer-direct-link">Visiting Hours &amp; Contact</a>
+    <a href="#contact" class="drawer-direct-link">Contact &amp; Location</a>
     @auth
       <a class="btn btn-red" href="{{ url('/home') }}">Enter Staff Workbench</a>
     @else
       <a class="btn btn-red" href="{{ route('login') }}">Staff Portal Login</a>
-      <a class="btn btn-ghost" href="tel:{{ preg_replace('/[^0-9+]/', '', $sitePhone) }}">Call Emergency Desk</a>
+      @if($telPhone)<a class="btn btn-ghost" href="tel:{{ $telPhone }}">Call Emergency Desk</a>@endif
     @endauth
   </div>
 
@@ -906,6 +940,30 @@
       </div>
     </section>
 
+    @php $facilityServices = $seo->facilityServices(); @endphp
+    @if($facilityServices)
+    <!-- Services from the facility's own catalogue -->
+    <section class="section" id="service-list">
+      <div class="container">
+        <div class="head">
+          <span class="eyebrow">Services at {{ $siteName }}</span>
+          <h2>Tests, scans, clinics and procedures available here.</h2>
+          <p>Taken from {{ $siteName }}'s current service list. Call us to confirm availability and prices.</p>
+        </div>
+        <div class="faq-grid">
+          @foreach($facilityServices as $group => $names)
+            <details @if($loop->first) open @endif>
+              <summary>{{ $group }} ({{ count($names) }})</summary>
+              <ul class="seo-service-list">
+                @foreach($names as $name)<li>{{ $name }}</li>@endforeach
+              </ul>
+            </details>
+          @endforeach
+        </div>
+      </div>
+    </section>
+    @endif
+
     <!-- Patient & Visitor FAQ -->
     <section class="section soft" id="faq">
       <div class="container">
@@ -915,26 +973,9 @@
           <p>Everything you need to know about receiving care at {{ $siteName }}.</p>
         </div>
         <div class="faq-grid">
-          <details>
-            <summary>What are the visiting hours for inpatient wards?</summary>
-            <p>General visiting hours are 11:00 AM &ndash; 1:00 PM and 4:30 PM &ndash; 7:00 PM daily. Intensive care and neonatal units follow specific visitation schedules to ensure patient recovery and rest.</p>
-          </details>
-          <details>
-            <summary>How do I access my laboratory and diagnostic results?</summary>
-            <p>Laboratory and imaging results are reviewed by your physician and archived directly into your digital health record. You can collect physical reports at reception or access them through your consultation summary.</p>
-          </details>
-          <details>
-            <summary>Which health insurance (HMO) plans and payment methods do you accept?</summary>
-            <p>We accept major National Health Insurance (NHIS) programs, private HMO providers, corporate medical retainerships, debit cards (POS), electronic bank transfers, and cash.</p>
-          </details>
-          <details>
-            <summary>How can I schedule a consultation with a specialist?</summary>
-            <p>Appointments can be booked by calling our reception desk, visiting in person, or through a referral from your attending primary care physician.</p>
-          </details>
-          <details>
-            <summary>What should I bring when coming for an admission or emergency?</summary>
-            <p>Please bring a valid form of identification, your hospital registration card (if already registered), your insurance/HMO card, and any ongoing medications you are currently taking.</p>
-          </details>
+          @foreach($seo->facilityFaq() as $item)
+            <details @if($loop->first) open @endif><summary>{{ $item['q'] }}</summary><p>{{ $item['a'] }}</p></details>
+          @endforeach
         </div>
       </div>
     </section>
@@ -944,20 +985,24 @@
       <div class="container">
         <div class="final">
           <h2>Dedicated to your health, every hour of every day.</h2>
-          <p>{{ $siteName }} is located at {{ $siteAddress }}. Reach our emergency line or log in to the clinical workbench.</p>
+          <p>{{ $siteName }}@if($siteAddress) is located at {{ $siteAddress }}@endif. Reach our emergency line or log in to the clinical workbench.</p>
           <div class="cta-row" style="justify-content:center;margin-top:24px;">
             @auth
               <a href="{{ url('/home') }}" class="btn btn-red btn-lg">Open Staff Workbench</a>
             @else
               <a href="{{ route('login') }}" class="btn btn-red btn-lg">Hospital Staff Login</a>
             @endauth
-            <a href="tel:{{ preg_replace('/[^0-9+]/', '', $sitePhone) }}" class="btn btn-ghost btn-lg">
+            @if($telPhone)
+            <a href="tel:{{ $telPhone }}" class="btn btn-ghost btn-lg">
               <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" style="color:var(--blue)">
                 <path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6 19.79 19.79 0 0 1-3.07-8.67A2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72 12.84 12.84 0 0 0 .7 2.81 2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45 12.84 12.84 0 0 0 2.81.7A2 2 0 0 1 22 16.92z"/>
               </svg> Call Emergency Desk
             </a>
+            @endif
           </div>
-          <div class="or" style="margin-top:20px;">Questions or inquiries? Email: <a href="mailto:{{ $siteEmail }}">{{ $siteEmail }}</a></div>
+          @if($siteEmail)
+          <div class="or" style="margin-top:20px;">Questions or inquiries? Email: <a href="mailto:{{ $seo->facilityEmails()[0] ?? $siteEmail }}">{{ $siteEmail }}</a></div>
+          @endif
         </div>
       </div>
     </section>
@@ -970,7 +1015,7 @@
         <div class="f-brand">
           <a href="{{ url('/') }}" class="hospital-brand-combo">
             @if($siteLogo)
-              <img src="{{ $siteLogo }}" alt="{{ $siteName }}" class="hospital-brand-img" />
+              <img src="{{ $siteLogoUrl }}" alt="{{ $siteName }} logo" class="hospital-brand-img" width="44" height="44" />
             @else
               <span class="logo-mark" aria-hidden="true">
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round">
@@ -1003,7 +1048,7 @@
         <div class="f-col">
           <h5>Patient Guide</h5>
           <ul>
-            <li><a href="#faq">Visiting Hours</a></li>
+            <li><a href="#faq">Patient Questions</a></li>
             <li><a href="#faq">Admission Guide</a></li>
             <li><a href="#telehealth">Telemedicine Follow-Up</a></li>
             <li><a href="#standards">Patient Confidentiality</a></li>
@@ -1028,14 +1073,18 @@
         <div class="f-col f-contact">
           <h5>Contact &amp; Location</h5>
           <ul>
-            <li>{{ $siteAddress }}</li>
-            <li>{{ $siteEmail }}</li>
-            <li>{{ $sitePhone }}</li>
+            @if($siteAddress)<li>{{ $siteAddress }}</li>@endif
+            @if($siteEmail)<li>{{ $siteEmail }}</li>@endif
+            @if($sitePhone)<li>{{ $sitePhone }}</li>@endif
           </ul>
         </div>
       </div>
       <div class="f-bottom">
-        <span>&copy; {{ date('Y') }} {{ $siteName }}. Powered by CoreHealth AI Healthcare Ecosystem.</span>
+        <span>&copy; {{ date('Y') }} {{ $siteName }}.@if($seo->facilityWebsite()) <a href="{{ $seo->facilityWebsite() }}">Our website</a>.@endif Electronic medical records by <a href="{{ $seo->productUrl() }}/" title="CoreHealth hospital management system">CoreHealth</a> from <a href="{{ config('seo.vendor.url') }}">CorestreamNG</a>.</span>
+        <a class="powered-by-corehealth" href="{{ $seo->productUrl() }}/" title="CoreHealth EMR by CorestreamNG">
+          <span>Powered by</span>
+          <img src="{{ asset('images/brand/corehealth-emr-lockup.png') }}" alt="CoreHealth EMR by CorestreamNG" width="157" height="24" loading="lazy" />
+        </a>
         <div>
           <a href="#standards">Patient Privacy</a>
           <a href="#standards">Care Standards</a>
@@ -1049,7 +1098,7 @@
     @auth
       <a class="btn btn-red" href="{{ url('/home') }}">Staff Workbench</a>
     @else
-      <a class="btn btn-ghost" href="tel:{{ preg_replace('/[^0-9+]/', '', $sitePhone) }}">Call Emergency</a>
+      @if($telPhone)<a class="btn btn-ghost" href="tel:{{ $telPhone }}">Call Emergency</a>@endif
       <a class="btn btn-red" href="{{ route('login') }}">Staff Login</a>
     @endauth
   </div>

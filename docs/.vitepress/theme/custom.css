@@ -52,3 +52,15 @@
   margin-bottom: 0.5rem;
 }
 
+
+/* Official CoreHealth EMR lockup in the top bar */
+.VPNavBarTitle .logo {
+  height: 36px;
+  width: auto;
+}
+
+@media (max-width: 420px) {
+  .VPNavBarTitle .logo {
+    height: 30px;
+  }
+}

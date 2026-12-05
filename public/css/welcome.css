@@ -2498,3 +2498,199 @@ svg {
         scroll-behavior: auto !important;
     }
 }
+
+/* --------------------------------------------------------------------------
+   FAQ grid (markup class used by both welcome modes), modules, facilities,
+   facility service list. Content also feeds structured data and /llms.txt.
+   -------------------------------------------------------------------------- */
+.faq-grid {
+    max-width: 860px;
+    margin: 0 auto;
+    display: grid;
+    gap: 12px;
+}
+
+.faq-grid details {
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    background: #fff;
+    padding: 0 22px;
+    transition: 0.2s;
+}
+
+.faq-grid details[open] {
+    border-color: var(--blue);
+    box-shadow: var(--sh-sm);
+}
+
+.faq-grid summary {
+    list-style: none;
+    cursor: pointer;
+    padding: 18px 0;
+    min-height: 44px;
+    font-weight: 600;
+    color: var(--ink);
+    display: flex;
+    justify-content: space-between;
+    gap: 16px;
+}
+
+.faq-grid summary::-webkit-details-marker {
+    display: none;
+}
+
+.faq-grid summary::after {
+    content: "+";
+    color: var(--red);
+    font-size: 1.4rem;
+    line-height: 1;
+}
+
+.faq-grid details[open] summary::after {
+    content: "–";
+}
+
+.faq-grid p {
+    padding: 0 0 20px;
+    color: var(--muted);
+    font-size: 0.95rem;
+}
+
+.seo-modules {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: grid;
+    grid-template-columns: 1fr;
+    gap: 12px;
+}
+
+@media (min-width: 640px) {
+    .seo-modules {
+        grid-template-columns: repeat(2, 1fr);
+    }
+}
+
+@media (min-width: 1024px) {
+    .seo-modules {
+        grid-template-columns: repeat(4, 1fr);
+    }
+}
+
+.seo-modules a {
+    display: block;
+    height: 100%;
+    min-height: 44px;
+    padding: 16px 18px;
+    border: 1px solid var(--line);
+    border-radius: var(--r-md);
+    background: #fff;
+    color: var(--ink);
+    text-decoration: none;
+    transition: 0.2s;
+}
+
+.seo-modules a:hover,
+.seo-modules a:focus-visible {
+    border-color: var(--blue);
+    box-shadow: var(--sh-md);
+}
+
+.seo-modules strong {
+    display: block;
+    margin-bottom: 4px;
+}
+
+.seo-modules span {
+    color: var(--muted);
+    font-size: 0.9rem;
+}
+
+.seo-facility-name {
+    font-size: 1.05rem;
+    margin: 10px 0 6px;
+    color: var(--ink);
+}
+
+.seo-facility-name a,
+.seo-facilities p a {
+    color: inherit;
+}
+
+.seo-service-list {
+    columns: 1;
+    column-gap: 28px;
+    margin: 0;
+    padding: 0 0 18px 18px;
+    color: var(--muted);
+    font-size: 0.93rem;
+}
+
+@media (min-width: 640px) {
+    .seo-service-list {
+        columns: 2;
+    }
+}
+
+@media (min-width: 1024px) {
+    .seo-service-list {
+        columns: 3;
+    }
+}
+
+.seo-service-list li {
+    break-inside: avoid;
+    padding: 2px 0;
+}
+
+/* Official CoreHealth EMR lockup (non-branded page) */
+.logo-official {
+    flex-shrink: 0;
+}
+
+.logo-official img {
+    display: block;
+    height: 46px;
+    width: auto;
+    max-width: none;
+}
+
+@media (max-width: 420px) {
+    .logo-official img {
+        height: 38px;
+    }
+}
+
+/* The product header (official lockup + full menu) needs about 1360px; below that it keeps the menu button. */
+@media (min-width: 1024px) and (max-width: 1359px) {
+    .header:has(.logo-official) .nav {
+        display: none;
+    }
+
+    .header:has(.logo-official) .burger {
+        display: grid;
+    }
+}
+
+@media (min-width: 1360px) and (max-width: 1499px) {
+    .logo-official img {
+        height: 34px;
+    }
+}
+
+/* "Powered by CoreHealth EMR" badge in the facility footer */
+.powered-by-corehealth {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    min-height: 44px;
+    font-size: 0.8rem;
+    color: var(--muted, #5b6478);
+    text-decoration: none;
+}
+
+.powered-by-corehealth img {
+    height: 24px;
+    width: auto;
+    display: block;
+}

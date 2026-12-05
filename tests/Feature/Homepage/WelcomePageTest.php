@@ -67,7 +67,7 @@ class WelcomePageTest extends TestCase
 
         $this->assertTrue(in_array($response->status(), [200, 302]));
         if ($response->status() === 200) {
-            $response->assertSee('CoreHealth — The AI-Powered Operating System for Healthcare');
+            $response->assertSee('CoreHealth EMR by CorestreamNG | Hospital Management System');
             $response->assertSee('Corestream Networks and Robotics Limited');
             $response->assertSee('Start free');
             $response->assertSee('Book a demo');
@@ -87,7 +87,7 @@ class WelcomePageTest extends TestCase
         $responseDemo = $this->get('/?branded=0');
         $this->assertTrue(in_array($responseDemo->status(), [200, 302]));
         if ($responseDemo->status() === 200) {
-            $responseDemo->assertSee('CoreHealth — The AI-Powered Operating System for Healthcare');
+            $responseDemo->assertSee('CoreHealth EMR by CorestreamNG | Hospital Management System');
             $responseDemo->assertSee('Start free');
         }
 
@@ -95,7 +95,7 @@ class WelcomePageTest extends TestCase
         $responseDemo2 = $this->get('/?demo=1');
         $this->assertTrue(in_array($responseDemo2->status(), [200, 302]));
         if ($responseDemo2->status() === 200) {
-            $responseDemo2->assertSee('CoreHealth — The AI-Powered Operating System for Healthcare');
+            $responseDemo2->assertSee('CoreHealth EMR by CorestreamNG | Hospital Management System');
         }
 
         // Force branded via ?branded=1

@@ -5,7 +5,8 @@ const fs = require('fs');
 const CHROME_PATH = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const APP_URL = process.env.APP_URL || 'http://127.0.0.1:8085';
 const BACKEND_URL = process.env.BACKEND_URL || 'http://127.0.0.1:8000';
-const OUTPUT_DIR = path.resolve(__dirname, '../docs/public/images/native_tests');
+// Test output, never published: storage/ is git-ignored and outside docs/public.
+const OUTPUT_DIR = path.resolve(__dirname, '../storage/app/native_tests');
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 

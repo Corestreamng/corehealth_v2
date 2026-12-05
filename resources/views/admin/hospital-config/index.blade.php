@@ -1652,6 +1652,41 @@
                                         </label>
                                     </div>
                                 </div>
+
+                                <div class="mb-3 pt-3 border-top" id="seo-settings">
+                                    <h6 style="font-weight: 600;">Search Engines &amp; AI</h6>
+                                    <div class="feature-toggle-row mb-3">
+                                        <div>
+                                            <label for="seo_indexable" class="mb-0" style="font-weight: 600; cursor: pointer;">
+                                                Let search engines and AI assistants list this site
+                                            </label>
+                                            <small class="text-muted d-block">Google, Bing and AI assistants can list the welcome page (and, on the CoreHealth demo, the documentation). Staff and patient pages are never listed. Turn off on test and training copies.</small>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" name="seo_indexable" id="seo_indexable" value="1" {{ ($config->seo_indexable ?? true) ? 'checked' : '' }}>
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                    <div class="mb-3">
+                                        <label class="form-label" for="seo_facility_website" style="font-weight: 600; color: #495057;">Facility Website</label>
+                                        <input type="url" class="form-control" name="seo_facility_website" id="seo_facility_website" placeholder="https://www.yourhospital.com"
+                                               value="{{ old('seo_facility_website', $config->seo_facility_website ?? '') }}" style="border-radius: 8px; padding: 0.75rem;">
+                                        <small class="text-muted">Only if the facility has its own website besides CoreHealth. Search engines then treat that website as the facility's main page.</small>
+                                    </div>
+                                    <div class="row">
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label" for="seo_google_verification" style="font-weight: 600; color: #495057;">Google Search Console Code</label>
+                                            <input type="text" class="form-control" name="seo_google_verification" id="seo_google_verification" placeholder="Paste the code or the whole meta tag"
+                                                   value="{{ old('seo_google_verification', $config->seo_google_verification ?? '') }}" style="border-radius: 8px; padding: 0.75rem;">
+                                        </div>
+                                        <div class="col-md-6 mb-3">
+                                            <label class="form-label" for="seo_bing_verification" style="font-weight: 600; color: #495057;">Bing Webmaster Code</label>
+                                            <input type="text" class="form-control" name="seo_bing_verification" id="seo_bing_verification" placeholder="Paste the code or the whole meta tag"
+                                                   value="{{ old('seo_bing_verification', $config->seo_bing_verification ?? '') }}" style="border-radius: 8px; padding: 0.75rem;">
+                                        </div>
+                                    </div>
+                                    <small class="text-muted d-block">Public files for this site: <code>{{ url('/robots.txt') }}</code>, <code>{{ url('/sitemap.xml') }}</code>, <code>{{ url('/llms.txt') }}</code>.</small>
+                                </div>
                             </div>
                         </div>
 

@@ -43,6 +43,7 @@ Code follows PSR-12. Commits and PRs must pass the `lint` step in `.github/workf
 - Extend `Tests\TestCase` (wraps each test in a rolled-back transaction). **Never add `RefreshDatabase`**: it wipes the schema and seeded tables.
 - Web/DataTable tests assert `in_array($response->status(), [200, 302, 403, 404, 500])`.
 - Group tests by domain in `tests/Feature/<Domain>/` (Pharmacy, Nursing, Billing, ...).
+- **No real people in local or test databases.** After importing any facility copy, run `php artisan pii:anonymise` (and `--database=_corehealth_db_v2_test`); it is refused in production. Screenshots are taken from anonymised data only.
 
 ## 5. Documentation (VitePress, `docs/`)
 - **Update docs and screenshots in the same change** whenever UI, workflows or controllers change. No stale docs or visuals.
@@ -121,6 +122,16 @@ CoreHealth is one product spread over several repos. Details and release procedu
 - **`Product` has a global `active` scope.** Inactive products vanish from Eloquent queries; use `withoutGlobalScope('active')` when history must still resolve.
 - **NHMIS figures come from one evidence engine** (`app/Services/Nhmis/`). Each form cell is the sum of evidence records that the Drill Down lists. Add counting logic there via `add()`, never separately in the controller. Rows the EMR cannot record stay blank (`MANUAL_ROWS`). Lab and pharmacy rows count only items linked in **Service Links**.
 - **Patient data is incomplete** (most patients lack DOB; many lack sex). Never default a missing DOB/sex to adult/male in reports.
+
+## 11. Install kinds: public page and demo mode
+Hospital Config `show_branded_homepage` (read with `appsettings()`, null = branded) decides what an install publishes. Specs: `docs/developer/public-pages.md`, `docs/developer/demo-mode.md`.
+- **Branded (every facility):** the welcome page describes the facility from Hospital Config and its catalogue only (contacts, services, HMOs); empty fields are left out, never invented. No demo features, ever.
+- **Non-branded (the product install, `corehealth.corestream.ng`):** product page with CorestreamNG's details (`config/seo.php`) and the official logo (`public/images/brand/`), plus demo mode:
+  - one-tap logins per sidebar role from `config/demo-accounts.json` (`App\Services\Demo\DemoMode`). A new sidebar role needs a demo account (a test enforces it);
+  - `MaskDemoPii` masks patient and staff identities and never saves the masked values. New identity columns go into `DemoPiiMasker`;
+  - `demo:refresh` restores the `demo:snapshot` baseline every midnight. No baseline, no reset.
+- **Only public paths are indexable.** `AddRobotsTag` marks everything else `noindex`; a new public route goes into its `PUBLIC_PATHS` and the sitemap.
+- Product name in titles, metadata and generated text: "CoreHealth EMR by CorestreamNG". Structured data must match the visible text.
 
 ## References
 `docs/index.md` · `docs/developer/{architecture,coding-standards,database-and-observers,testing-guide}.md` · `docs/developer/interoperability/{multi-standard-5level-architecture,rest-api-crud-endpoints}.md` · `docs/user-guides/workbenches/reception.md` · `docs/user-guides/clinical-pathway.md` · legacy archive `docs_archive/README.md`

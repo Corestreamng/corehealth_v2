@@ -68,6 +68,9 @@ class MobileAuthController extends Controller
         }
 
         try {
+            // Demo logins (non-branded installs only) are created with their role on first use
+            \App\Services\Demo\DemoMode::prepareLogin($request->email, $request->password);
+
             $user = User::where('email', $request->email)->first();
 
             if (!$user || !Hash::check($request->password, $user->password)) {
@@ -86,8 +89,11 @@ class MobileAuthController extends Controller
                 ], 403);
             }
 
-            // Revoke previous staff-client tokens (mobile-doctor is the legacy name)
-            $user->tokens()->whereIn('name', ['mobile-doctor', 'mobile-staff'])->delete();
+            // Revoke previous staff-client tokens (mobile-doctor is the legacy name).
+            // Demo accounts are shared by many visitors, so they keep each other's sessions.
+            if (!\App\Services\Demo\DemoMode::isDemoUser($user)) {
+                $user->tokens()->whereIn('name', ['mobile-doctor', 'mobile-staff'])->delete();
+            }
 
             $token = $user->createToken('mobile-staff')->plainTextToken;
 

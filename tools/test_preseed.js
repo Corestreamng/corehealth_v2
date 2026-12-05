@@ -4,7 +4,8 @@ const fs = require('fs');
 
 const CHROME_PATH = process.env.CHROME_PATH || '/usr/bin/google-chrome';
 const APP_URL = process.env.APP_URL || 'http://127.0.0.1:8085';
-const OUTPUT_DIR = path.resolve(__dirname, '../docs/public/images/native_tests');
+const OUTPUT_DIR = path.resolve(__dirname, '../storage/app/native_tests') // test output, never published;
+require('fs').mkdirSync(OUTPUT_DIR, { recursive: true });
 
 const delay = ms => new Promise(resolve => setTimeout(resolve, ms));
 

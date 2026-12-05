@@ -42,6 +42,16 @@ class LoginController extends Controller
     }
 
     /**
+     * Demo logins (non-branded installs only) are created with their role on first use.
+     */
+    protected function attemptLogin(Request $request)
+    {
+        \App\Services\Demo\DemoMode::prepareLogin($request->input($this->username()), $request->input('password'));
+
+        return $this->guard()->attempt($this->credentials($request), $request->boolean('remember'));
+    }
+
+    /**
      * Terminate session and redirect to login with error message.
      */
     protected function rejectLogin(Request $request, string $message)

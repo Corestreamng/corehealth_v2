@@ -14,6 +14,10 @@ class ApplicationStatu extends Model implements Auditable
     protected $fillable = [
         'site_name',
         'show_branded_homepage',
+        'seo_indexable',
+        'seo_facility_website',
+        'seo_google_verification',
+        'seo_bing_verification',
         'dashboard_mode',
         'header_text',
         'footer_text',
@@ -146,6 +150,7 @@ class ApplicationStatu extends Model implements Auditable
         'enable_nhmis_results_tracking' => 'boolean',
         'llm_config' => 'array',
         'show_branded_homepage' => 'boolean',
+        'seo_indexable' => 'boolean',
         'show_prescription_dose_on_receipt' => 'boolean',
         'allow_doctor_set_procedure_price' => 'boolean',
         'lab_requires_billing' => 'boolean',

@@ -78,6 +78,16 @@ Route::get('/', function (\Illuminate\Http\Request $request) {
     return view('welcome', compact('showBrandedHomepage'));
 });
 
+// Public machine-readable files (docs/developer/public-pages.md)
+Route::get('/robots.txt', [\App\Http\Controllers\SeoController::class, 'robots'])->name('seo.robots');
+Route::get('/sitemap.xml', [\App\Http\Controllers\SeoController::class, 'sitemap'])->name('seo.sitemap');
+Route::get('/llms.txt', [\App\Http\Controllers\SeoController::class, 'llms'])->name('seo.llms');
+Route::get('/llms-full.txt', [\App\Http\Controllers\SeoController::class, 'llmsFull'])->name('seo.llms-full');
+// Public demo (non-branded installs only; 404 elsewhere). See docs/developer/demo-mode.md.
+Route::post('/demo/login/{key}', [\App\Http\Controllers\DemoLoginController::class, 'login'])->middleware(['guest', 'throttle:30,1'])->where('key', '[a-z]+')->name('demo.login');
+Route::get('/demo-accounts.json', [\App\Http\Controllers\DemoLoginController::class, 'accounts'])->name('demo.accounts');
+Route::get('/brand/{which}', [\App\Http\Controllers\SeoController::class, 'brandImage'])->where('which', 'logo|favicon')->name('seo.brand');
+
 //token refresh route
 Route::get('/csrf-token', function () {
     return response()->json(['token' => csrf_token()]);
@@ -1507,6 +1517,9 @@ Route::get('/docs/{any?}', function ($any = null) {
         return response()->file(public_path('docs/index.html'));
     }
     $clean = trim($any, '/');
+    if (str_contains($clean, '..') || str_contains($clean, "\0")) {
+        abort(404);
+    }
     $path = public_path('docs/' . $clean);
     if (file_exists($path) && is_file($path)) {
         return response()->file($path);
@@ -1518,7 +1531,10 @@ Route::get('/docs/{any?}', function ($any = null) {
         return response()->file($path . '/index.html');
     }
 
-    return response()->file(public_path('docs/index.html'));
+    // A real 404 (not the docs home with 200), so search engines do not index phantom pages.
+    $notFound = public_path('docs/404.html');
+
+    return response(is_file($notFound) ? file_get_contents($notFound) : 'Not Found', 404, ['Content-Type' => 'text/html; charset=UTF-8']);
 })->where('any', '.*')->name('docs.viewer');
 
 // Documentation Fallback Redirects (ensures links without /docs prefix resolve seamlessly)

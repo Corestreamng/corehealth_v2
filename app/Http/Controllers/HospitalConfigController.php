@@ -209,6 +209,9 @@ class HospitalConfigController extends Controller
 
             'show_prescription_dose_on_receipt' => 'boolean',
             'show_branded_homepage' => 'boolean',
+            'seo_facility_website' => 'nullable|url|max:255',
+            'seo_google_verification' => 'nullable|string|max:191',
+            'seo_bing_verification' => 'nullable|string|max:191',
             'allow_doctor_set_procedure_price' => 'boolean',
             'lab_requires_billing' => 'boolean',
             'imaging_requires_billing' => 'boolean',
@@ -281,6 +284,15 @@ class HospitalConfigController extends Controller
         $validated['strict_encounter_navigation'] = $request->has('strict_encounter_navigation');
         $validated['show_prescription_dose_on_receipt'] = $request->has('show_prescription_dose_on_receipt');
         $validated['show_branded_homepage'] = $request->has('show_branded_homepage');
+        $validated['seo_indexable'] = $request->has('seo_indexable');
+
+        // Demo accounts may explore Hospital Config but cannot take the install out of demo mode
+        // (which would switch off the PII masking) or change how it is listed.
+        if (\App\Services\Demo\DemoMode::isDemoUser(auth()->user())) {
+            foreach (['show_branded_homepage', 'seo_indexable', 'seo_facility_website', 'seo_google_verification', 'seo_bing_verification'] as $locked) {
+                unset($validated[$locked]);
+            }
+        }
         $validated['allow_doctor_set_procedure_price'] = $request->has('allow_doctor_set_procedure_price');
         $validated['lab_requires_billing'] = $request->has('lab_requires_billing');
         $validated['imaging_requires_billing'] = $request->has('imaging_requires_billing');

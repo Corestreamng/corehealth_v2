@@ -1,0 +1,24 @@
+{
+    "_about": "Public demo logins. They work only on an install whose Hospital Config shows the non-branded welcome page (show_branded_homepage = 0) and are refused everywhere else. Each account is created with its role the first time it is used, and its password and role are restored on every sign-in. One account per role guarded in resources/views/admin/partials/sidebar. See docs/developer/demo-mode.md.",
+    "password": "CoreHealthDemo2026",
+    "keep_emails": ["sysadmin@mail.com"],
+    "accounts": [
+        { "key": "superadmin", "role": "SUPERADMIN", "label": "Super Admin", "email": "superadmin@demo.corestream.ng", "surname": "Demo", "firstname": "Superadmin", "category": 25, "workspace": "Every workspace, Hospital Config, users and roles" },
+        { "key": "admin", "role": "ADMIN", "label": "Hospital Admin", "email": "admin@demo.corestream.ng", "surname": "Demo", "firstname": "Admin", "category": 25, "workspace": "Every clinical and business workspace, administration" },
+        { "key": "receptionist", "role": "RECEPTIONIST", "label": "Receptionist", "email": "reception@demo.corestream.ng", "surname": "Demo", "firstname": "Receptionist", "category": 20, "workspace": "Registration, patient search, queues and appointments" },
+        { "key": "doctor", "role": "DOCTOR", "label": "Doctor", "email": "doctor@demo.corestream.ng", "surname": "Demo", "firstname": "Doctor", "category": 21, "workspace": "Consultations, prescriptions, lab and imaging orders, AI scribe" },
+        { "key": "nurse", "role": "NURSE", "label": "Nurse", "email": "nurse@demo.corestream.ng", "surname": "Demo", "firstname": "Nurse", "category": 22, "workspace": "Vitals, wards, medication charts and injections" },
+        { "key": "pharmacist", "role": "PHARMACIST", "label": "Pharmacist", "email": "pharmacy@demo.corestream.ng", "surname": "Demo", "firstname": "Pharmacist", "category": 23, "workspace": "Prescription queue, dispensing and pharmacy stock" },
+        { "key": "lab", "role": "LAB SCIENTIST", "label": "Lab Scientist", "email": "lab@demo.corestream.ng", "surname": "Demo", "firstname": "Labscientist", "category": 24, "workspace": "Sample collection, result entry and approval" },
+        { "key": "radiologist", "role": "RADIOLOGIST", "label": "Radiologist", "email": "radiology@demo.corestream.ng", "surname": "Demo", "firstname": "Radiologist", "category": 25, "workspace": "Imaging requests, reports and approval" },
+        { "key": "biller", "role": "BILLER", "label": "Cashier / Biller", "email": "billing@demo.corestream.ng", "surname": "Demo", "firstname": "Biller", "category": 25, "workspace": "Bills, payments, receipts and patient accounts" },
+        { "key": "accounts", "role": "ACCOUNTS", "label": "Accountant", "email": "accounts@demo.corestream.ng", "surname": "Demo", "firstname": "Accountant", "category": 25, "workspace": "General ledger, journals, financial statements and billing" },
+        { "key": "hmo", "role": "HMO Executive", "label": "HMO Executive", "email": "hmo@demo.corestream.ng", "surname": "Demo", "firstname": "Hmo", "category": 25, "workspace": "HMO approvals, claims and remittances" },
+        { "key": "store", "role": "STORE", "label": "Store Keeper", "email": "store@demo.corestream.ng", "surname": "Demo", "firstname": "Storekeeper", "category": 25, "workspace": "Inventory, requisitions, batches and expiry" },
+        { "key": "maternity", "role": "MATERNITY", "label": "Maternity", "email": "maternity@demo.corestream.ng", "surname": "Demo", "firstname": "Midwife", "category": 22, "workspace": "Antenatal care, labour, delivery and child health" },
+        { "key": "surgery", "role": "SURGERY", "label": "Theatre / Surgery", "email": "theatre@demo.corestream.ng", "surname": "Demo", "firstname": "Surgeon", "category": 21, "workspace": "Theatre bookings, operation notes and surgical billing" },
+        { "key": "morgue", "role": "MORGUE", "label": "Mortuary", "email": "mortuary@demo.corestream.ng", "surname": "Demo", "firstname": "Mortuary", "category": 25, "workspace": "Body intake, storage and release" },
+        { "key": "hr", "role": "HR MANAGER", "label": "HR Manager", "email": "hr@demo.corestream.ng", "surname": "Demo", "firstname": "Hrmanager", "category": 25, "workspace": "Staff records, leave, payroll and appraisals" },
+        { "key": "audit", "role": "AUDIT", "label": "Auditor", "email": "audit@demo.corestream.ng", "surname": "Demo", "firstname": "Auditor", "category": 25, "workspace": "Audit trail, record views and changes" }
+    ]
+}

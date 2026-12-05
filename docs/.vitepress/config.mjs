@@ -1,22 +1,89 @@
 import { defineConfig } from 'vitepress';
+import fs from 'node:fs';
+import path from 'node:path';
+
+// The documentation's single home: every install serves a copy at /docs/, but search engines
+// and AI assistants are pointed to this one (canonical link). See docs/developer/public-pages.md.
+const PRODUCT_DOCS = 'https://corehealth.corestream.ng/docs/';
 
 export default defineConfig({
   base: '/docs/',
   outDir: '../public/docs',
-  title: 'CoreHealth v2 Documentation',
-  description: 'Enterprise Hospital Management Information System (HMIS) — User Story Guides & Developer API Reference',
+  title: 'CoreHealth Docs',
+  titleTemplate: ':title | CoreHealth EMR by CorestreamNG',
+  description: 'How to use CoreHealth EMR by CorestreamNG, the hospital management system and EMR: step-by-step guides for every department and the developer API reference.',
   lang: 'en-US',
   lastUpdated: true,
   cleanUrls: true,
 
   head: [
-    ['link', { rel: 'icon', href: '/images/favicon.ico' }],
+    ['link', { rel: 'icon', type: 'image/png', sizes: '32x32', href: '/docs/brand/favicon-32.png' }],
+    ['link', { rel: 'apple-touch-icon', href: '/docs/brand/apple-touch-icon.png' }],
     ['meta', { name: 'theme-color', content: '#011b33' }],
     ['script', { src: '/docs/js/mermaid.min.js' }],
+    ['meta', { property: 'og:site_name', content: 'CoreHealth EMR by CorestreamNG' }],
+    ['meta', { property: 'og:type', content: 'article' }],
+    ['meta', { property: 'og:image', content: PRODUCT_DOCS + 'brand/corehealth-og.png' }],
+    ['meta', { property: 'og:image:width', content: '1200' }],
+    ['meta', { property: 'og:image:height', content: '630' }],
+    ['meta', { property: 'og:image:alt', content: 'CoreHealth EMR by CorestreamNG logo' }],
+    // The docs belong to the CoreHealth EMR brand (same @id as the product page's Brand node).
+    ['script', { type: 'application/ld+json' }, JSON.stringify({
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: 'CoreHealth Docs',
+      url: PRODUCT_DOCS,
+      image: 'https://corehealth.corestream.ng/images/brand/corehealth-emr-logo-512.png',
+      about: {
+        '@type': 'Brand',
+        '@id': 'https://corehealth.corestream.ng/#brand',
+        name: 'CoreHealth EMR',
+        logo: 'https://corehealth.corestream.ng/images/brand/corehealth-emr-logo-512.png',
+      },
+      publisher: { '@type': 'Organization', name: 'Corestream Networks and Robotics Limited', url: 'https://corestream.ng' },
+    })],
+    ['meta', { name: 'twitter:card', content: 'summary_large_image' }],
   ],
 
+  // A unique description per page (its first real paragraph) unless the page sets one in frontmatter.
+  transformPageData(pageData, { siteConfig }) {
+    if (pageData.frontmatter.description) return;
+    try {
+      const src = fs.readFileSync(path.join(siteConfig.srcDir, pageData.relativePath), 'utf8');
+      const body = src.replace(/^---[\s\S]*?---/, '').replace(/```[\s\S]*?```/g, '');
+      const para = body.split(/\n\s*\n/).map((b) => b.trim()).find((b) =>
+        b && !/^(#|<|!\[|\||>|- |\* |\d+\.|:::|\[|---)/.test(b) && b.replace(/[*_`]/g, '').length > 60);
+      if (!para) return;
+      const text = para
+        .replace(/!\[[^\]]*\]\([^)]*\)/g, '')
+        .replace(/\[([^\]]+)\]\([^)]*\)/g, '$1')
+        .replace(/[*_`]/g, '')
+        .replace(/\s+/g, ' ')
+        .trim();
+      pageData.description = text.length > 158 ? text.slice(0, 155).replace(/\s+\S*$/, '') + '…' : text;
+    } catch (e) {
+      // keep the site description
+    }
+  },
+
+  // Canonical link and social title/description per page, all pointing at the product site's copy.
+  transformHead({ pageData, title, description }) {
+    const path = pageData.relativePath
+      .replace(/(^|\/)index\.md$/, '$1')
+      .replace(/\.md$/, '');
+    const url = PRODUCT_DOCS + path;
+    return [
+      ['link', { rel: 'canonical', href: url }],
+      ['meta', { property: 'og:url', content: url }],
+      ['meta', { property: 'og:title', content: title }],
+      ['meta', { property: 'og:description', content: description }],
+    ];
+  },
+
   themeConfig: {
-    siteTitle: 'CoreHealth v2',
+    // Official CoreHealth EMR logo; the lockup already carries the name, so no text title beside it.
+    logo: { light: '/brand/corehealth-emr-lockup.png', dark: '/brand/corehealth-emr-lockup-dark.png', alt: 'CoreHealth EMR by CorestreamNG' },
+    siteTitle: false,
 
     nav: [
       { text: 'User Stories & Workbenches', link: '/user-guides/workbenches/reception' },
@@ -34,6 +101,8 @@ export default defineConfig({
             { text: 'Longitudinal Clinical Pathway', link: '/user-guides/clinical-pathway' },
             { text: 'Zero-Scroll Cockpit Standards', link: '/user-guides/cockpit-experience' },
             { text: 'CoreHealth Staff App (Mobile, Tablet, Desktop)', link: '/user-guides/native-client' },
+            { text: 'Public Page & Listing Settings', link: '/user-guides/public-page-settings' },
+            { text: 'Try the Live Demo', link: '/user-guides/try-the-demo' },
             { text: 'Staff App: Laboratory and Imaging', link: '/user-guides/native-client-lab-imaging' },
             { text: 'Staff App: Store, Requisitions and Accounting', link: '/user-guides/native-client-store-accounts' },
             { text: 'Staff App: HMO Executive', link: '/user-guides/native-client-hmo' },
@@ -207,6 +276,8 @@ export default defineConfig({
             { text: 'Native Clients (Staff & Patient Apps)', link: '/developer/native-client' },
             { text: 'Staff App: HR and Self Service API', link: '/developer/native-client-hr' },
             { text: 'Ecosystem & Release Sync', link: '/developer/ecosystem-and-releases' },
+            { text: 'Public Pages & Metadata', link: '/developer/public-pages' },
+            { text: 'Demo Mode', link: '/developer/demo-mode' },
             { text: 'Imaging & Radiology API', link: '/developer/workbenches/imaging' },
             { text: 'Theatre & Surgery API', link: '/developer/workbenches/theatre' },
             {

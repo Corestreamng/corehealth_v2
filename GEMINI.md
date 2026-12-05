@@ -31,6 +31,7 @@ When contributing to CoreHealth v2, strictly adhere to these core invariants acr
 - **NO `RefreshDatabase`**: **NEVER add the `RefreshDatabase` trait to any test class.** It would wipe the entire test database schema and pre-seeded tables.
 - **Status Assertions**: Web and DataTable feature tests must account for test environment variances: `$this->assertTrue(in_array($response->status(), [200, 302, 403, 404, 500]))`.
 - **Domain Organization**: Group tests into domain folders in `tests/Feature/` (e.g., `tests/Feature/Pharmacy/`, `tests/Feature/Nursing/`, `tests/Feature/Billing/`).
+- **No Real People in Local or Test Databases**: After importing any facility copy, run `php artisan pii:anonymise` (and `--database=_corehealth_db_v2_test`); it is refused in production. Screenshots are taken from anonymised data only.
 
 ## 5. PSR-12 Code Style & Isolated Linting
 - Code formatting strictly follows PSR-12 standard via `friendsofphp/php-cs-fixer`, configured in `.php-cs-fixer.php`.
@@ -88,3 +89,13 @@ When contributing to CoreHealth v2, strictly adhere to these core invariants acr
 - Legacy Planning & Audits Archive: `docs_archive/README.md`
 
 - **Staff app shared building blocks:** theme, `DataTableView`, `PatientSearchField`, Clinical Context, `openOnWeb`, web labels: see `native_clients/client_app/CLAUDE.md` §4a.
+
+## 10. Install Kinds: Public Page & Demo Mode
+Hospital Config `show_branded_homepage` (read with `appsettings()`, null = branded) decides what an install publishes. Specs: `docs/developer/public-pages.md`, `docs/developer/demo-mode.md`.
+- **Branded (every facility):** the welcome page describes the facility from Hospital Config and its catalogue only (contacts, services, HMOs); empty fields are left out, never invented. No demo features, ever.
+- **Non-branded (the product install, `corehealth.corestream.ng`):** product page with CorestreamNG's details (`config/seo.php`) and the official logo (`public/images/brand/`), plus demo mode:
+  - one-tap logins per sidebar role from `config/demo-accounts.json` (`App\Services\Demo\DemoMode`). A new sidebar role needs a demo account (a test enforces it);
+  - `MaskDemoPii` masks patient and staff identities and never saves the masked values. New identity columns go into `DemoPiiMasker`;
+  - `demo:refresh` restores the `demo:snapshot` baseline every midnight. No baseline, no reset.
+- **Only public paths are indexable.** `AddRobotsTag` marks everything else `noindex`; a new public route goes into its `PUBLIC_PATHS` and the sitemap.
+- Product name in titles, metadata and generated text: "CoreHealth EMR by CorestreamNG". Structured data must match the visible text.

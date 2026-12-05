@@ -12,7 +12,7 @@ Two Flutter apps live in `native_clients/`:
 | Workspace registry | `app/Support/Navigation/WorkspaceRegistry.php` | Mirrors `resources/views/admin/partials/sidebar.blade.php`: section order, `@hasanyrole` guards, nested `@can`/`@hasanyrole`, and the sidebar's computed conditions (`ess_access`, `nhmis_report`, `hmo_mgmt`, `chat_enabled`, `procedure_category_set`). |
 | Guard middleware | `app/Http/Middleware/EnsureNativeWorkspace.php`, alias `native.workspace` | `native.workspace:<key>[\|<key>]`: only active staff, and only when the registry allows that section. Returns JSON 403 otherwise. |
 | Workspaces endpoint | `GET /api/mobile/staff/workspaces` → `MobileAuthController@staffWorkspaces` | Visible sections and items in sidebar order: `key`, translated `label`, `icon`, items with `key`, `label`, `web_url`. Also returned by `POST /api/mobile/staff/login` as `data.workspaces`. |
-| Staff login | `MobileAuthController@staffLogin` | Refuses inactive accounts and patient-only accounts (403). Token name `mobile-staff` (legacy `mobile-doctor` tokens are revoked on sign-in). |
+| Staff login | `MobileAuthController@staffLogin` | Refuses inactive accounts and patient-only accounts (403). Token name `mobile-staff` (legacy `mobile-doctor` tokens are revoked on sign-in). On a demo install (non-branded), the demo logins from `config/demo-accounts.json` sign in here too: the account is created with its role on first use, and its other app sessions are kept because visitors share it ([Demo Mode](/developer/demo-mode)). Nothing changes in the app. |
 
 ### Mobile route groups
 | Prefix | Guard | Controllers (same as web) |

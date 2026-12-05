@@ -274,6 +274,8 @@
                 </div>
             @endif
 
+            @include('auth.partials._demo_logins')
+
             <ul class="nav nav-pills nav-fill mb-3" id="loginTypeTabs" role="tablist">
                 <li class="nav-item">
                     <a class="nav-link {{ old('login_mode') === 'locum' ? '' : 'active' }} py-2 font-weight-bold" id="tab-standard-login" data-toggle="pill" data-bs-toggle="pill" href="#pane-standard-login" data-bs-target="#pane-standard-login" role="tab" aria-controls="pane-standard-login" aria-selected="{{ old('login_mode') === 'locum' ? 'false' : 'true' }}">
@@ -296,7 +298,7 @@
                         <div class="mb-3">
                             <label for="email" class="form-label">{{ __('auth.email_address') }}</label>
                             <input id="email" type="email" class="form-control @error('email') is-invalid @enderror"
-                                   name="email" value="{{ old('email') }}" required autocomplete="email" autofocus
+                                   name="email" value="{{ old('email') }}" required autocomplete="email" @unless(\App\Services\Demo\DemoMode::active()) autofocus @endunless
                                    placeholder="{{ __('auth.enter_your_email') }}">
 
                             @error('email')
