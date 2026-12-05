@@ -107,6 +107,8 @@ export default defineConfig({
             { text: 'Staff App: Store, Requisitions and Accounting', link: '/user-guides/native-client-store-accounts' },
             { text: 'Staff App: HMO Executive', link: '/user-guides/native-client-hmo' },
             { text: 'Staff App: Human Resources and My Workspace', link: '/user-guides/native-client-hr' },
+            { text: 'Staff App: Health Records', link: '/user-guides/native-client-records' },
+            { text: 'All Encounters', link: '/user-guides/workbenches/all-encounters' },
           ]
         },
         {
@@ -276,6 +278,7 @@ export default defineConfig({
             { text: 'Native Clients (Staff & Patient Apps)', link: '/developer/native-client' },
             { text: 'Staff App: HR and Self Service API', link: '/developer/native-client-hr' },
             { text: 'Print and Export Plan', link: '/developer/print-and-export-plan' },
+            { text: 'All Encounters API', link: '/developer/workbenches/all-encounters' },
             { text: 'Ecosystem & Release Sync', link: '/developer/ecosystem-and-releases' },
             { text: 'Public Pages & Metadata', link: '/developer/public-pages' },
             { text: 'Demo Mode', link: '/developer/demo-mode' },
