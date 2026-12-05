@@ -24,6 +24,8 @@ class ClientSettings
         return [
             'nok_relationships' => self::NOK_RELATIONSHIPS,
             // CoreHealth version, as the web sidebar shows it (_brand.blade.php)
+            // The facility's thermal roll, for slips printed from the app (Hospital Config → Thermal Printer Paper Width)
+            'thermal_paper' => \App\Services\Print\PdfRenderer::paper(),
             'core_version' => (appsettings()->version ?? null) ?: env('APP_VER', '1.0'),
             // Branding
             'hos_color' => appsettings('hos_color') ?? '#0066cc',

@@ -10,7 +10,6 @@
     "require": {
         "php": "^8.1",
         "barryvdh/laravel-dompdf": "^2.2",
-        "chrome-php/chrome": "^1.17",
         "cmgmyr/messenger": "^2.29",
         "doctrine/dbal": "^4.4",
         "fruitcake/laravel-cors": "^2.0",
@@ -31,6 +30,7 @@
         "yajra/laravel-datatables": "^1.5"
     },
     "require-dev": {
+        "chrome-php/chrome": "^1.17",
         "facade/ignition": "^2.5",
         "fakerphp/faker": "^1.9.1",
         "laravel/sail": "^1.0.1",
@@ -91,5 +91,8 @@
             "type": "composer",
             "url": "https://packagist.org"
         }
+    },
+    "suggest": {
+        "chrome-php/chrome": "Only for servers with Chromium (a VPS): server-made PDFs of receipts and statements. Needs ext-sockets."
     }
 }

@@ -17,6 +17,14 @@ class PdfRenderer
 
     private const COMMON_PATHS = ['/usr/bin/chromium', '/usr/bin/chromium-browser', '/usr/bin/google-chrome', '/usr/bin/google-chrome-stable', '/snap/bin/chromium', '/Applications/Google Chrome.app/Contents/MacOS/Google Chrome', 'C:\\Program Files\\Google\\Chrome\\Application\\chrome.exe'];
 
+    /** The configured thermal roll: its setting key, roll width and the width the printer can mark. */
+    public static function paper(?string $key = null): array
+    {
+        $key = $key ?: (appsettings('thermal_printer_width') ?: 'w80');
+
+        return ['key' => $key, 'roll_mm' => self::ROLLS[$key] ?? 80.0, 'print_mm' => (float) rtrim(getThermalPrinterWidth(), 'm')];
+    }
+
     public function binary(): ?string
     {
         $configured = config('print.chromium_path');
@@ -38,6 +46,9 @@ class PdfRenderer
      */
     public function unavailableReason(): ?string
     {
+        if (!class_exists(BrowserFactory::class)) {
+            return 'The Chromium driver is not installed (composer require chrome-php/chrome).';
+        }
         if (!function_exists('proc_open')) {
             return 'PHP may not start programs here (proc_open is in disable_functions).';
         }

@@ -65,6 +65,7 @@ class Kernel extends HttpKernel
      */
     protected $routeMiddleware = [
         'printable' => \App\Http\Middleware\PrintableDocument::class,
+        'native.document' => \App\Http\Middleware\NativeDocument::class,
         'auth' => \App\Http\Middleware\Authenticate::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,

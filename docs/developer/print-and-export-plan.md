@@ -1,6 +1,6 @@
 # Print and Export Plan
 
-Status: **foundation built (5 Dec 2026)** on `feat/print-export`; see §7. Billing documents beyond the receipt, clinical documents and reports remain. Goal: every receipt, report and table export looks like the web with full hospital branding, can be printed, and behaves the same on the web and in the staff app.
+Status: **table exports and app printing of server documents built** on `feat/print-export`; see §7 and §8. Goal: every receipt, report and table export looks like the web with full hospital branding, can be printed, and behaves the same on the web and in the staff app.
 
 ## 1. What exists today (inventory, 5 Dec 2026)
 
@@ -32,20 +32,15 @@ Not yet verified: each template rendered and printed side by side. Phase 0 does 
 - Without a working Chromium, the web still prints through the browser; PDF download and app printing say clearly that the server cannot make PDFs. Nothing else breaks.
 - Pages load only local assets, run with no network access, and have a time limit and a limit on simultaneous renders.
 
-### 2.2 cPanel installs
-The live instances run on cPanel, so nothing may assume Docker, root or a particular web server.
+### 2.2 Shared cPanel hosting (the live instances)
+No Chromium, root or Docker may be assumed. **The staff app draws documents with the device's own browser engine**; the server only needs PHP.
 
-| Needs only PHP (works everywhere) | Needs Chromium on the server |
+| Server (PHP only) | The user's device |
 |---|---|
-| Excel and CSV exports | Receipt, invoice and statement PDFs |
-| Printing from the web browser | Printing those documents from the staff app |
-| Table PDFs (written by dompdf when there is no Chromium, to 1,000 rows) | Larger or exactly-styled table PDFs |
+| Renders the web's own view and packs it with its local styles, scripts and images (`_document=1`) | Draws, prints and saves the PDF |
+| Excel and CSV exports; dompdf for documents that were always server PDFs | Web printing from the browser, as before |
 
-- **cPanel on a VPS with root:** install Chromium (`dnf install chromium`), enable the `sockets` PHP extension (EasyApache), make sure `proc_open` is not in `disable_functions`, set `CHROMIUM_PATH` (and `CHROMIUM_NO_SANDBOX=true` if it will not start).
-- **Shared cPanel without root:** Chromium usually cannot run. Everything in the left column still works.
-- `php artisan print:check` says which case a server is in.
-- Deploying: `composer install` needs `ext-sockets`; enable it before updating, or composer stops.
-- Large exports run in one request. PHP's limit is lifted by the exporter; Apache or LiteSpeed time limits still apply (a year of 72,000 encounters takes about two minutes locally).
+A server with Chromium (VPS) can additionally return PDFs (`format=pdf`). `chrome-php/chrome` is a suggested package, not a requirement; `php artisan print:check` reports what a server can do. Apache or LiteSpeed time limits still apply to large exports.
 
 ### 2.3 Paper sizes
 | Setting | Roll | Print width |
@@ -75,7 +70,14 @@ A `table.export` middleware on DataTables routes: with `_export=xlsx|csv|pdf|pri
 A global DataTables default replaces the built-in Excel, CSV, PDF and Print buttons with calls to it, so the 49 server-side tables are fixed in one place. Tables filled in the browser keep their rows but are sent to the same writer. `DataTableView` in the app calls the same endpoint and stops building files itself.
 
 ### 3.4 Printing in the staff app
-A `showPrintableDocument(path)` helper: fetch the PDF, preview it, then print (`Printing.layoutPdf`: Android, iOS, desktop and web), share or save. Thermal receipts use the 80 mm layout. It replaces `showReceiptHtml`, the print `openOnWeb` links and the Dart PDF in `DataTableView`.
+`openDocument(context, api, path: …)` asks the web's print route for its page and shows it with **Print**, **Save PDF**, **Share** and, where a thermal form exists, **A4 / Slip**.
+
+| Platform | Engine (`lib/core/print/`) |
+|---|---|
+| Web | A frame as wide as the paper; the browser's own print |
+| Android | The page is previewed in a web view; **Print** and **Save PDF** use Android's print dialog (`PagePrinter.kt`), a slip getting a page of the roll's width and its content's length. **Share** asks the web view for a file and says so if the device cannot make one |
+| iOS, macOS | The system web view makes the PDF; a slip is cut at its last printed row |
+| Windows, Linux | The installed Edge, Chrome or Chromium; without one the page opens in the default browser |
 
 ## 4. Rules that must hold
 - Same route middleware and role checks for an export as for the screen; every export and bulk print is logged (NDPA).
@@ -103,17 +105,45 @@ Per document: the route renders for an allowed role and refuses others; the PDF 
 
 | Piece | Where |
 |---|---|
-| Renderer (A4, thermal at the configured roll), `php artisan print:check` | `app/Services/Print/PdfRenderer.php` |
-| PDF of any print route: `format=pdf`, `paper=a4\|thermal` (receipt, invoice, statement, deposit receipt, admission bill) | middleware `printable` |
-| Export of every server-side table: `_export=xlsx\|csv\|pdf\|print`, `_columns[]`, `_headings[]`, `_title`, `_wrap=1` | middleware `ExportsDataTable` (web and API groups), `config/print.php` |
-| Web export buttons of server-side tables | `public/js/table-export.js` (no page changes) |
+| Self-contained documents for the app (`_document=1`) | middleware `native.document`, `SelfContainedHtml`, routes `mobile/print/*` |
+| Device print engines and document screen | `client_app/lib/core/print/`, `features/shared/document_screen.dart` |
+| Server PDF where Chromium exists (`format=pdf`, `paper=a4\|thermal`) | middleware `printable`, `PdfRenderer` |
+| Export of server-side tables (`_export=xlsx\|csv\|pdf\|print`) | middleware `ExportsDataTable`, `public/js/table-export.js` |
 | Letterhead and table page | `resources/views/print/` |
-| Staff app: server-built table exports; receipt **Print A4** and **Print slip** | `DataTableView`, `payment_widgets.dart` |
-| Tests | `tests/Feature/Print/`, `client_app/test/server_export_test.dart` |
+| Tests | `tests/Feature/Print/`, `client_app/test/{print,print_web,server_export}_test.dart` |
 
-Measured locally: a receipt PDF in about 1.5 s; 71,810 encounters to Excel in about 2 minutes.
+## 8. Coverage and verification (5 Dec 2026)
 
-Not covered yet: **Copy** on server tables still takes the page on screen; browser-filled tables keep the built-in, unbranded buttons; app tables with computed columns are still written by the app; invoices, statements and bills have the PDF route but no app print button; JavaScript-built documents and hand-written CSVs are unchanged.
+**Fidelity, desktop engine:** the web page and the app's packed page, drawn by the same Chrome, were compared pixel by pixel for receipt, invoice, statement, deposit receipt, admission bill, my transactions, payslip, ANC card, road-to-health card, prescription slip, NHMIS form, DNS report, procedure record and note, stock count sheet, inventory summary, locum pass, medical report, outreach report, pharmacy stock (668 pages) and a table export. Page counts match; every compared page differed by 0.04% of pixels or less (pharmacy stock: first two pages compared). Thermal pages matched on screen at 78 mm; slips were made at 57.5, 80 and 112 mm. Differences seen against a browser that can reach the internet come from fonts and icons loaded from a CDN, which an offline page does not have.
+
+**Web engine:** tested in Chrome (A4 and 57.5 mm slip are laid out in the print frame).
+
+**Android:** the app compiles with the print path. On an Android 17 (API 37) emulator the `printing` package's HTML-to-PDF call never answered (receipt A4 and slip, 90 s each), which is why Android prints through the system dialog. That dialog and the preview have **not** been run on a device.
+
+**Not tested:** Android on a device, Windows (no machine here), iOS and macOS, physical printers.
+
+| Document | In the app |
+|---|---|
+| Receipt, invoice, statement, deposit receipt (A4 and slip), admission bill | Billing, reception checkout |
+| Credit note, patient deposit receipt | Accounting records |
+| My transactions | Transactions Console |
+| Payslip | HR payroll batch, My Payslips |
+| Prescription slip; pharmacy summary and stock | Pharmacy |
+| Stock count sheet | My Stock |
+| ANC card, road-to-health card | Maternity enrolment |
+| Procedure record and note | Surgery procedure |
+| Medical report | Report builder |
+| Outreach report | Nursing outreach |
+| NHMIS form | Health Records |
+| Accounting PDFs saved by the finance screens | Same screens |
+| Inventory summary, DNS report, locum pass, cost-centre list, KPI, deposits export, bank statement | Route ready (`mobile/print`), **no app button yet** |
+
+**Not covered**
+- **Documents built in JavaScript (Appendix B)** have no server page, so the app cannot show them 1:1. Each needs to become a Blade view first.
+- Ops audit and audit workbench prints stay on the web. `leases/export-pdf`, `monthly_encounters_pdf*` have no app route.
+- No test record for credit notes, locum passes or payslips in the test database.
+- The deposits export and the pharmacy executive summary ran past local time limits on the full development database; they need optimising.
+- **Copy** on server tables takes the page on screen; browser-filled tables keep the built-in buttons.
 
 ## Appendix A: Blade print templates
 - `accounting/budgets/export-pdf`
