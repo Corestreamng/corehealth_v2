@@ -60,6 +60,10 @@ if (request()->expectsJson()) {
 - `Request::searchText()` reads both `search=term` and the DataTables `search[value]`.
 - `throttle:api` allows 1200 requests a minute for signed-in staff and 60 for anonymous callers.
 
+## Attachments
+
+Files are sent as multipart with the web's field names: `document` (qualifications, medical exams, own leave request), `certificate` (trainings), `attachments[]` (HR leave requests, disciplinary queries). A saved file opens through the web hand-off from public storage.
+
 ## Demo data
 
 `python3 tools/seed_hr_demo.py` creates HR and self-service records through the app API on a **local** server. It signs in as the demo administrator, uses dates relative to today and stops if the records already exist. It writes real records (including a suspension, which switches that account off): never run it against a live hospital.

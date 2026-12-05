@@ -27,9 +27,7 @@ class EncounterKpiTab extends EncounterWorkbenchBaseController
 
         $uniquePatients = (clone $base)->distinct('patient_id')->count('patient_id');
 
-        $newPatients = (clone $base)->whereHas('patient', function ($pq) {
-            $pq->whereHas('encounters', null, '=', 1);
-        })->count();
+        $newPatients = $this->countNewPatients(clone $base);
 
         $avgDurationSec = (clone $base)
             ->whereNotNull('started_at')
@@ -99,16 +97,14 @@ class EncounterKpiTab extends EncounterWorkbenchBaseController
         $active = $total - $completed;
 
         $uniquePatients = (clone $base)->distinct('patient_id')->count('patient_id');
-        $newPatients = (clone $base)->whereHas('patient', function ($pq) {
-            $pq->whereHas('encounters', null, '=', 1);
-        })->count();
+        $newPatients = $this->countNewPatients(clone $base);
 
         $kpis = [
             $this->kpiCard('Total', number_format($total), '#0d6efd', 'mdi-stethoscope'),
             $this->kpiCard('Active', number_format($active), '#17a2b8', 'mdi-account-clock'),
             $this->kpiCard('Completed', number_format($completed), '#198754', 'mdi-check-circle-outline'),
             $this->kpiCard('Patients', number_format($uniquePatients), '#6610f2', 'mdi-account-group'),
-            $this->kpiCard('New Today', number_format($newPatients), '#fd7e14', 'mdi-account-plus-outline'),
+            $this->kpiCard('New patients', number_format($newPatients), '#fd7e14', 'mdi-account-plus-outline'),
         ];
 
         // Finance users also see revenue in the strip

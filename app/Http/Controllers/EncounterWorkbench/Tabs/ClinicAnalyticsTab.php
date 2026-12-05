@@ -46,14 +46,9 @@ class ClinicAnalyticsTab extends EncounterWorkbenchBaseController
         }
 
         // Aggregate per clinic via raw GROUP BY (far faster than PHP-side iteration)
-        $rows = DB::table('encounters as e')
+        $filtered = DB::table('encounters as e')
             ->join('doctor_queues as dq', 'e.queue_id', '=', 'dq.id')
             ->join('clinics as cl', 'dq.clinic_id', '=', 'cl.id')
-            ->leftJoin('lab_service_requests as lsr', 'lsr.encounter_id', '=', 'e.id')
-            ->leftJoin('imaging_service_requests as isr', 'isr.encounter_id', '=', 'e.id')
-            ->leftJoin('product_requests as pr', 'pr.encounter_id', '=', 'e.id')
-            ->leftJoin('specialist_referrals as sref', 'sref.encounter_id', '=', 'e.id')
-            ->leftJoin('admission_requests as ar', 'ar.encounter_id', '=', 'e.id')
             ->whereBetween('e.created_at', [$start, $end])
             ->whereNull('e.deleted_at')
             ->when($request->filled('clinic_id'), fn ($q) => $q->where('dq.clinic_id', $request->clinic_id))
@@ -63,7 +58,17 @@ class ClinicAnalyticsTab extends EncounterWorkbenchBaseController
                     ->from('patients')
                     ->whereColumn('patients.id', 'e.patient_id')
                     ->where('patients.hmo_id', $request->hmo_id);
-            }))
+            }));
+
+        $children = $this->childCounts(clone $filtered, 'cl.id', [
+            'lab_requests' => 'lab_service_requests',
+            'imaging_requests' => 'imaging_service_requests',
+            'prescriptions' => 'product_requests',
+            'referrals' => 'specialist_referrals',
+            'admissions' => 'admission_requests',
+        ]);
+
+        $rows = (clone $filtered)
             ->selectRaw('
                 cl.id as clinic_id,
                 cl.name as clinic_name,
@@ -72,16 +77,16 @@ class ClinicAnalyticsTab extends EncounterWorkbenchBaseController
                 SUM(CASE WHEN e.completed = 1 THEN 1 ELSE 0 END) as completed,
                 AVG(CASE WHEN e.started_at IS NOT NULL AND e.completed_at IS NOT NULL
                     THEN TIMESTAMPDIFF(MINUTE, e.started_at, e.completed_at)
-                    ELSE NULL END) as avg_duration_min,
-                COUNT(DISTINCT lsr.id) as lab_requests,
-                COUNT(DISTINCT isr.id) as imaging_requests,
-                COUNT(DISTINCT pr.id) as prescriptions,
-                COUNT(DISTINCT sref.id) as referrals,
-                COUNT(DISTINCT ar.id) as admissions
+                    ELSE NULL END) as avg_duration_min
             ')
             ->groupBy('cl.id', 'cl.name')
             ->orderByDesc('total_encounters')
-            ->get();
+            ->get()
+            ->each(function ($row) use ($children) {
+                foreach ($children as $key => $counts) {
+                    $row->{$key} = (int) ($counts[$row->clinic_id] ?? 0);
+                }
+            });
 
         // Return rates: patients with > 1 encounter per clinic in period
         $returnCounts = DB::table('encounters as e')

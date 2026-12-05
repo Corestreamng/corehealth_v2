@@ -310,11 +310,16 @@ abstract class OpsAuditBaseController extends Controller
         return $query->get()->mapWithKeys(fn ($s) => [$s->id => trim($s->store_name . ' (' . $s->distributionRoleLabel() . ')')]);
     }
 
-    protected function buildDataTableResponse($query, Request $request, callable $customizer, callable $rowMapper, callable $kpiBuilder, $kpiQuery = null)
+    protected function buildDataTableResponse($query, Request $request, callable $customizer, callable $rowMapper, callable $kpiBuilder, $kpiQuery = null, ?callable $hydrate = null)
     {
+        // $hydrate gets the fetched rows before they are mapped, for lookups done once per page
         if ($request->input('action') === 'print') {
             $query = $customizer($query);
-            $records = $query->get()->map($rowMapper)->values();
+            $records = $query->get();
+            if ($hydrate) {
+                $hydrate($records);
+            }
+            $records = $records->map($rowMapper)->values();
 
             $kpis = [];
             if ($kpiQuery) {
@@ -358,7 +363,8 @@ abstract class OpsAuditBaseController extends Controller
             });
         }
 
-        $recordsFiltered = (clone $query)->count();
+        // Nothing searched: the filtered count is the total, no need to count twice
+        $recordsFiltered = $search ? (clone $query)->count() : $recordsTotal;
 
         $orderCol = $request->input('order.0.column', 0);
         $orderDir = $request->input('order.0.dir', 'desc');
@@ -368,6 +374,9 @@ abstract class OpsAuditBaseController extends Controller
         $start = $request->input('start', 0);
         $length = $request->input('length', 25);
         $data = $query->skip($start)->take($length)->get();
+        if ($hydrate) {
+            $hydrate($data);
+        }
 
         $rows = $data->map($rowMapper)->values();
 

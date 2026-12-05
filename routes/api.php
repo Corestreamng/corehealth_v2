@@ -2126,3 +2126,22 @@ Route::prefix('mobile/hr')->middleware(['auth:sanctum', 'native.workspace:hr', '
     Route::get('workbench', [\App\Http\Controllers\HR\HrWorkbenchController::class, 'index'])->middleware('permission:hr-workbench.access');
     Route::get('workbench/stats', [\App\Http\Controllers\HR\HrWorkbenchController::class, 'stats'])->middleware('permission:hr-workbench.access');
 });
+
+// Health Records pages of the staff app: All Encounters and the NHMIS monthly report, on the web controllers.
+Route::prefix('mobile/encounters')->middleware(['auth:sanctum', 'native.workspace:reception', 'mobile.json'])->group(function () {
+    $c = \App\Http\Controllers\EncounterWorkbench\EncounterWorkbenchController::class;
+    Route::get('/', [$c, 'index']);
+    Route::get('list', [$c, 'listData']);
+    Route::get('kpi-strip', [$c, 'kpiStrip']);
+    Route::get('details/{id}', [$c, 'details'])->whereNumber('id');
+});
+Route::prefix('mobile/nhmis')->middleware(['auth:sanctum', 'native.workspace:reception', 'mobile.json'])->group(function () {
+    $c = \App\Http\Controllers\NhmisWorkbenchController::class;
+    // The controller keeps the web's own restriction: administrators and Health Records heads
+    Route::get('/', [$c, 'index']);
+    Route::post('compile', [$c, 'compile']);
+    Route::post('save-values', [$c, 'saveValues']);
+    Route::post('update-status', [$c, 'updateStatus']);
+    Route::get('drill-down', [$c, 'drillDown']);
+    Route::get('audit-diagnosis', [$c, 'auditDiagnosis']);
+});

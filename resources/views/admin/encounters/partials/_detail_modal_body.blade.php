@@ -51,7 +51,7 @@
                             @if($encounter->completed)
                                 <span class="badge bg-success">Completed</span>
                             @else
-                                <span class="badge bg-teal text-white">Active</span>
+                                <span class="badge bg-info text-white">Active</span>
                             @endif
                         </div>
                     </div>

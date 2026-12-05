@@ -275,6 +275,7 @@ export default defineConfig({
             { text: 'NHMIS Monthly Summary API', link: '/developer/workbenches/nhmis' },
             { text: 'Native Clients (Staff & Patient Apps)', link: '/developer/native-client' },
             { text: 'Staff App: HR and Self Service API', link: '/developer/native-client-hr' },
+            { text: 'Print and Export Plan', link: '/developer/print-and-export-plan' },
             { text: 'Ecosystem & Release Sync', link: '/developer/ecosystem-and-releases' },
             { text: 'Public Pages & Metadata', link: '/developer/public-pages' },
             { text: 'Demo Mode', link: '/developer/demo-mode' },

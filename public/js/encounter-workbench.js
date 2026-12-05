@@ -30,6 +30,7 @@ var EWB = (function () {
             route: function (name) { return cfg.routes[name] || ''; },
             can: function (key) { return !!(cfg.capabilities || {})[key]; },
             csrf: function () { return cfg.csrfToken || ''; },
+            chartLibrary: function () { return cfg.chartLibrary; },
         };
     })();
 
@@ -38,7 +39,16 @@ var EWB = (function () {
         var _state = {};
         var _callbacks = [];
 
+        var DEFAULT_RANGE = 'last30';
         var QUICK_RANGES = {
+            last7: function () {
+                var now = new Date(); var from = new Date(now); from.setDate(now.getDate() - 6);
+                return [fmt(from), fmt(now)];
+            },
+            last30: function () {
+                var now = new Date(); var from = new Date(now); from.setDate(now.getDate() - 30);
+                return [fmt(from), fmt(now)];
+            },
             today: function () {
                 var d = new Date(); var s = fmt(d);
                 return [s, s];
@@ -76,8 +86,9 @@ var EWB = (function () {
             },
         };
 
+        // The day as it is here: toISOString() gives the UTC day, which is yesterday for early hours east of Greenwich
         function fmt(d) {
-            return d.toISOString().slice(0, 10);
+            return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
         }
 
         function collect() {
@@ -106,11 +117,7 @@ var EWB = (function () {
         }
 
         function clear() {
-            // Reset date to this month
-            var ranges = QUICK_RANGES.month();
-            $('#ewb-f-date-from').val(ranges[0]);
-            $('#ewb-f-date-to').val(ranges[1]);
-            $('#ewb-f-quick-range').val('month');
+            setRange(DEFAULT_RANGE);
             $('#ewb-f-clinic').val('');
             $('#ewb-f-doctor').val('');
             $('#ewb-f-hmo').val('');
@@ -121,30 +128,53 @@ var EWB = (function () {
 
         function get()   { return $.extend({}, _state); }
 
+        var _timer = null;
+        var _applied = '';
+
+        // Changes are applied by themselves; several quick ones make one round of requests, and nothing is
+        // fetched again when the filters end up as they were.
         function apply() {
-            collect();
-            _callbacks.forEach(function (cb) { cb(_state); });
+            clearTimeout(_timer);
+            _timer = setTimeout(function () {
+                collect();
+                summarise();
+                var next = JSON.stringify(_state);
+                if (next === _applied) return;
+                _applied = next;
+                _callbacks.forEach(function (cb) { cb(_state); });
+            }, 250);
+        }
+
+        function setRange(name) {
+            var r = QUICK_RANGES[name]();
+            $('#ewb-f-date-from').val(r[0]);
+            $('#ewb-f-date-to').val(r[1]);
+            markRange(name);
+        }
+
+        function markRange(name) {
+            $('.ewb-range').removeClass('active').attr('aria-pressed', 'false');
+            $('.ewb-range[data-range="' + name + '"]').addClass('active').attr('aria-pressed', 'true');
+        }
+
+        // How many of the folded filters are set, so none is forgotten out of sight
+        function summarise() {
+            var n = $('#ewb-more-filters select').filter(function () { return !!this.value; }).length + $('.ewb-filter-tag:checked').length;
+            $('#ewb-more-count').text(n).toggleClass('d-none', n === 0);
         }
 
         function onChange(cb) { _callbacks.push(cb); }
 
         function init() {
-            // Quick range handler
-            $('#ewb-f-quick-range').on('change', function () {
-                var val = $(this).val();
-                if (val && QUICK_RANGES[val]) {
-                    var r = QUICK_RANGES[val]();
-                    $('#ewb-f-date-from').val(r[0]);
-                    $('#ewb-f-date-to').val(r[1]);
-                }
+            $('.ewb-range').on('click', function () { setRange($(this).data('range')); apply(); });
+            $('#ewb-f-date-from, #ewb-f-date-to').on('change', function () { markRange(''); apply(); });
+            $('#ewb-filter-bar select, .ewb-filter-tag').on('change', apply);
+            $('#ewb-btn-more').on('click', function () {
+                var open = $('#ewb-more-filters').toggleClass('d-none').hasClass('d-none') === false;
+                $(this).attr('aria-expanded', open ? 'true' : 'false');
             });
-            // Trigger initial month range
-            var initRange = QUICK_RANGES.month();
-            $('#ewb-f-date-from').val(initRange[0]);
-            $('#ewb-f-date-to').val(initRange[1]);
-
-            $('#ewb-btn-apply').on('click', apply);
             $('#ewb-btn-clear').on('click', function () { clear(); apply(); });
+            setRange(DEFAULT_RANGE);
 
             // Also set up export / print
             $('#ewb-btn-export').on('click', function () {
@@ -157,6 +187,8 @@ var EWB = (function () {
             });
 
             collect();
+            _applied = JSON.stringify(_state);
+            summarise();
         }
 
         return { init: init, get: get, apply: apply, onChange: onChange };
@@ -167,11 +199,26 @@ var EWB = (function () {
         var _instances = {};
         var PALETTE = ['#0d6efd', '#198754', '#17a2b8', '#fd7e14', '#6610f2', '#dc3545', '#20c997', '#e83e8c'];
 
+        var _waiting = null;
+
+        // The chart library is fetched the first time a chart is needed: the encounter list does not wait for it
+        function withChart(draw) {
+            if (!_waiting) {
+                _waiting = $.ajax({ url: Config.chartLibrary(), dataType: 'script', cache: true }).fail(function () { _waiting = null; });
+            }
+            _waiting.done(draw);
+            return null;
+        }
+
+        // The layout ships an older Chart.js; these charts are written for version 4
+        function hasChart() { return typeof Chart !== 'undefined' && parseInt(Chart.version, 10) >= 4; }
+
         function destroy(id) {
             if (_instances[id]) { _instances[id].destroy(); delete _instances[id]; }
         }
 
         function bar(id, labels, datasets, opts) {
+            if (!hasChart()) { return withChart(function () { bar(id, labels, datasets, opts); }); }
             destroy(id);
             var ctx = document.getElementById(id);
             if (!ctx) return null;
@@ -188,6 +235,7 @@ var EWB = (function () {
         }
 
         function line(id, labels, datasets, opts) {
+            if (!hasChart()) { return withChart(function () { line(id, labels, datasets, opts); }); }
             destroy(id);
             var ctx = document.getElementById(id);
             if (!ctx) return null;
@@ -204,6 +252,7 @@ var EWB = (function () {
         }
 
         function donut(id, labels, values, colors) {
+            if (!hasChart()) { return withChart(function () { donut(id, labels, values, colors); }); }
             destroy(id);
             var ctx = document.getElementById(id);
             if (!ctx) return null;
@@ -252,6 +301,7 @@ var EWB = (function () {
             _dt = $('#ewb-table-list-modal').DataTable({
                 serverSide: true,
                 processing: true,
+                searchDelay: 600,
                 pageLength: 25,
                 ajax: {
                     url: Config.route('list'),
@@ -438,12 +488,17 @@ var EWB = (function () {
             $('#ewb-kpi-strip').html(html);
         }
 
+        var _xhr = null;
+
         function load() {
-            $('#ewb-kpi-strip').html('<div class="ewb-kpi-loading"><div class="spinner-border spinner-border-sm text-primary" role="status"></div> Loading...</div>');
-            $.get(Config.route('kpiStrip'), Filters.get(), function (res) {
+            if (_xhr) _xhr.abort();
+            $('#ewb-kpi-strip').addClass('ewb-busy');
+            _xhr = $.get(Config.route('kpiStrip'), Filters.get(), function (res) {
                 render(res.kpis || []);
-            }).fail(function () {
-                $('#ewb-kpi-strip').html('<small class="text-danger px-3">KPI load failed</small>');
+            }).fail(function (x) {
+                if (x.statusText !== 'abort') $('#ewb-kpi-strip').html('<small class="text-danger px-3">The headline figures could not be loaded.</small>');
+            }).always(function (a, status) {
+                if (status !== 'abort') $('#ewb-kpi-strip').removeClass('ewb-busy');
             });
         }
 
@@ -459,9 +514,10 @@ var EWB = (function () {
             _dt = $('#ewb-table-list').DataTable({
                 serverSide: true,
                 processing: true,
+                searchDelay: 600,
                 dom: 'Bfrtip',
                 buttons: ['pageLength', 'copy', 'csv', 'excel', 'pdf'],
-                lengthMenu: [[25, 50, 100, -1], [25, 50, 100, 'All']],
+                lengthMenu: [[25, 50, 100, 200], [25, 50, 100, 200]],
                 ajax: {
                     url: Config.route('list'),
                     data: function (d) { $.extend(d, Filters.get()); },
@@ -472,25 +528,15 @@ var EWB = (function () {
                     },
                 },
                 columns: [
-                    { 
-                        data: null, 
-                        orderable: false, 
-                        searchable: false, 
-                        width: '40px',
-                        render: function (data, type, row, meta) {
-                            return meta.row + meta.settings._iDisplayStart + 1;
-                        }
-                    },
-                    { data: 'patient',  name: 'patient' },
-                    { data: 'hmo',      name: 'hmo' },
-                    { data: 'clinic',   name: 'clinic' },
-                    { data: 'doctor',   name: 'doctor' },
+                    { data: 'patient',  name: 'patient', orderable: false },
+                    { data: 'clinic',   name: 'clinic', orderable: false },
+                    { data: 'doctor',   name: 'doctor', orderable: false },
                     { data: 'date',     name: 'created_at' },
                     { data: 'tags',     name: 'tags', orderable: false, searchable: false },
                     { data: 'status',   name: 'status', orderable: false },
                     { data: 'actions',  name: 'actions', orderable: false, searchable: false },
                 ],
-                order: [[5, 'desc']],
+                order: [[3, 'desc']],
                 language: {
                     processing: '<div class="d-flex align-items-center gap-2"><div class="spinner-border spinner-border-sm text-primary" role="status"></div> Loading encounters...</div>',
                     emptyTable: '<div class="text-center text-muted py-4"><i class="mdi mdi-stethoscope" style="font-size:2rem;"></i><br>No encounters found for the selected filters.</div>',
@@ -961,33 +1007,39 @@ var EWB = (function () {
             RevenueTab.init();
             PatientsTab.init();
 
-            // Initial data load - Logbook is the default primary active tab
-            LogbookTab.load();
+            var TABS = { list: ListTab, logbook: LogbookTab, kpi: KpiTab, clinic: ClinicTab, doctor: DoctorTab, revenue: RevenueTab, patients: PatientsTab };
+            var version = 1;
+            var seen = {};
+
+            function show(tab) {
+                if (!TABS[tab] || seen[tab] === version) return;
+                if (seen[tab] === undefined) TABS[tab].load(); else TABS[tab].reload();
+                seen[tab] = version;
+            }
+
+            // The encounter list is what the page opens on
+            show('list');
             KpiStrip.load();
 
-            // Tab lazy loading
-            $('#ewb-tabs button[data-bs-toggle="tab"]').on('shown.bs.tab', function (e) {
-                var tab = $(e.target).data('tab');
-                if (tab === 'logbook')  LogbookTab.load();
-                if (tab === 'list')     ListTab.load();
-                if (tab === 'kpi')      KpiTab.load();
-                if (tab === 'clinic')   ClinicTab.load();
-                if (tab === 'doctor')   DoctorTab.load();
-                if (tab === 'revenue')  RevenueTab.load();
-                if (tab === 'patients') PatientsTab.load();
+            // Switched here: the layout's Bootstrap does not act on this page's tab attributes
+            $('#ewb-tabs button[data-bs-toggle="tab"]').on('click', function (e) {
+                e.preventDefault();
+                var $tab = $(this);
+                $('#ewb-tabs button').removeClass('active').attr('aria-selected', 'false');
+                $tab.addClass('active').attr('aria-selected', 'true');
+                $('#ewb-tab-content > .tab-pane').removeClass('show active');
+                $($tab.data('bs-target')).addClass('show active');
+                show($tab.data('tab'));
             });
 
-            // Filter apply → reload active tab + KPI strip
+            $(document).on('click', '#ewb-app [data-bs-dismiss="modal"], .modal[id^="ewb-"] [data-bs-dismiss="modal"]', function () {
+                $(this).closest('.modal').modal('hide');
+            });
+
             Filters.onChange(function () {
+                version++;
                 KpiStrip.load();
-                var activeTab = $('#ewb-tabs button.active').data('tab');
-                if (activeTab === 'logbook')  LogbookTab.reload();
-                if (activeTab === 'list')     ListTab.reload();
-                if (activeTab === 'kpi')      KpiTab.reload();
-                if (activeTab === 'clinic')   ClinicTab.reload();
-                if (activeTab === 'doctor')   DoctorTab.reload();
-                if (activeTab === 'revenue')  RevenueTab.reload();
-                if (activeTab === 'patients') PatientsTab.reload();
+                show($('#ewb-tabs button.active').data('tab'));
             });
         }
 

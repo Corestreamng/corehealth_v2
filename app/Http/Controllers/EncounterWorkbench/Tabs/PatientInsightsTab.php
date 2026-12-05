@@ -52,9 +52,7 @@ class PatientInsightsTab extends EncounterWorkbenchBaseController
         $uniquePatients = $uniquePatientsQuery->distinct('patient_id')->count('patient_id');
 
         // New patients (first encounter ever, not just in period)
-        $newPatients = (clone $baseEnc)->whereHas('patient', function ($pq) {
-            $pq->whereHas('encounters', null, '=', 1);
-        })->count();
+        $newPatients = $this->countNewPatients(clone $baseEnc);
 
         $returningPatients = $uniquePatients - $newPatients;
 

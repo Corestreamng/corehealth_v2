@@ -71,6 +71,10 @@ class NhmisWorkbenchController extends Controller
             return view('admin.nhmis.print', compact('report', 'schema', 'values', 'year', 'month', 'version', 'availableVersions', 'startDate', 'endDate'));
         }
 
+        if ($request->expectsJson()) {
+            return response()->json($this->formPayload($report, $schema, $values, $availableVersions));
+        }
+
         return view('admin.nhmis.workbench', compact(
             'report',
             'schema',
@@ -88,6 +92,52 @@ class NhmisWorkbenchController extends Controller
     /**
      * Auto-compile form data from CoreHealth database
      */
+    /**
+     * The form as data, for the staff app: the same pages, sections, rows, columns and cell values the web page prints.
+     */
+    private function formPayload(NhmisMonthlyReport $report, $schema, $values, array $versions): array
+    {
+        $pages = collect($schema->getPages())->map(function (array $page) {
+            $page['sections'] = collect($page['sections'])->map(function (array $section) {
+                $section['columns'] = $section['columns'] ?? ['total' => ['label' => 'Total', 'is_total' => true]];
+                $section['rows'] = collect($section['rows'] ?? [])->map(function (array $row) {
+                    $row['id'] = $row['id'] ?? ('row_' . ($row['number'] ?? ''));
+                    $row['manual_reason'] = NhmisDataAggregatorService::MANUAL_ROWS[$row['id']] ?? null;
+
+                    return $row;
+                })->values();
+
+                return $section;
+            })->values();
+
+            return $page;
+        })->values();
+
+        return [
+            'report' => [
+                'id' => $report->id,
+                'status' => $report->status,
+                'year' => $report->year,
+                'month' => $report->month,
+                'month_name' => $report->month_name,
+                'notes' => $report->notes,
+                'compiled_at' => $report->compiled_at?->format('M d, Y h:i A'),
+                'verified_at' => $report->verified_at?->format('M d, Y h:i A'),
+            ],
+            'versions' => array_values($versions),
+            'pages' => $pages,
+            'values' => (object) $values->map(fn ($v) => [
+                'auto' => $v->auto_value,
+                'override' => $v->override_value,
+                'final' => $v->final_value,
+                'is_overridden' => $v->is_overridden,
+                'override_reason' => $v->override_reason,
+                'unplaced' => (int) ($v->metadata['unplaced'] ?? 0),
+                'manual_reason' => $v->metadata['manual_reason'] ?? null,
+            ])->all(),
+        ];
+    }
+
     public function compile(Request $request)
     {
         $request->validate([

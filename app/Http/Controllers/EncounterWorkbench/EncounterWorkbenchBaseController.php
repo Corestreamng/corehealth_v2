@@ -6,6 +6,7 @@ use App\Http\Controllers\OpsAudit\OpsAuditBaseController;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 
 /**
  * EncounterWorkbenchBaseController
@@ -133,10 +134,52 @@ abstract class EncounterWorkbenchBaseController extends OpsAuditBaseController
 
         // New patient filter — encounters where patient has only 1 encounter total
         if ($request->boolean('is_new_patient')) {
-            $query->whereHas('patient', function ($q) {
-                $q->whereHas('encounters', null, '=', 1);
-            });
+            $query->whereIn('encounters.patient_id', $this->newPatientIds(clone $query));
         }
+    }
+
+    /**
+     * Patients of the filtered encounters who have exactly one encounter ever, as a subquery of ids.
+     * Grouped once over the patients in view: the per-row "has exactly one encounter" subquery it replaces
+     * took seconds on a large range.
+     */
+    protected function newPatientIds(\Illuminate\Database\Eloquent\Builder $filtered): \Illuminate\Database\Query\Builder
+    {
+        $inView = $filtered->reorder()->select('encounters.patient_id')->toBase();
+
+        return DB::table('encounters as every')
+            ->joinSub(DB::query()->fromSub($inView, 'v')->select('v.patient_id')->distinct(), 'seen', 'seen.patient_id', '=', 'every.patient_id')
+            ->join('patients as p', 'p.id', '=', 'every.patient_id')
+            ->whereNull('every.deleted_at')
+            ->groupBy('every.patient_id')
+            ->havingRaw('COUNT(*) = 1')
+            ->select('every.patient_id');
+    }
+
+    protected function countNewPatients(\Illuminate\Database\Eloquent\Builder $filtered): int
+    {
+        return DB::query()->fromSub($this->newPatientIds($filtered), 'n')->count();
+    }
+
+    /**
+     * Child records (orders, referrals, admissions) per group of the filtered encounters. Each table is counted on its
+     * own: joining them all at once multiplied the rows of every encounter by each other.
+     *
+     * @param  \Illuminate\Database\Query\Builder  $encounters  filtered `encounters as e` (with `doctor_queues as dq` joined)
+     * @return array<string, \Illuminate\Support\Collection<int, int>>
+     */
+    protected function childCounts(\Illuminate\Database\Query\Builder $encounters, string $group, array $tables): array
+    {
+        $out = [];
+        foreach ($tables as $key => $table) {
+            $out[$key] = (clone $encounters)
+                ->join("{$table} as c", 'c.encounter_id', '=', 'e.id')
+                ->groupBy($group)
+                ->selectRaw("{$group} as g, COUNT(c.id) as n")
+                ->pluck('n', 'g');
+        }
+
+        return $out;
     }
 
     /**
@@ -206,6 +249,6 @@ abstract class EncounterWorkbenchBaseController extends OpsAuditBaseController
     {
         return $completed
             ? '<span class="badge bg-success text-white">Completed</span>'
-            : '<span class="badge bg-teal text-white">Active</span>';
+            : '<span class="badge bg-info text-white">Active</span>';
     }
 }
