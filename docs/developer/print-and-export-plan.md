@@ -1,6 +1,6 @@
 # Print and Export Plan
 
-Status: **decisions taken (5 Dec 2026), nothing built yet.** Goal: every receipt, report and table export looks like the web with full hospital branding, can be printed, and behaves the same on the web and in the staff app.
+Status: **foundation built (5 Dec 2026)** on `feat/print-export`; see §7. Billing documents beyond the receipt, clinical documents and reports remain. Goal: every receipt, report and table export looks like the web with full hospital branding, can be printed, and behaves the same on the web and in the staff app.
 
 ## 1. What exists today (inventory, 5 Dec 2026)
 
@@ -32,7 +32,22 @@ Not yet verified: each template rendered and printed side by side. Phase 0 does 
 - Without a working Chromium, the web still prints through the browser; PDF download and app printing say clearly that the server cannot make PDFs. Nothing else breaks.
 - Pages load only local assets, run with no network access, and have a time limit and a limit on simultaneous renders.
 
-### 2.2 Paper sizes
+### 2.2 cPanel installs
+The live instances run on cPanel, so nothing may assume Docker, root or a particular web server.
+
+| Needs only PHP (works everywhere) | Needs Chromium on the server |
+|---|---|
+| Excel and CSV exports | Receipt, invoice and statement PDFs |
+| Printing from the web browser | Printing those documents from the staff app |
+| Table PDFs (written by dompdf when there is no Chromium, to 1,000 rows) | Larger or exactly-styled table PDFs |
+
+- **cPanel on a VPS with root:** install Chromium (`dnf install chromium`), enable the `sockets` PHP extension (EasyApache), make sure `proc_open` is not in `disable_functions`, set `CHROMIUM_PATH` (and `CHROMIUM_NO_SANDBOX=true` if it will not start).
+- **Shared cPanel without root:** Chromium usually cannot run. Everything in the left column still works.
+- `php artisan print:check` says which case a server is in.
+- Deploying: `composer install` needs `ext-sockets`; enable it before updating, or composer stops.
+- Large exports run in one request. PHP's limit is lifted by the exporter; Apache or LiteSpeed time limits still apply (a year of 72,000 encounters takes about two minutes locally).
+
+### 2.3 Paper sizes
 | Setting | Roll | Print width |
 |---|---|---|
 | `xp58` | 57.5 mm | 48 mm |
@@ -83,6 +98,22 @@ Rough size: phases 1 and 2 give most of the visible gain and are about a week of
 
 ## 6. Testing
 Per document: the route renders for an allowed role and refuses others; the PDF contains the hospital name and the figures. Per table: exported row count equals `recordsFiltered`. Visual check of web against app PDF for each template; thermal checked on a real printer.
+
+## 7. What is built
+
+| Piece | Where |
+|---|---|
+| Renderer (A4, thermal at the configured roll), `php artisan print:check` | `app/Services/Print/PdfRenderer.php` |
+| PDF of any print route: `format=pdf`, `paper=a4\|thermal` (receipt, invoice, statement, deposit receipt, admission bill) | middleware `printable` |
+| Export of every server-side table: `_export=xlsx\|csv\|pdf\|print`, `_columns[]`, `_headings[]`, `_title`, `_wrap=1` | middleware `ExportsDataTable` (web and API groups), `config/print.php` |
+| Web export buttons of server-side tables | `public/js/table-export.js` (no page changes) |
+| Letterhead and table page | `resources/views/print/` |
+| Staff app: server-built table exports; receipt **Print A4** and **Print slip** | `DataTableView`, `payment_widgets.dart` |
+| Tests | `tests/Feature/Print/`, `client_app/test/server_export_test.dart` |
+
+Measured locally: a receipt PDF in about 1.5 s; 71,810 encounters to Excel in about 2 minutes.
+
+Not covered yet: **Copy** on server tables still takes the page on screen; browser-filled tables keep the built-in, unbranded buttons; app tables with computed columns are still written by the app; invoices, statements and bills have the PDF route but no app print button; JavaScript-built documents and hand-written CSVs are unchanged.
 
 ## Appendix A: Blade print templates
 - `accounting/budgets/export-pdf`

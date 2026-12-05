@@ -228,3 +228,7 @@ See [Staff App: HR and Self Service API](/developer/native-client-hr).
 - **Performance:** the list no longer recomputes the headline figures on every page (`kpi-strip` has them). New patients are counted by one grouped query; clinic and doctor analytics count each child table separately (the old six-way join multiplied rows and overstated completions). Prescription tags are looked up per page through the patient index.
 - **App:** `core/api/records_api_service.dart`, `features/records/all_encounters_screen.dart`, `nhmis_screen.dart`.
 - **HR attachments:** `FieldType.file` in the shared field sheet and `sendForm` (multipart when a file was chosen): qualifications, trainings, medical exams, leave requests (also self service) and disciplinary queries.
+
+## Printing and exports (native)
+
+A table backed by a web DataTables endpoint is exported by the server (`_export`, wrapped for the app): every matching row, with the hospital letterhead, identical to the web file. Columns name their server field with `data`, or `exportKey` when they show something else. Receipts print the server's PDF (**Print A4**, **Print slip**), which needs Chromium on the server; see [Print and Export Plan](/developer/print-and-export-plan).

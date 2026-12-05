@@ -34,7 +34,7 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_mysql, gd, zip, bcmath, xml, intl, curl
+          extensions: mbstring, pdo_mysql, gd, zip, bcmath, xml, intl, curl, sockets
           coverage: none
           ini-values: memory_limit=512M
 

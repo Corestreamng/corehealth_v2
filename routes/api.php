@@ -553,7 +553,7 @@ Route::prefix('mobile/reception')->middleware(['auth:sanctum', 'native.workspace
     // The web transactions console's Manage tab and receipts, on the reception page too
     Route::get('manage-transactions', [BillingWorkbenchController::class, 'getManageTransactions']);
     Route::get('payment/{id}/details', [BillingWorkbenchController::class, 'getPaymentDetails']);
-    Route::post('print-receipt', [BillingWorkbenchController::class, 'printReceipt']);
+    Route::post('print-receipt', [BillingWorkbenchController::class, 'printReceipt'])->middleware('printable');
     Route::post('void-transaction', [BillingWorkbenchController::class, 'voidTransaction']);
     Route::post('adjust-payment', [BillingWorkbenchController::class, 'adjustPaymentMethod']);
     Route::get('banks/active', [BankController::class, 'getActiveBanks']);
@@ -586,16 +586,16 @@ Route::prefix('mobile/billing')->middleware(['auth:sanctum', 'native.workspace:b
     Route::get('patient/{id}/transactions', [BillingWorkbenchController::class, 'getPatientTransactions']);
     Route::get('patient/{id}/account-summary', [BillingWorkbenchController::class, 'getPatientAccountSummary']);
     Route::get('patient/{id}/account-transactions', [BillingWorkbenchController::class, 'getAccountTransactions']);
-    Route::post('patient/{id}/generate-statement', [BillingWorkbenchController::class, 'generateStatement']);
+    Route::post('patient/{id}/generate-statement', [BillingWorkbenchController::class, 'generateStatement'])->middleware('printable');
     Route::get('patient/{id}/admissions', [BillingWorkbenchController::class, 'getAdmissionHistory']);
     Route::get('admission/{id}/bill', [BillingWorkbenchController::class, 'getAdmissionBillDetail']);
 
     // Payments, receipts and account transactions
     Route::post('process-payment', [BillingWorkbenchController::class, 'processPayment']);
     Route::get('payment/{id}/details', [BillingWorkbenchController::class, 'getPaymentDetails']);
-    Route::post('print-receipt', [BillingWorkbenchController::class, 'printReceipt']);
-    Route::post('print-invoice', [BillingWorkbenchController::class, 'printInvoice']);
-    Route::get('print-deposit-receipt/{id}', [BillingWorkbenchController::class, 'printDepositReceipt']);
+    Route::post('print-receipt', [BillingWorkbenchController::class, 'printReceipt'])->middleware('printable');
+    Route::post('print-invoice', [BillingWorkbenchController::class, 'printInvoice'])->middleware('printable');
+    Route::get('print-deposit-receipt/{id}', [BillingWorkbenchController::class, 'printDepositReceipt'])->middleware('printable');
     Route::post('create-account', [BillingWorkbenchController::class, 'createPatientAccount']);
     Route::post('make-deposit', [BillingWorkbenchController::class, 'makeAccountDeposit']);
     Route::post('account-transaction', [BillingWorkbenchController::class, 'processAccountTransaction']);
