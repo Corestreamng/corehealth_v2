@@ -1,6 +1,6 @@
 # Print and Export Plan
 
-Status: **proposal, nothing built yet.** Goal: every receipt, report and table export looks like the web with full hospital branding, can be printed, and behaves the same on the web and in the staff app.
+Status: **decisions taken (5 Dec 2026), nothing built yet.** Goal: every receipt, report and table export looks like the web with full hospital branding, can be printed, and behaves the same on the web and in the staff app.
 
 ## 1. What exists today (inventory, 5 Dec 2026)
 
@@ -17,15 +17,31 @@ Status: **proposal, nothing built yet.** Goal: every receipt, report and table e
 
 Not yet verified: each template rendered and printed side by side. Phase 0 does that.
 
-## 2. Decisions to make first
+## 2. Decisions
 
-| Question | Recommendation |
+| Question | Decided |
 |---|---|
-| What turns HTML into PDF? | **A headless Chromium service on the hospital server** (Gotenberg in Docker; a local Chromium for non-Docker installs). It renders the very Blade the web prints, so web and app match. dompdf cannot; rebuilding documents in Dart would duplicate every template. |
-| Large exports | Stream up to about 20,000 rows; beyond that build in a queued job and notify when ready. |
-| Receipt paper | A4 and 80 mm thermal (58 mm if any site uses it). |
+| What turns HTML into PDF? | **A local Chromium on each server**, driven from Laravel; no separate container. Docker installs add Chromium to the application image. |
+| Paper | **A4** for most documents. Documents with a thermal form follow **Hospital Config → Thermal Printer Paper Width** (`application_status.thermal_printer_width`). |
+| Large exports | **Excel and CSV take every filtered row** (streamed); **PDF and print are limited**, with a message asking to narrow the filters or use Excel. |
+| Order | **Foundation first** (renderer, branded layout, table export), then billing, clinical documents and reports, released module by module. |
 
-The renderer works on the LAN with no internet. It is a new server component, so installers and `make up` change.
+### 2.1 Renderer
+- PHP drives Chromium directly (proposed: `chrome-php/chrome`, so no Node at run time; confirm on PHP 8.3 and the oldest supported server in phase 0).
+- The binary path comes from `.env` (`CHROMIUM_PATH`) with common locations tried; `php artisan print:check` reports whether a PDF can be made, and installers run it.
+- Without a working Chromium, the web still prints through the browser; PDF download and app printing say clearly that the server cannot make PDFs. Nothing else breaks.
+- Pages load only local assets, run with no network access, and have a time limit and a limit on simultaneous renders.
+
+### 2.2 Paper sizes
+| Setting | Roll | Print width |
+|---|---|---|
+| `xp58` | 57.5 mm | 48 mm |
+| `w58` | 57.5 mm | 54 mm |
+| `w76` | 76 mm | 72 mm |
+| `w80` (default) | 80 mm | 78 mm |
+| `w112` | 112 mm | 104 mm |
+
+`getThermalPrinterWidth()` already gives the print width; the thermal layout adds the roll width and sizes the page height to its content. Six account templates and the services-rendered page use it today. To bring in line: `locum/print_slip` (fixed 80 mm), `pharmacy/prescription_slip`, the fixed 80 mm rules inside `deposit_receipt_thermal` and `account_statement_thermal`, and slips built in JavaScript. Every thermal document is checked at 48 mm and 104 mm, the two extremes.
 
 ## 3. Design: three shared pieces, no per-screen copies
 
@@ -37,9 +53,9 @@ Every printable document gets a server route that returns the same view as `?for
 
 ### 3.3 One table export
 A `table.export` middleware on DataTables routes: with `_export=xlsx|csv|pdf|print` it runs the **same controller, filters, search, order and permissions**, walking all pages server-side, strips HTML, and writes:
-- Excel (PhpSpreadsheet): letterhead rows, filter summary, typed numbers and dates, totals where the table has them;
-- CSV (UTF-8 with BOM);
-- PDF / print: the A4 layout above, landscape when wide.
+- Excel: every filtered row, written as a stream (a streaming writer such as `openspout`; PhpSpreadsheet keeps the whole sheet in memory), with letterhead rows, filter summary, typed numbers and dates, totals where the table has them;
+- CSV (UTF-8 with BOM): every filtered row, streamed;
+- PDF / print: the A4 layout above, landscape when wide, up to a row limit (proposed 5,000, tuned in phase 2).
 
 A global DataTables default replaces the built-in Excel, CSV, PDF and Print buttons with calls to it, so the 49 server-side tables are fixed in one place. Tables filled in the browser keep their rows but are sent to the same writer. `DataTableView` in the app calls the same endpoint and stops building files itself.
 
@@ -49,15 +65,15 @@ A `showPrintableDocument(path)` helper: fetch the PDF, preview it, then print (`
 ## 4. Rules that must hold
 - Same route middleware and role checks for an export as for the screen; every export and bulk print is logged (NDPA).
 - Demo installs: `MaskDemoPii` applies to files too, with a test.
-- No document logic in Dart. No unpaged export held in memory.
+- No document logic in Dart. No export held whole in memory.
 
 ## 5. Phases
 
 | Phase | Contents | Done when |
 |---|---|---|
 | 0 | Register every document and export (route, owner, paper size); render each as it is today and keep the images as the baseline | The register is complete and checked against the sidebar |
-| 1 | Renderer service, print layouts, letterhead, `format=pdf` helper; prove on receipt A4 and thermal | Web print and app PDF look identical |
-| 2 | Table export middleware, global buttons, app `DataTableView` switched over | A filtered 5,000-row table exports every row, branded |
+| 1 | Local Chromium renderer and `print:check`, print layouts (A4 and thermal), letterhead, `format=pdf` helper; prove on receipt A4 and thermal | Web print and app PDF look identical at A4, 48 mm and 104 mm |
+| 2 | Table export middleware (streamed Excel and CSV, limited PDF), global buttons, app `DataTableView` switched over | A filtered 5,000-row table exports every row, branded |
 | 3 | Billing and money: receipts, invoices, statements, deposits, credit notes, my transactions; app printing | Each prints from web and app |
 | 4 | Clinical: results, prescription slip, consent, procedure, medical report, admission and discharge, maternity cards, queue and routing slips | As above |
 | 5 | Reports: accounting PDFs and Excel, HMO, pharmacy, store, ops audit, NHMIS form, HR payslips, hand-written CSVs | No unbranded export remains |
