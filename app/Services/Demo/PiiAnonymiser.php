@@ -295,6 +295,9 @@ class PiiAnonymiser
 
     protected function fakeForKey(string $key, string $value): ?string
     {
+        if (self::isFictional($key, $value)) {
+            return $value; // already one of ours, not drawn again
+        }
         $seed = (int) crc32($key . ':' . $value);
         if (in_array($key, ['surname', 'last_name'], true)) {
             return DemoPiiMasker::pick(DemoPiiMasker::SURNAMES, 'j', $seed);
@@ -322,6 +325,26 @@ class PiiAnonymiser
         }
 
         return null;
+    }
+
+    /**
+     * True when a JSON identity value can only be one of ours: 0700 phones, DEMO ids, neutral file names,
+     * example emails. Names and addresses are never assumed fictional, because real people share them
+     * ("Ibrahim Musa", "12 Zaria Road, Jos"); those are drawn again on every run.
+     */
+    public static function isFictional(string $key, string $value): bool
+    {
+        if (in_array($key, self::PHONE_KEYS, true)) {
+            return (bool) preg_match('/^(\+234|0)700/', $value);
+        }
+        if (in_array($key, self::ID_KEYS, true)) {
+            return str_starts_with($value, 'DEMO');
+        }
+        if (in_array($key, self::FILE_KEYS, true)) {
+            return (bool) preg_match('/^(file|old-record)-\d+(\.[a-z0-9]{1,5})?$/', $value);
+        }
+
+        return $key === 'email' && (str_ends_with(strtolower($value), '@example.com') || str_ends_with(strtolower($value), '@demo.corestream.ng'));
     }
 
     protected function scrubPlain(string $text): string

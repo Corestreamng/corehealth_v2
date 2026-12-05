@@ -87,16 +87,28 @@ The panel is `resources/views/auth/partials/_demo_logins.blade.php` with `public
 | Upload names | Uploaded files are often named after the patient ("Okafor Amina scan.pdf", phone photo names). `users.old_records` becomes `old-record-<id>.<ext>`, uploaded photos (`users.filename`) fall back to `avatar.png`, and the original names in `hr_attachments`, `chat_attachments`, `procedure_attachments`, `bank_statement_imports` and the lab and imaging attachment lists (also when saved double-encoded) become `file-<n>.<ext>`. Stored paths are kept. |
 | Deleted | `password_resets` and `failed_jobs` rows. |
 
-Settings (`application_status`), roles, permissions, queued jobs and framework tables are left alone. Writes bypass observers and audits; only identity text changes, never amounts or stock. A single first name in free text ("seen by Dr. Daniel") cannot be told apart from an ordinary word and is not replaced. The run is deterministic, so running it again changes nothing further.
+Settings (`application_status`), roles, permissions, queued jobs and framework tables are left alone. Writes bypass observers and audits; only identity text changes, never amounts or stock. A single first name in free text ("seen by Dr. Daniel") cannot be told apart from an ordinary word and is not replaced. Running it again keeps everything fictional. Identity columns, phones, ID numbers, file names and emails stay as they are; names and addresses inside JSON audit trails are drawn again, because a real "Ibrahim Musa" or "12 Zaria Road, Jos" cannot be told apart from a fictional one.
 
 **Seed dumps.** The committed seeds (`database/dumps/_corehealth_db_v2_test.sql.gz` for CI and Docker, and the Super Admin's `core/_corehealth_db_v2_test.sql` for new installs) were produced this way. To refresh one, export it from an anonymised database only, never from a facility copy. Facility backups made by the Super Admin (`storage/backups/`) are git-ignored. Real data was removed from the history of every repository on 2026-12-04; anything committed again would have to be removed the same way.
 
-## 6. Setting up the demo install
+## 6. Setting up the demo install (runbook)
 
-1. Hospital Config: switch **Show Branded Homepage** off.
-2. `php artisan demo:snapshot` (once; repeat whenever the demo content is deliberately changed).
-3. Make sure the scheduler runs (`* * * * * php artisan schedule:run`).
-4. Check `/login` shows the role panel and `/demo-accounts.json` answers 200.
+Rehearsed end to end on a local copy (2026-12-05). Run on the product install only (`corehealth.corestream.ng`); never on a facility.
+
+1. **Deploy and migrate.** Pull the release, `composer install --no-dev`, `php artisan migrate --force`, `php artisan config:cache && php artisan route:cache`, `npm run docs:build`. Check `public/robots.txt` does not exist.
+2. **Fictional data.** The database must hold no real people. Load an anonymised copy, or let step 4 anonymise it (it runs `pii:anonymise` first).
+3. **Switch the kind.** Hospital Config → **Show Branded Homepage** off. `/` now shows the product page and `/login` the role panel.
+4. **Baseline.** `php artisan demo:snapshot --force`. It ends with `Baseline saved: storage/app/demo/baseline-<database>.sql.gz`. Repeat only when the demo content is deliberately changed.
+5. **Scheduler.** Cron `* * * * * cd /path && php artisan schedule:run >> /dev/null 2>&1`; `php artisan schedule:list` shows `demo:refresh` at `0 0 * * *`.
+6. **Checks** (all must pass):
+   - `/`, `/robots.txt`, `/sitemap.xml`, `/llms.txt` answer 200 with no `X-Robots-Tag`; `/login`, `/home`, `/demo-accounts.json` carry `X-Robots-Tag: noindex, nofollow`.
+   - `/demo-accounts.json` lists every role; each one-tap button lands on `/home`; a typed demo login works and a wrong password fails; the staff app signs in with a demo account.
+   - Change something as a visitor (a password, a role, a deleted record), run `php artisan demo:refresh`, and see it restored.
+   - The page's JSON-LD passes Google's Rich Results Test.
+
+**Rollback.** Switch **Show Branded Homepage** back on: demo logins, masking and the nightly reset stop at once (a branded install never restores a baseline). Delete `storage/app/demo/` to remove the baseline.
+
+**Facility installs** need none of this; there `demo:snapshot` and `demo:refresh` refuse and change nothing.
 
 ## 7. Tests
 

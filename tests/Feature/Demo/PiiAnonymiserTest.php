@@ -68,6 +68,19 @@ class PiiAnonymiserTest extends TestCase
         $this->assertSame('Paracetamol 500mg', $a->scrub('Paracetamol 500mg'));
     }
 
+    public function test_second_run_keeps_fictional_values_but_not_names(): void
+    {
+        $a = $this->anonymiser();
+        $raw = '{"phone_no":"07001234567","nin":"DEMO0000012","email":"person5@example.com","name":"file-12.pdf","next_of_kin_name":"Ibrahim Musa"}';
+        $json = json_decode($a->scrub($raw), true);
+
+        $this->assertSame('07001234567', $json['phone_no']);
+        $this->assertSame('DEMO0000012', $json['nin']);
+        $this->assertSame('person5@example.com', $json['email']);
+        $this->assertSame('file-12.pdf', $json['name']);
+        $this->assertNotSame('Ibrahim Musa', $json['next_of_kin_name'], 'A name that looks fictional may be real: it is still replaced');
+    }
+
     public function test_upload_names_become_neutral(): void
     {
         $this->assertSame('old-record-12.pdf', PiiAnonymiser::neutralFile('old-record', 12, '1665651892-kalu-esther-c.-02173.PDF'));
