@@ -123,14 +123,19 @@ class InventoryReportSummaryTest extends TestCase
 
         // Setup known HMO tariffs for this product
         \App\Models\HmoTariff::where('product_id', $product->id)->delete();
+        // Private/SELF schemes never store a tariff (HmoTariff refuses them), so use two real HMOs
+        $hmoIds = \App\Models\Hmo::pluck('id')->reject(fn ($id) => \App\Helpers\HmoHelper::isPrivateHmo($id))->take(2)->values();
+        if ($hmoIds->count() < 2) {
+            $this->markTestSkipped('Needs two non-private HMOs.');
+        }
         \App\Models\HmoTariff::create([
-            'hmo_id' => 1,
+            'hmo_id' => $hmoIds[0],
             'product_id' => $product->id,
             'claims_amount' => 70.00,
             'payable_amount' => 30.00,
         ]);
         \App\Models\HmoTariff::create([
-            'hmo_id' => 2,
+            'hmo_id' => $hmoIds[1],
             'product_id' => $product->id,
             'claims_amount' => 80.00,
             'payable_amount' => 40.00,

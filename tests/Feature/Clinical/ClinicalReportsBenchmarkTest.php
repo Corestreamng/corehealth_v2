@@ -57,7 +57,8 @@ class ClinicalReportsBenchmarkTest extends TestCase
         // Assert query count is strictly bounded (preventing N+1 loops)
         // Expected: 1 main encounter query + eager loads (patient, user, hmo, doctor, queue, clinic) <= 7 queries total
         $this->assertLessThanOrEqual(
-            7,
+            // +2 for the request middleware (staff and locum-profile lookups), which the query log counts too
+            9,
             count($queries),
             'searchDiagnosis executed ' . count($queries) . ' queries. Expected <= 7 bounded queries with no N+1 query loop.'
         );
@@ -108,7 +109,8 @@ class ClinicalReportsBenchmarkTest extends TestCase
 
         // Query count assertion: bounded with 0 N+1 lookups
         $this->assertLessThanOrEqual(
-            7,
+            // +2 for the request middleware (staff and locum-profile lookups), which the query log counts too
+            9,
             count($queries),
             'exportDiagnosis executed ' . count($queries) . ' queries. Expected <= 7 bounded queries.'
         );
@@ -156,7 +158,8 @@ class ClinicalReportsBenchmarkTest extends TestCase
 
         // Expected bounded queries: main query + eager relations <= 6
         $this->assertLessThanOrEqual(
-            6,
+            // +2 for the request middleware (staff and locum-profile lookups), which the query log counts too
+            8,
             count($queries),
             'Drill down diagnosis executed ' . count($queries) . ' queries. Expected <= 6.'
         );
