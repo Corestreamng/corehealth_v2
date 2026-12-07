@@ -52,15 +52,15 @@ Before you finish, go through the table. For each component:
 
 5. **Tag core** (annotated) and push the commit and the tag.
 
-## 5. Current versions (as of v2.6.0.73)
+## 5. Current versions (as of v2.6.0.74)
 | Component | Version | Latest tag |
 |---|---|---|
-| core | 2.6.0.73 | v2.6.0.73 |
-| client_app | 1.1.0+2 | v2.6.0.73 |
+| core | 2.6.0.74 | v2.6.0.74 |
+| client_app | 1.1.1+3 | v2.6.0.74 |
 | patient_app | 1.1.0+2 | v2.6.0.73 |
-| js-scribe-sdk | 1.0.1 | v2.6.0.73 |
-| python-scribe-sdk | 1.0.1 | v2.6.0.73 |
-| wecare247 | 0.1.1 | v2.6.0.73 |
-| Corehealth-Super-Admin | n/a | none (unchanged) |
+| js-scribe-sdk | 1.0.2 | v2.6.0.74 |
+| python-scribe-sdk | 1.0.2 | v2.6.0.74 |
+| wecare247 | 0.1.2 | v2.6.0.74 |
+| Corehealth-Super-Admin | n/a | v2.6.0.74 |
 
 Components that did not change in a release keep their last tag and are listed as unchanged in the release note.

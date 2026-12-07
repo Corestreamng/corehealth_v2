@@ -371,6 +371,7 @@ export default defineConfig({
           text: 'Release Milestones',
           items: [
             { text: 'Release History Index', link: '/releases/index' },
+            { text: 'v2.6.0.74 (Staff App Reports, Print & Export, Demo Mode)', link: '/releases/v2.6.0.74' },
             { text: 'v2.6.0.73 (Finance Modules, Store Masters & Return Accounting)', link: '/releases/v2.6.0.73' },
             { text: 'v2.6.0.72 (HMO Overrides & Coverage Mode)', link: '/releases/v2.6.0.72' },
             { text: 'v2.6.0.71 (Express Stock Intake & Tally Accounting)', link: '/releases/v2.6.0.71' },
