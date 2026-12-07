@@ -109,4 +109,25 @@ class ClinicalReportsMobileTest extends TestCase
         Sanctum::actingAs($this->staff('BILLER'));
         $this->getJson('/api/mobile/reception/reports/statistics', $h)->assertStatus(403);
     }
+
+    public function test_maternity_reports_the_web_view_uses_all_answer()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $q = '?date_from=2020-01-01&date_to=2030-12-31';
+        foreach (['summary', 'delivery-stats', 'anc-defaulters', 'high-risk-register', 'immunization-coverage', 'admissions-stats'] as $report) {
+            $this->getJson("/api/mobile/maternity/reports/{$report}" . $q, ['X-Requested-With' => 'XMLHttpRequest'])->assertOk();
+        }
+    }
+
+    public function test_pharmacy_aggregate_and_audit_routes_follow_the_webs_guards()
+    {
+        $h = ['X-Requested-With' => 'XMLHttpRequest'];
+        $q = '?store_id=1&mode=given&group_by=category&start_date=2020-01-01&end_date=2030-12-31';
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $this->getJson('/api/mobile/pharmacy/reports/summary' . $q, $h)->assertOk();
+        $this->getJson('/api/mobile/pharmacy/reports/export-stock?stock_level=all', $h)->assertOk();
+        // the web's inventory-reports routes are for SUPERADMIN, ADMIN, STORE and ACCOUNTS; the app mirrors that
+        Sanctum::actingAs($this->staff('BILLER'));
+        $this->getJson('/api/mobile/pharmacy/reports/summary' . $q, $h)->assertStatus(403);
+    }
 }

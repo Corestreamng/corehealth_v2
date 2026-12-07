@@ -176,3 +176,6 @@ vendor/bin/phpunit tests/Feature/Reception/ReceptionWalkinBillingTest.php
 ---
 
 👉 **[Read User Guide for Reception Workbench](/user-guides/workbenches/reception)**
+
+## Reports routes for the staff app
+`GET /api/mobile/reception/reports/{filters,statistics,chart-data,registrations,queue,visits}` (`native.workspace:reception`) → `API\MobileReceptionReportsController`, which calls `ReceptionWorkbenchController::getReportsStatistics|getChartData|getRegistrationsReport|getQueueReport|getVisitsReport` and trims each DataTables row to the columns the web table shows (the web feed also carries whole patient records and sync identifiers). Clinical Reports: `GET /api/mobile/clinical-reports/*` (`native.workspace:reception|nursing|maternity|doctor`) → `API\MobileClinicalReportsController` over `ClinicalReportsController` (`overview`, `unit-visits`, `hmo-trends`, `diagnosis`, `diagnosis-encounters`, `encounter/{id}`, `maternity`, `mortality`, `surgeries`, `vaccinations`, `referrals`, `occupancy`, `dns`, `dns-drill-down`, `export`, `filters`); lists answer `{rows, total, page, per_page}` with `search`. Tests: `ClinicalReportsMobileTest`.

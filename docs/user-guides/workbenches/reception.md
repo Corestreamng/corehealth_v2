@@ -148,6 +148,15 @@ For exhaustive, field-by-field instructions on specific front-desk modules:
 
 ---
 
+## Reports (web and staff app)
+**Clinical objective:** see how the front desk and the hospital are doing in a period.
+**Where:** Health Records → Reports (staff app: Health Records home → Reports).
+- **Overview:** new registrations, queued, completed visits, pending queue, average wait, return rate, top clinics, registrations over time, HMO mix and peak hours.
+- **Registrations, Queue report, Visits:** tables with date range, clinic, HMO and a patient name or file number search. Tap a row to open the patient.
+- **Clinical reports:** the same panel Nursing uses: overview, unit visits, HMO trends, diagnosis search, maternity, mortality, surgeries, vaccinations, referrals, occupancy and the DNS report. Diagnosis search needs at least two characters of an ICD-10 code or name.
+**Downstream:** reports are read-only; printing the DNS report and exporting it to CSV are on the Clinical reports tab.
+
+
 ## Technical Developer Reference
 For developer route contracts, controller implementations, database schemas, and observer models:  
 👉 **[Read the Reception Workbench Developer API Reference](/developer/workbenches/reception)**

@@ -725,6 +725,11 @@ Route::prefix('mobile/pharmacy')->middleware(['auth:sanctum', 'native.workspace:
     Route::get('reports/top-products', [PharmacyWorkbenchController::class, 'getTopProducts']);
     Route::get('reports/payment-methods', [PharmacyWorkbenchController::class, 'getPaymentMethodsBreakdown']);
     Route::get('reports/executive-summary', [PharmacyWorkbenchController::class, 'getExecutiveSummary']);
+    // Aggregate tab (Dispense & Requisition summary): the Store report on the same InventoryReportController, with the web route's own roles
+    Route::get('reports/summary', [\App\Http\Controllers\InventoryReportController::class, 'getSummary'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS');
+    Route::get('reports/drill-down', [\App\Http\Controllers\InventoryReportController::class, 'getDrillDown'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS');
+    // Physical stock audit tab: the CSV the web's CSV button downloads (the printable sheet is mobile/print/pharmacy-stock)
+    Route::get('reports/export-stock', [\App\Http\Controllers\PharmacyReportsController::class, 'exportStock']);
 
     // Pharmacy section's Stores, Products and Categories (the web's same pages): reads are adapters, writes the web controllers'
     $mm = \App\Http\Controllers\API\MobileStoreMastersController::class;
@@ -2193,7 +2198,7 @@ Route::prefix('mobile/print')->middleware(['auth:sanctum', 'native.document'])->
     // The patient's services-rendered report (A4); the slip layout is a DOM clone on the web, so the app prints this page at the facility's paper width
     Route::get('patient-services-rendered/{patient_id}', [\App\Http\Controllers\PatientController::class, 'PatientServicesRendered'])->middleware(['native.workspace:global'])->whereNumber('patient_id');
     Route::get('my-stock', [\App\Http\Controllers\StockUtilizationController::class, 'printStock'])->middleware(['native.workspace:store|pharmacy|nursing|lab|radiology|surgery|maternity|staff_workspace']);
-    Route::get('inventory-summary', [\App\Http\Controllers\InventoryReportController::class, 'printSummary'])->middleware(['native.workspace:store', 'role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS']);
+    Route::get('inventory-summary', [\App\Http\Controllers\InventoryReportController::class, 'printSummary'])->middleware(['native.workspace:store|pharmacy', 'role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS']);
     Route::get('locum-pass/{pass}', [\App\Http\Controllers\Admin\LocumManagementController::class, 'printPass'])->middleware(['native.workspace:admin']);
     Route::get('medical-reports/{medical_report}', [\App\Http\Controllers\MedicalReportController::class, 'print'])->middleware(['native.workspace:doctor']);
     Route::get('outreach-report', [\App\Http\Controllers\NursingWorkbenchController::class, 'printOutreachReport'])->middleware(['native.workspace:nursing|maternity']);
