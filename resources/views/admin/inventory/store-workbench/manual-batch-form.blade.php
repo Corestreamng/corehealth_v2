@@ -290,7 +290,7 @@
                                         <strong class="text-success" id="manual-preview-dr-amt">+₦0.00</strong>
                                     </div>
                                     <div class="d-flex justify-content-between align-items-center py-1">
-                                        <span class="text-muted"><i class="mdi mdi-arrow-down-bold-circle text-danger mr-1"></i><strong>CREDIT:</strong> <span id="manual-preview-cr-acc">2110 - Accounts Payable (Select Supplier)</span></span>
+                                        <span class="text-muted"><i class="mdi mdi-arrow-down-bold-circle text-danger mr-1"></i><strong>CREDIT:</strong> <span id="manual-preview-cr-acc">2100 - Accounts Payable (Select Supplier)</span></span>
                                         <strong class="text-danger" id="manual-preview-cr-amt">+₦0.00</strong>
                                     </div>
                                     <small class="text-muted d-block mt-2" id="manual-preview-explanation" style="font-size:0.75rem;">
@@ -541,10 +541,10 @@
             } else if (acqType === 'credit') {
                 $('#manual-preview-dr-acc').text(invAccountCode + ' - ' + invAccountName);
                 $('#manual-preview-dr-amt').text(totalVal > 0 ? '+' + formatted : '₦0.00');
-                var crLabel = '2110 - Accounts Payable' + (supText ? ' (' + supText + ')' : ' (Select Supplier)');
+                var crLabel = '2100 - Accounts Payable' + (supText ? ' (' + supText + ' sub-account)' : ' (Select Supplier)');
                 $('#manual-preview-cr-acc').text(crLabel);
                 $('#manual-preview-cr-amt').text(totalVal > 0 ? '+' + formatted : '₦0.00');
-                $('#manual-preview-explanation').text('Creates a formal accounts payable liability owed to ' + (supText || 'the supplier') + ' in General Ledger Account 2110, increasing inventory asset in Account ' + invAccountCode + '.');
+                $('#manual-preview-explanation').text('Creates a formal accounts payable liability owed to ' + (supText || 'the supplier') + ' in General Ledger Account 2100 (the supplier's sub-account), increasing inventory asset in Account ' + invAccountCode + '.');
             } else if (acqType === 'cash') {
                 $('#manual-preview-dr-acc').text(invAccountCode + ' - ' + invAccountName);
                 $('#manual-preview-dr-amt').text(totalVal > 0 ? '+' + formatted : '₦0.00');

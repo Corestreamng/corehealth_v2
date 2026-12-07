@@ -105,7 +105,7 @@ if (typeof window.wbRoute !== 'function') {
 
                     // Render GL Journal Entry lines preview
                     var glHtml = '';
-                    var drName = fin.dr_account_name || 'Accounts Payable - Suppliers (2110)';
+                    var drName = fin.dr_account_name || 'Accounts Payable (2100)';
                     var crName = fin.cr_account_name || 'Inventory - Medical Supplies (1310)';
                     var totValStr = '₦' + parseFloat(ret.total_value || 0).toLocaleString('en-US', {minimumFractionDigits: 2});
 

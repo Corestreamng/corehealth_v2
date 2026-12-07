@@ -481,7 +481,7 @@
                             <span class="badge badge-success px-2 py-0" style="font-size:0.7rem;">Balanced (DR = CR)</span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center py-1" style="border-bottom:1px dashed #e2e8f0;">
-                            <span class="text-muted"><i class="mdi mdi-arrow-up-bold-circle text-success mr-1"></i><strong>DEBIT:</strong> <span id="return-preview-dr-acc">2110 - Accounts Payable (Debt Reduction)</span></span>
+                            <span class="text-muted"><i class="mdi mdi-arrow-up-bold-circle text-success mr-1"></i><strong>DEBIT:</strong> <span id="return-preview-dr-acc">2100 - Accounts Payable (Debt Reduction)</span></span>
                             <strong class="text-success" id="return-preview-dr-amt">+₦0.00</strong>
                         </div>
                         <div class="d-flex justify-content-between align-items-center py-1">
@@ -623,7 +623,7 @@ function updateProductBatchReturnPreview() {
     var settlement = $('#return-settlement-type').val();
 
     if (settlement === 'ap_credit_note') {
-        $('#return-preview-dr-acc').text('2110 - Accounts Payable (Debt Reduction)');
+        $('#return-preview-dr-acc').text('2100 - Accounts Payable (Debt Reduction)');
         $('#return-preview-dr-amt').text(totalVal > 0 ? '+' + formatted : '₦0.00');
         $('#return-preview-cr-acc').text('1310 - Store Inventory (Removes Stock Asset)');
         $('#return-preview-cr-amt').text(totalVal > 0 ? '-' + formatted : '₦0.00');

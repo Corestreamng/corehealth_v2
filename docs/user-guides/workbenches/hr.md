@@ -1,5 +1,9 @@
 # Human Resources & Staff Management Workbench
 
+::: tip Store, Accounts & Payroll Playbook
+See the whole cycle on real screens with the figures worked out: stock bought four ways, requisitions to a ward, nurse and pharmacy use, the four ways to pay, Ops Audit, aged receivables and payroll recovery of staff bills. **[Open the playbook →](/user-guides/playbook/)**
+:::
+
 <span class="badge-role">ROLE GUARD: SUPERADMIN | ADMIN | HR MANAGER</span>
 
 The **Human Resources Workbench** manages the hospital workforce: staff profiles, clinical regulatory credential tracking (MDCN, NMCN, PCN, MLSCN, RRBN), employment status governance (Active, On-Leave, Suspended, Terminated), smart locum passes, and biometric clocking.

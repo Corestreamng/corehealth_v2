@@ -18,6 +18,11 @@ use Illuminate\Support\Facades\DB;
  */
 class PayrollService
 {
+    protected function recovery(): StaffBillPayrollRecovery
+    {
+        return app(StaffBillPayrollRecovery::class);
+    }
+
     /**
      * Check for staff with existing payroll items in a given period
      * Returns list of staff who already have payroll for this period
@@ -71,6 +76,7 @@ class PayrollService
             'work_period_end' => $data['work_period_end'] ?? $data['pay_period_end'],
             'days_in_month' => $data['days_in_month'] ?? null,
             'days_worked' => $data['days_worked'] ?? null,
+            'recover_staff_bills' => $data['recover_staff_bills'] ?? true,
             'payment_date' => $paymentDate,
             'status' => PayrollBatch::STATUS_DRAFT,
             'created_by' => $creator->id,
@@ -103,7 +109,8 @@ class PayrollService
         }
 
         return DB::transaction(function () use ($batch, $staffIds, $duplicateAction, $skipStaffIds, $replaceStaffIds) {
-            // Clear existing items in this batch
+            // Clear existing items in this batch (and free the staff bills they deducted)
+            $this->recovery()->release($batch->id);
             $batch->items()->delete();
 
             // Get staff with salary profiles
@@ -134,6 +141,7 @@ class PayrollService
                     })
                     ->get();
 
+                $this->recovery()->release(null, $existingItems->pluck('id')->all());
                 foreach ($existingItems as $item) {
                     $item->details()->delete();
                     $item->delete();
@@ -169,6 +177,7 @@ class PayrollService
                     })
                     ->get();
 
+                $this->recovery()->release(null, $existingItems->pluck('id')->all());
                 foreach ($existingItems as $item) {
                     $item->details()->delete();
                     $item->delete();
@@ -290,14 +299,21 @@ class PayrollService
             $netSalary = round(($fullNetSalary / $daysInMonth) * $daysWorked, 2);
         }
 
+        $proRatedDeductions = $isProRata ? round(($totalDeductions / $daysInMonth) * $daysWorked, 2) : $totalDeductions;
+
+        // Staff bills are recovered in full (not pro-rated), up to the net pay
+        $recovered = $batch->recover_staff_bills !== false
+            ? $this->recovery()->deduct($payrollItem, $staff, (float) $netSalary)
+            : 0.0;
+
         // Update payroll item
         $payrollItem->update([
             'full_gross_salary' => $grossSalary,
             'gross_salary' => $isProRata ? round(($grossSalary / $daysInMonth) * $daysWorked, 2) : $grossSalary,
             'total_additions' => $totalAdditions,
-            'total_deductions' => $isProRata ? round(($totalDeductions / $daysInMonth) * $daysWorked, 2) : $totalDeductions,
-            'full_net_salary' => $fullNetSalary,
-            'net_salary' => $netSalary,
+            'total_deductions' => $proRatedDeductions + $recovered,
+            'full_net_salary' => $fullNetSalary - $recovered,
+            'net_salary' => $netSalary - $recovered,
         ]);
 
         return $payrollItem;
@@ -353,6 +369,8 @@ class PayrollService
             throw new \Exception('Cannot reject this batch. It must be in submitted status.');
         }
 
+        $this->recovery()->release($batch->id);
+
         $batch->update([
             'status' => PayrollBatch::STATUS_REJECTED,
             'rejected_by' => $rejector->id,
@@ -398,6 +416,9 @@ class PayrollService
                 'payment_method' => $paymentMethod,
                 'bank_id' => $paymentMethod === 'bank_transfer' ? $bankId : null,
             ]);
+
+            // Staff bills deducted in this batch are now settled (DR 2050 Salaries Payable, CR 1130)
+            $this->recovery()->settle($batch, $payer);
 
             return $batch->fresh();
         });

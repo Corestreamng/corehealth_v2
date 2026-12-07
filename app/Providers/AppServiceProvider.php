@@ -159,6 +159,7 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\ProductRequest::observe(\App\Observers\ClinicalOrderAutoBillObserver::class);
         HmoRemittance::observe(HmoRemittanceObserver::class);
         PurchaseOrderPayment::observe(PurchaseOrderPaymentObserver::class);
+        \App\Models\StockBatchPayment::observe(\App\Observers\Accounting\StockBatchPaymentObserver::class);
 
         // NEW: Petty Cash and Inter-Account Transfer observers
         PettyCashTransaction::observe(PettyCashObserver::class);
@@ -198,7 +199,8 @@ class AppServiceProvider extends ServiceProvider
         \App\Models\StockBatchTransaction::observe(\App\Observers\Accounting\StockAdjustmentAccountingObserver::class);
         \App\Models\StockBatchTransaction::observe(\App\Observers\Accounting\StockDispenseCostObserver::class);
         \App\Models\StockBatchReturn::observe(\App\Observers\Accounting\StockBatchReturnObserver::class);
-        \App\Models\StockUtilization::observe(\App\Observers\Accounting\StockUtilizationObserver::class);
+        // StockUtilization has no observer of its own: each stock movement it causes is costed at batch cost
+        // by StockDispenseCostObserver (see InventoryCostService::costedSources()).
 
         // NEW: CAPEX Expense observer - creates JE when CAPEX expenses are recorded/approved
         CapexProjectExpense::observe(CapexExpenseObserver::class);

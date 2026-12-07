@@ -136,18 +136,20 @@ class PayrollBatchObserver
             }
         }
 
-        // If there are deductions without linked accounts, they remain in Salaries Payable
-        // This is already handled by posting total_net to Salaries Payable
-        // The difference (gross - net) should equal total deductions
+        // Deductions whose pay head has no liability account (e.g. PAYE before it is linked to
+        // 2030 Tax Payable) are withheld in Salaries Payable, so the entry still balances.
+        // Without this line the entry was refused as unbalanced and no expense was recognised.
+        $withheld = round((float) $batch->total_gross - (float) $batch->total_net - $deductionsWithAccounts, 2);
+        if ($withheld > 0.01) {
+            $lines[] = [
+                'account_id' => $salaryPayable->id,
+                'debit_amount' => 0,
+                'credit_amount' => $withheld,
+                'description' => "Deductions withheld (pay heads without a liability account): {$batch->name}",
+                'department_id' => $batch->department_id ?? null,
+                'category' => 'payroll_deduction',
+            ];
 
-        // Verify the journal entry balances
-        $totalDebits = $batch->total_gross;
-        $totalCredits = $batch->total_net + $deductionsWithAccounts;
-        $expectedCredits = $batch->total_gross;
-
-        if (abs($totalCredits - $expectedCredits) > 0.01) {
-            // There's an imbalance - some deductions don't have linked accounts
-            // Add the difference to a general deductions payable or log warning
             Log::info('PayrollBatchObserver: Some deductions have no linked liability accounts', [
                 'batch_id' => $batch->id,
                 'deductions_with_accounts' => $deductionsWithAccounts,

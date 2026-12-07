@@ -339,7 +339,7 @@ class ReportController extends Controller
         $request->validate([
             'as_of_date' => 'nullable|date',
             'hmo_id' => 'nullable|integer|exists:hmos,id',
-            'receivable_type' => 'nullable|in:all,patient_overdrafts,hmo_claims,gl_receivables,staff_receivables',
+            'receivable_type' => 'nullable|in:all,patient_overdrafts,hmo_claims,gl_receivables,staff_receivables,organization_receivables',
             'min_amount' => 'nullable|numeric|min:0',
         ]);
 
@@ -431,7 +431,10 @@ class ReportController extends Controller
             }
         }
 
-        return view('accounting.reports.aged-payables', compact('report', 'asOfDate', 'fiscalPeriods', 'suppliers', 'filters'));
+        $activeBanks = \App\Models\Bank::active()->get();
+        $canPayBatches = auth()->user()->hasAnyRole(\App\Http\Controllers\Accounting\SupplierBatchPaymentController::ROLES);
+
+        return view('accounting.reports.aged-payables', compact('report', 'asOfDate', 'fiscalPeriods', 'suppliers', 'filters', 'activeBanks', 'canPayBatches'));
     }
 
     /**

@@ -126,6 +126,7 @@ class ApplicationStatu extends Model implements Auditable
         'lab_requires_billing',
         'imaging_requires_billing',
         'pharmacy_requires_billing',
+        'credit_bills_require_audit',
 
         // WeCare247 Integration
         'wecare_enabled',
@@ -156,6 +157,7 @@ class ApplicationStatu extends Model implements Auditable
         'lab_requires_billing' => 'boolean',
         'imaging_requires_billing' => 'boolean',
         'pharmacy_requires_billing' => 'boolean',
+        'credit_bills_require_audit' => 'boolean',
         'wecare_enabled' => 'boolean',
         'wecare_auto_sync_encounters' => 'boolean',
         'wecare_auto_sync_labs' => 'boolean',

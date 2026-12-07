@@ -1,5 +1,9 @@
 # Store, Inventory Governance & Supply Chain Management
 
+::: tip Store, Accounts & Payroll Playbook
+See the whole cycle on real screens with the figures worked out: stock bought four ways, requisitions to a ward, nurse and pharmacy use, the four ways to pay, Ops Audit, aged receivables and payroll recovery of staff bills. **[Open the playbook →](/user-guides/playbook/)**
+:::
+
 <span class="badge-role">ROLE GUARD: SUPERADMIN | ADMIN | super-admin | STORE | PHARMACY | ACCOUNTS</span>
 
 The **Store & Inventory Workbench** is the central logistics and materials engine of CoreHealth v2. It coordinates hospital multi-store procurement, automated purchase orders, Goods Receive Notes (GRNs), multi-tier batch and lot tracking, First-Expired-First-Out (FEFO) dispensing, departmental requisitions, electronic tally cards, ward stock utilization, damaged item disposals, supplier returns, and real-time General Ledger inventory balancing.

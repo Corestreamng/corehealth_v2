@@ -14,6 +14,18 @@ class StaffBill extends Model
 
     protected $table = 'staff_bills';
 
+    /**
+     * Status of a new bill charged to a staff member or organisation. Hospital Config
+     * "credit_bills_require_audit" on (default): it waits for Ops Audit ("pending_audit");
+     * off: it is a receivable at once ("pending").
+     */
+    public static function initialStatus(): string
+    {
+        $value = appsettings('credit_bills_require_audit');
+
+        return ($value === null || $value === '' || (bool) $value) ? 'pending_audit' : 'pending';
+    }
+
     protected $fillable = [
         'patient_id',
         'staff_user_id',
@@ -73,5 +85,19 @@ class StaffBill extends Model
         return $this->belongsToMany(Payment::class, 'staff_bill_payment_allocations', 'staff_bill_id', 'payment_id')
             ->withPivot('amount_allocated', 'discount_allocated')
             ->withTimestamps();
+    }
+
+    /** Release on audit; name who carries the bill in the payment's journal narration (the payment is saved first). */
+    protected static function booted(): void
+    {
+        // Ops Audit releases a credit bill: once audited (by any stamp path) it becomes an approved receivable
+        static::saving(function (self $bill) {
+            if ($bill->is_audited && $bill->status === 'pending_audit') {
+                $bill->status = 'pending';
+            }
+        });
+        static::created(function (self $bill) {
+            \App\Support\Accounting\Narration::appendToPaymentJournal($bill->payment_id, 'Billed to Staff: ' . \App\Support\Accounting\Narration::staff($bill->staffUser, $bill->staff_user_id));
+        });
     }
 }

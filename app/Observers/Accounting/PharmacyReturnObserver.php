@@ -134,7 +134,7 @@ class PharmacyReturnObserver
                     'account_id' => $patientLiabilityAccount->id,
                     'debit_amount' => 0,
                     'credit_amount' => $return->refund_to_patient,
-                    'description' => "Patient wallet refund: " . ($return->patient->user->name ?? 'Unknown'),
+                    'description' => "Patient wallet refund: " . \App\Support\Accounting\Narration::patient($return->patient, $return->patient_id),
                     'product_id' => $return->product_id,
                     'patient_id' => $return->patient_id,
                     'category' => 'pharmacy_return',
@@ -166,7 +166,7 @@ class PharmacyReturnObserver
                     'account_id' => $patientLiabilityAccount->id,
                     'debit_amount' => 0,
                     'credit_amount' => $return->refund_amount,
-                    'description' => "Patient wallet refund: " . ($return->patient->user->name ?? 'Unknown'),
+                    'description' => "Patient wallet refund: " . \App\Support\Accounting\Narration::patient($return->patient, $return->patient_id),
                     'product_id' => $return->product_id,
                     'patient_id' => $return->patient_id,
                     'category' => 'pharmacy_return',
@@ -227,7 +227,7 @@ class PharmacyReturnObserver
     protected function buildDescription(PharmacyReturn $return): string
     {
         $productName = $return->product->product_name ?? 'Unknown Product';
-        $patientName = $return->patient->user->name ?? 'Unknown Patient';
+        $patientName = \App\Support\Accounting\Narration::patient($return->patient, $return->patient_id);
         $condition = $return->restock ? 'Restockable' : 'Non-Restockable';
 
         return "Pharmacy Return ({$condition}) | Return #{$return->id} | Product: {$productName} | Patient: {$patientName} | Qty: {$return->qty_returned}";

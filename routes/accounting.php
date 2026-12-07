@@ -123,6 +123,9 @@ Route::prefix('accounting')->name('accounting.')->middleware(['auth', 'verified'
         Route::get('/bank-statement', [ReportController::class, 'bankStatement'])->name('bank-statement');
         Route::get('/aged-receivables', [ReportController::class, 'agedReceivables'])->name('aged-receivables');
         Route::get('/aged-payables', [ReportController::class, 'agedPayables'])->name('aged-payables');
+        // Credit batches received without a purchase order: what is owed, and paying it
+        Route::get('/batch-payables', [\App\Http\Controllers\Accounting\SupplierBatchPaymentController::class, 'index'])->name('batch-payables');
+        Route::post('/batch-payables/{batch}/pay', [\App\Http\Controllers\Accounting\SupplierBatchPaymentController::class, 'store'])->name('batch-payables.pay')->whereNumber('batch');
         Route::get('/daily-audit', [ReportController::class, 'dailyAudit'])->name('daily-audit');
 
         // Saved Filters

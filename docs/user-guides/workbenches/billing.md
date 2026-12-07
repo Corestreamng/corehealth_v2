@@ -1,5 +1,9 @@
 # Billing, Cashier & Revenue Cycle Workbench
 
+::: tip Store, Accounts & Payroll Playbook
+See the whole cycle on real screens with the figures worked out: stock bought four ways, requisitions to a ward, nurse and pharmacy use, the four ways to pay, Ops Audit, aged receivables and payroll recovery of staff bills. **[Open the playbook →](/user-guides/playbook/)**
+:::
+
 <span class="badge-role">ROLE GUARD: SUPERADMIN | ADMIN | ACCOUNTS | BILLER</span>
 
 The **Billing Workbench** is the financial engine of CoreHealth v2. It coordinates the hospital's point-of-sale revenue cycle, multi-tender settlements, corporate sponsor invoicing, staff medical billing, patient deposit wallets, and automated double-entry ledger integration.

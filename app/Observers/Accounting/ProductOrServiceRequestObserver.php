@@ -421,8 +421,8 @@ class ProductOrServiceRequestObserver
     {
         $parts = [
             "HMO Claim Validated",
-            "HMO: " . ($request->hmo?->name ?? 'Unknown'),
-            "Patient: " . ($request->patient?->fullname ?? 'Unknown'),
+            "HMO: " . \App\Support\Accounting\Narration::hmo($request->hmo, $request->hmo_id),
+            "Patient: " . \App\Support\Accounting\Narration::patient($request->patient, $request->user_id ? 'user ' . $request->user_id : null),
             "Amount: " . number_format($request->claims_amount, 2),
         ];
 

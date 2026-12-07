@@ -118,7 +118,7 @@ class PaymentObserver
      * Create journal entry for patient account transactions (ACC_DEPOSIT, ACC_WITHDRAW, ACC_ADJUSTMENT).
      * This integrates the PatientAccount system with the GL.
      */
-    public function createPatientAccountJournalEntry(Payment $payment): ?\App\Models\Accounting\JournalEntry
+    public function createPatientAccountJournalEntry(Payment $payment, ?string $entryDate = null): ?\App\Models\Accounting\JournalEntry
     {
         $accountingService = App::make(AccountingService::class);
 
@@ -133,7 +133,7 @@ class PaymentObserver
         }
 
         $amount = abs($payment->total);
-        $patientName = $payment->patient?->full_name ?? $payment->patient?->fullname ?? 'Unknown';
+        $patientName = \App\Support\Accounting\Narration::patient($payment->patient, $payment->patient_id);
         $lines = [];
         $description = '';
 
@@ -188,7 +188,12 @@ class PaymentObserver
             case 'ACC_WITHDRAW':
                 // Withdrawal from patient account (negative total in payment record)
                 // Check if this is a payment for services or a manual withdrawal/refund
-                $hasServiceItems = $payment->product_or_service_request()->exists();
+                // Billing creates the payment before it links the bill lines, so at this point the lines are not
+                // there yet: a withdrawal made with method ACCOUNT is always a checkout paid from the account
+                // (a refund or withdrawal is paid out by CASH/TRANSFER/POS). Without this, every pay-from-account
+                // checkout was booked as cash leaving the till.
+                $hasServiceItems = strtoupper((string) $payment->payment_method) === 'ACCOUNT'
+                    || $payment->product_or_service_request()->exists();
 
                 if ($hasServiceItems) {
                     // Payment from account for services
@@ -343,7 +348,8 @@ class PaymentObserver
             Payment::class,
             $payment->id,
             $description,
-            $lines
+            $lines,
+            $entryDate
         );
 
         // Update payment with journal entry reference
@@ -712,6 +718,11 @@ class PaymentObserver
             return '1130';
         }
 
+        // Staff bill recovered from salary: the deduction was withheld in Salaries Payable
+        if ($payment->payment_method === \App\Services\StaffBillPayrollRecovery::METHOD) {
+            return '2050';
+        }
+
         // If payment method is BILL_TO_ORGANIZATION, debit Accounts Receivable - Organizations
         if ($payment->payment_method === 'BILL_TO_ORGANIZATION') {
             return '1131';
@@ -787,11 +798,7 @@ class PaymentObserver
         if ($payment->payment_method === 'BILL_TO_STAFF') {
             $staffBill = \App\Models\StaffBill::where('payment_id', $payment->id)->with('staffUser.staff_profile')->first();
             if ($staffBill && $staffBill->staffUser) {
-                $staff = $staffBill->staffUser;
-                $profile = $staff->staff_profile;
-                $empCode = $profile ? $profile->employee_id : 'N/A';
-                $staffName = trim($staff->surname . ' ' . $staff->firstname . ' ' . $staff->othername);
-                $parts[] = "Billed to Staff: {$staffName} (Code: {$empCode})";
+                $parts[] = "Billed to Staff: " . \App\Support\Accounting\Narration::staff($staffBill->staffUser, $staffBill->staff_user_id);
             }
         }
 
@@ -824,7 +831,7 @@ class PaymentObserver
         }
 
         if ($payment->patient_id && $payment->patient) {
-            $parts[] = "Patient: " . ($payment->patient->fullname ?? $payment->patient->full_name ?? 'Unknown') . " (ID: {$payment->patient_id})";
+            $parts[] = "Patient: " . \App\Support\Accounting\Narration::patient($payment->patient, $payment->patient_id);
         }
 
         // Add items/services paid for
@@ -833,7 +840,7 @@ class PaymentObserver
             $itemsList = [];
             foreach ($items as $item) {
                 if ($item->product) {
-                    $itemsList[] = ($item->product->name ?? 'Product') . " (Qty: " . ($item->qty ?? 1) . ", Amt: " . number_format($item->payable_amount ?? 0, 2) . ")";
+                    $itemsList[] = ($item->product->product_name ?? 'Product') . " (Qty: " . ($item->qty ?? 1) . ", Amt: " . number_format($item->payable_amount ?? 0, 2) . ")";
                 } elseif ($item->service) {
                     $itemsList[] = ($item->service->service_name ?? $item->service->name ?? 'Service') . " (Amt: " . number_format($item->payable_amount ?? 0, 2) . ")";
                 }
@@ -871,6 +878,8 @@ class PaymentObserver
                     $staffName = trim($staff->surname . ' ' . $staff->firstname . ' ' . $staff->othername);
                     $desc .= " - {$staffName} ({$empCode})";
                 }
+            } elseif ($payment->payment_method === \App\Services\StaffBillPayrollRecovery::METHOD) {
+                $desc = 'Recovered from salary (Salaries Payable)' . ($payment->reference_no ? " - {$payment->reference_no}" : '');
             } else {
                 $desc = "Payment via " . ($payment->payment_method ?? 'Unknown');
                 if ($payment->bank) {

@@ -199,6 +199,10 @@
                         <h5 class="mb-0" style="color: #fd7e14;">₦{{ number_format($summary['supplier_payables'] ?? 0, 2) }}</h5>
                     </div>
                 </div>
+                <div class="d-flex justify-content-between border-top mt-2 pt-2 small">
+                    <span class="text-muted"><i class="mdi mdi-package-variant mr-1"></i>Credit batches (no PO): {{ $categories['batch_payables']['count'] ?? 0 }}</span>
+                    <strong style="color: #fd7e14;">₦{{ number_format($summary['batch_payables'] ?? 0, 2) }}</strong>
+                </div>
             </div>
         </div>
         <div class="col-md-3">
@@ -261,6 +265,12 @@
                     <a class="nav-link active" id="supplier-tab" data-bs-toggle="tab" href="#supplierPayables" role="tab">
                         <i class="mdi mdi-truck mr-1"></i> Supplier POs
                         <span class="badge bg-warning ms-1" style="background: #fd7e14 !important;">{{ $categories['supplier_payables']['count'] ?? 0 }}</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="batch-tab" data-bs-toggle="tab" href="#batchPayables" role="tab">
+                        <i class="mdi mdi-package-variant mr-1"></i> Credit Batches
+                        <span class="badge bg-warning ms-1">{{ $categories['batch_payables']['count'] ?? 0 }}</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -473,6 +483,62 @@
                     </div>
                 </div>
 
+                {{-- Credit Batches Tab: stock received on credit without a purchase order --}}
+                <div class="tab-pane fade" id="batchPayables" role="tabpanel">
+                    <div class="d-flex justify-content-between align-items-center mb-3 flex-wrap">
+                        <p class="text-muted mb-0">
+                            <i class="mdi mdi-information-outline mr-1"></i>
+                            {{ $categories['batch_payables']['description'] ?? 'Stock received on credit without a purchase order' }}
+                        </p>
+                        <span class="badge bg-light text-dark">Total: ₦{{ number_format($categories['batch_payables']['total'] ?? 0, 2) }}</span>
+                    </div>
+                    <div class="table-responsive">
+                        <table class="table table-hover" id="batchTable">
+                            <thead class="table-light">
+                                <tr>
+                                    <th>Date</th>
+                                    <th>Supplier</th>
+                                    <th>Batch / Product</th>
+                                    <th class="text-right">Value</th>
+                                    <th class="text-right">Returned</th>
+                                    <th class="text-right">Paid</th>
+                                    <th class="text-right">Balance</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @forelse($categories['batch_payables']['details'] ?? [] as $item)
+                                <tr>
+                                    <td>{{ $item['date'] }}</td>
+                                    <td><strong>{{ $item['supplier_name'] }}</strong></td>
+                                    <td><code>{{ $item['batch_number'] }}</code><br><small class="text-muted">{{ $item['product_name'] }} · {{ $item['store_name'] }}</small></td>
+                                    <td class="text-right">₦{{ number_format($item['value'], 2) }}</td>
+                                    <td class="text-right">₦{{ number_format($item['returned'], 2) }}</td>
+                                    <td class="text-right">₦{{ number_format($item['paid'], 2) }}</td>
+                                    <td class="text-right"><strong class="text-danger">₦{{ number_format($item['outstanding_amount'], 2) }}</strong></td>
+                                    <td>
+                                        @if($canPayBatches ?? false)
+                                        <button type="button" class="btn btn-sm btn-success pay-batch-btn" style="min-height: 36px;"
+                                            data-id="{{ $item['batch_id'] }}" data-batch="{{ $item['batch_number'] }}"
+                                            data-supplier="{{ $item['supplier_name'] }}" data-balance="{{ $item['outstanding_amount'] }}">
+                                            <i class="mdi mdi-cash-fast mr-1"></i>Pay
+                                        </button>
+                                        @endif
+                                    </td>
+                                </tr>
+                                @empty
+                                <tr>
+                                    <td colspan="8" class="text-center py-4 text-muted">
+                                        <i class="mdi mdi-check-circle mdi-48px text-success"></i>
+                                        <p class="mb-0 mt-2">No unpaid credit batches.</p>
+                                    </td>
+                                </tr>
+                                @endforelse
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+
                 {{-- Supplier Credits Tab --}}
                 <div class="tab-pane fade" id="supplierCredits" role="tabpanel">
                     <div class="d-flex justify-content-between align-items-center mb-3">
@@ -638,9 +704,11 @@
         </div>
     </div>
 </div>
+@include('accounting.reports.partials._pay_batch_modal')
 @endsection
 
 @push('scripts')
+<script src="{{ asset('js/aged-payables-batches.js') }}?v={{ filemtime(public_path('js/aged-payables-batches.js')) }}"></script>
 <script>
 $(document).ready(function() {
     // Initialize DataTables only if there's actual data (not just the empty state row)

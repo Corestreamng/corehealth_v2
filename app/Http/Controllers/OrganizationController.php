@@ -198,7 +198,7 @@ class OrganizationController extends Controller
     {
         $organization = Organization::findOrFail($id);
 
-        $bills = \App\Models\OrganizationBill::with(['patient', 'checkoutPayment'])
+        $bills = \App\Models\OrganizationBill::with(['patient.user', 'checkoutPayment'])
             ->where('organization_id', $id)
             ->where('outstanding_amount', '>', 0)
             ->orderBy('created_at', 'desc')
@@ -316,9 +316,10 @@ class OrganizationController extends Controller
                     $remainingPayment -= $allocatedPayment;
                 }
 
-                // Update organization balance (reduce by the total settled amount)
-                $organization->balance = max(0, $organization->balance - $totalSettled);
-                $organization->save();
+                // The organisation's balance is the sum of its outstanding bills (Organization::balance), so
+                // nothing else to update. Name the organisation on the settlement's journal, which was
+                // posted before any bill pointed at this payment.
+                \App\Support\Accounting\Narration::appendToPaymentJournal($payment->id, 'Organisation: ' . $organization->name . ' (' . $bills->count() . ' bill(s), ₦' . number_format($totalSettled, 2) . ' cleared)');
             });
 
             return redirect()->back()->with('success', 'Organization bills settled successfully.');

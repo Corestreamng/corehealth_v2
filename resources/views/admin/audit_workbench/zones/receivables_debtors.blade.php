@@ -68,7 +68,7 @@
                 </div>
                 <div class="card shadow-sm border-0"><div class="card-body p-3"><div class="table-responsive">
                     <table id="table-staff-receivables" class="table table-hover align-middle w-100">
-                        <thead class="bg-light"><tr><th>Date</th><th>Staff Details</th><th>Item Description</th><th>Billed Amount</th><th>Audit Action</th></tr></thead>
+                        <thead class="bg-light"><tr><th>Date</th><th>Staff Member &amp; Patient</th><th>Bill</th><th>Amount &amp; Status</th><th>Audit Action</th></tr></thead>
                         <tbody></tbody>
                     </table>
                 </div></div></div>
@@ -219,9 +219,9 @@ $(document).ready(function() {
         ajax: { url: "{{ route('audit.receivables-debtors.data', 'staff-receivables') }}", data: appendMultidimData },
         columns: [
             { data: 'created_at', name: 'created_at' },
-            { data: 'staff_details', name: 'staff.name' },
-            { data: 'item_details', name: 'product.product_name' },
-            { data: 'amount_formatted', name: 'payable_amount' },
+            { data: 'staff_details', name: 'staff_user_id', searchable: false },
+            { data: 'item_details', name: 'id' },
+            { data: 'amount_formatted', name: 'total_amount' },
             { data: 'action', name: 'action', orderable: false, searchable: false }
         ]
     }));

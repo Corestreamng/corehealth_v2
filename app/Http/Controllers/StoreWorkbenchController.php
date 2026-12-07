@@ -676,7 +676,7 @@ class StoreWorkbenchController extends Controller
 
             if ($acq === 'credit') {
                 $preview['debit_account'] = $invName;
-                $preview['credit_account'] = "2110 - Accounts Payable ({$supName} Sub-Account)";
+                $preview['credit_account'] = "2100 - Accounts Payable ({$supName} Sub-Account)";
                 $preview['explanation'] = "Increases inventory asset and creates accounts payable liability owed to {$supName}.";
             } elseif ($acq === 'cash') {
                 $preview['debit_account'] = $invName;
@@ -723,12 +723,12 @@ class StoreWorkbenchController extends Controller
                 $preview['credit_account'] = $invName;
                 $preview['explanation'] = 'Vendor owes hospital a refund and inventory is removed.';
             } else {
-                $preview['debit_account'] = "2110 - Accounts Payable ({$supName} Credit Note)";
+                $preview['debit_account'] = "2100 - Accounts Payable ({$supName} Credit Note)";
                 $preview['credit_account'] = $invName;
                 $preview['explanation'] = "Reduces outstanding liability owed to {$supName} and removes inventory.";
             }
         } elseif ($action === 'void_batch') {
-            $preview['debit_account'] = '2110 AP / 1030 Cash (Original Credit Source)';
+            $preview['debit_account'] = '2100 AP / 1030 Cash (Original Credit Source)';
             $preview['credit_account'] = $invName;
             $preview['explanation'] = 'Clean reversal of original intake entry. Does not hit shrinkage or loss accounts.';
         } elseif ($action === 'void_adjustment') {
@@ -1138,6 +1138,27 @@ class StoreWorkbenchController extends Controller
     }
 
     /**
+     * Everything about one tally-card line (movement, batch, source document, patient, journals, audit),
+     * for the line's Details panel.
+     */
+    public function tallyTransaction(StockBatchTransaction $transaction, \App\Services\Inventory\TallyTransactionDetails $details)
+    {
+        return response()->json(['success' => true, 'details' => $details->for($transaction)]);
+    }
+
+    /** @var array<int, ?StoreRequisition> requisitions already looked up while building rows */
+    protected array $requisitionCache = [];
+
+    protected function requisitionFor(int $id): ?StoreRequisition
+    {
+        if (!array_key_exists($id, $this->requisitionCache)) {
+            $this->requisitionCache[$id] = StoreRequisition::with(['fromStore:id,store_name', 'toStore:id,store_name'])->find($id);
+        }
+
+        return $this->requisitionCache[$id];
+    }
+
+    /**
      * One tally-card row (labels, reference link, direction, batch facts). Shared by the web feed and the paged feed
      * so both show exactly the same thing; the caller supplies the quantities and balances.
      */
@@ -1166,7 +1187,12 @@ class StoreWorkbenchController extends Controller
             $shortType = class_basename($refType);
             $map = self::TALLY_REF_LABELS[$shortType] ?? null;
 
-            if ($map) {
+            if ($shortType === 'StoreRequisition' && $refId && ($req = $this->requisitionFor((int) $refId))) {
+                // Show the number people see on the requisition page, and the other side of the transfer
+                $other = $tx->type === 'in' ? ('from ' . ($req->fromStore->store_name ?? '?')) : ('to ' . ($req->toStore->store_name ?? '?'));
+                $refLabel = $req->requisition_number . ' · ' . $other;
+                $refUrl = route('inventory.requisitions.show', $req->id);
+            } elseif ($map) {
                 $refLabel = $refId ? ($map['prefix'] . $refId) : rtrim($map['prefix'], ' #');
                 if ($map['url_route'] && $refId) {
                     try {

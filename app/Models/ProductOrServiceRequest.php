@@ -67,6 +67,22 @@ class ProductOrServiceRequest extends Model implements Auditable
         return $this->belongsTo(User::class, 'reception_validated_by');
     }
 
+    /**
+     * What the patient owes for this line. A NULL payable_amount means "standard price, no tariff"
+     * (how Billing charges it), so fall back to the current sale price × qty.
+     */
+    public function effectivePayable(): float
+    {
+        if ($this->payable_amount !== null) {
+            return (float) $this->payable_amount;
+        }
+        $unit = $this->product_id
+            ? optional(optional($this->product)->price)->current_sale_price
+            : optional(optional($this->service)->price)->sale_price;
+
+        return (float) ($unit ?? 0) * (float) ($this->qty ?? 1);
+    }
+
     public function product()
     {
         return $this->belongsTo(Product::class, 'product_id', 'id');

@@ -1,5 +1,9 @@
 # Internal Audit & OpsAudit Workbench
 
+::: tip Store, Accounts & Payroll Playbook
+See the whole cycle on real screens with the figures worked out: stock bought four ways, requisitions to a ward, nurse and pharmacy use, the four ways to pay, Ops Audit, aged receivables and payroll recovery of staff bills. **[Open the playbook →](/user-guides/playbook/)**
+:::
+
 <span class="badge-role">ROLE GUARD: SUPERADMIN | ADMIN | AUDITOR | AUDIT</span>
 
 The **OpsAudit Workbench** provides internal control teams and financial controllers with real-time audit worksheets, shift handover reconciliation certificates, and tamper-resistant digital audit stamping.

@@ -45,7 +45,7 @@ class FinanceModulesMobileTest extends TestCase
             'liabilities', 'liabilities/datatable' . self::DT, 'liabilities/create', 'leases', 'leases/datatable' . self::DT, 'leases/create', 'leases/reports/ifrs16',
             'cost-centers', 'cost-centers/datatable' . self::DT, 'cost-centers/create', 'cost-centers/allocations/index',
             'kpi', 'kpi/definitions', 'kpi/datatable' . self::DT, 'kpi/alerts', 'kpi/configure', 'kpi/create',
-            'bank-reconciliation', 'bank-reconciliation/datatable' . self::DT,
+            'bank-reconciliation', 'bank-reconciliation/datatable' . self::DT, 'batch-payables',
         ];
         foreach ([
             ['fixed_assets', 'fixed-assets/%d', 'fixed-assets/%d/depreciation-history'], ['capex_projects', 'capex/%d'], ['budgets', 'budgets/%d'],

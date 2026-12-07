@@ -32,7 +32,7 @@
                                         </th>
                                         <th>Date</th>
                                         <th>Patient</th>
-                                        <th>Service</th>
+                                        <th>Bill</th>
                                         <th>Total Amount</th>
                                         <th>Discount</th>
                                         <th>Outstanding</th>
@@ -46,13 +46,13 @@
                                                 <input type="checkbox" name="bill_ids[]" value="{{ $bill->id }}" class="form-check-input bill-checkbox" data-outstanding="{{ $bill->outstanding_amount }}">
                                             </td>
                                             <td>{{ $bill->created_at->format('M d, Y H:i') }}</td>
-                                            <td>{{ $bill->patient ? $bill->patient->fullname : 'N/A' }}</td>
-                                            <td>{{ $bill->service ? $bill->service->service_name : 'N/A' }}</td>
+                                            <td>{{ \App\Support\Accounting\Narration::patient($bill->patient, $bill->patient_id) }}</td>
+                                            <td>Checkout payment #{{ $bill->payment_id }}</td>
                                             <td>₦{{ number_format($bill->total_amount, 2) }}</td>
                                             <td>₦{{ number_format($bill->discount_amount, 2) }}</td>
                                             <td class="text-danger fw-bold">₦{{ number_format($bill->outstanding_amount, 2) }}</td>
                                             <td>
-                                                <span class="badge bg-warning text-dark">{{ ucfirst($bill->status) }}</span>
+                                                <span class="badge bg-warning text-dark">{{ ['pending_audit' => 'Awaiting audit', 'pending' => 'Receivable', 'partial' => 'Part paid'][$bill->status] ?? ucfirst($bill->status) }}</span>
                                             </td>
                                         </tr>
                                     @empty

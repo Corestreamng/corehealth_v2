@@ -21,14 +21,17 @@
     .border-left-dark { border-left: 4px solid #343a40 !important; }
     .border-left-purple { border-left: 4px solid #6f42c1 !important; }
 
-    .stat-value { font-size: 1.5rem; font-weight: 700; }
+    .stat-value { font-size: clamp(1rem, 1.25vw, 1.35rem); font-weight: 700; white-space: nowrap; }
     .stat-label { font-size: 0.75rem; color: #6c757d; text-transform: uppercase; letter-spacing: 0.5px; }
 
     .nav-tabs .nav-link { color: #495057; font-weight: 500; border: none; padding: 0.75rem 1.25rem; }
     .nav-tabs .nav-link.active { color: #007bff; border-bottom: 3px solid #007bff; background: transparent; }
     .nav-tabs .nav-link:hover { border-bottom: 3px solid #dee2e6; }
 
-    .category-card { background: #f8f9fa; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; }
+    .category-card { background: #f8f9fa; border-radius: 8px; padding: 1rem; margin-bottom: 1rem; height: 100%; }
+    .category-card > .d-flex { flex-direction: column; align-items: flex-start !important; gap: .35rem; }
+    .category-card .text-right { text-align: left !important; }
+    .category-card h5 { white-space: nowrap; font-size: 1.1rem; }
     .category-card h6 { color: #495057; margin-bottom: 0.5rem; }
     .category-card .badge { font-size: 0.7rem; }
 
@@ -90,6 +93,7 @@
                             <option value="hmo_claims" {{ ($filters['receivable_type'] ?? '') == 'hmo_claims' ? 'selected' : '' }}>HMO Claims</option>
                             <option value="gl_receivables" {{ ($filters['receivable_type'] ?? '') == 'gl_receivables' ? 'selected' : '' }}>GL Receivables</option>
                             <option value="staff_receivables" {{ ($filters['receivable_type'] ?? '') == 'staff_receivables' ? 'selected' : '' }}>Staff Receivables</option>
+                            <option value="organization_receivables" {{ ($filters['receivable_type'] ?? '') == 'organization_receivables' ? 'selected' : '' }}>Organisation Receivables</option>
                         </select>
                     </div>
                     <div class="col-md-2">
@@ -180,8 +184,8 @@
     </div>
 
     {{-- Category Summary Cards --}}
-    <div class="row mb-4">
-        <div class="col-md-3">
+    <div class="row row-cols-1 row-cols-md-3 row-cols-xl-5 g-3 mb-4">
+        <div class="col">
             <div class="category-card border-left-danger">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
@@ -194,7 +198,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col">
             <div class="category-card border-left-purple">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
@@ -207,7 +211,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col">
             <div class="category-card border-left-info">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
@@ -220,7 +224,7 @@
                 </div>
             </div>
         </div>
-        <div class="col-md-3">
+        <div class="col">
             <div class="category-card border-left-warning">
                 <div class="d-flex justify-content-between align-items-center">
                     <div>
@@ -229,6 +233,19 @@
                     </div>
                     <div class="text-right">
                         <h5 class="mb-0 text-warning">₦{{ number_format($summary['staff_receivables'] ?? 0, 2) }}</h5>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div class="col">
+            <div class="category-card border-left-danger">
+                <div class="d-flex justify-content-between align-items-center">
+                    <div>
+                        <h6><i class="mdi mdi-domain mr-1"></i> Organisation Receivables</h6>
+                        <small class="text-muted">{{ $categories['organization_receivables']['count'] ?? 0 }} bills</small>
+                    </div>
+                    <div class="text-right">
+                        <h5 class="mb-0 text-danger">₦{{ number_format($summary['organization_receivables'] ?? 0, 2) }}</h5>
                     </div>
                 </div>
             </div>
@@ -255,6 +272,12 @@
                     <a class="nav-link" id="gl-tab" data-bs-toggle="tab" href="#glReceivables" role="tab">
                         <i class="mdi mdi-book-open-page-variant mr-1"></i> GL Accounts
                         <span class="badge bg-info ms-1">{{ $categories['gl_receivables']['count'] ?? 0 }}</span>
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="organisation-tab" data-bs-toggle="tab" href="#organisationReceivables" role="tab">
+                        <i class="mdi mdi-domain mr-1"></i> Organisations
+                        <span class="badge bg-danger ms-1">{{ $categories['organization_receivables']['count'] ?? 0 }}</span>
                     </a>
                 </li>
                 <li class="nav-item">
@@ -485,6 +508,8 @@
                     </div>
                 </div>
 
+                @include('accounting.reports.partials._aged-organisation-receivables')
+
                 {{-- Staff Receivables Tab --}}
                 <div class="tab-pane fade" id="staffReceivables" role="tabpanel">
                     <ul class="nav nav-pills mb-4" id="staffSubTabs" role="tablist">
@@ -553,15 +578,22 @@
                                             <td>{{ $item['days_old'] }} d</td>
                                             <td class="text-right">
                                                 <strong class="text-warning">₦{{ number_format($item['amount'], 2) }}</strong>
+                                                @if(($item['in_payroll'] ?? 0) > 0)
+                                                    <span class="badge bg-info text-white d-block mt-1" title="Deducted from salary; settled when the payroll is paid">
+                                                        In payroll {{ implode(', ', $item['payroll_batches']) }}: ₦{{ number_format($item['in_payroll'], 2) }}
+                                                    </span>
+                                                @endif
                                             </td>
                                             <td>
-                                                @if(Auth::user()->hasAnyRole(['SUPERADMIN', 'ADMIN', 'super-admin', 'ACCOUNTS', 'accounts', 'AUDITOR', 'auditor']))
+                                                @if(($item['amount'] - ($item['in_payroll'] ?? 0)) <= 0)
+                                                    <span class="text-muted small">Settles with payroll</span>
+                                                @elseif(Auth::user()->hasAnyRole(['SUPERADMIN', 'ADMIN', 'super-admin', 'ACCOUNTS', 'accounts', 'AUDITOR', 'auditor']))
                                                     <button type="button" class="btn btn-xs btn-primary settle-single-bill-btn"
                                                         data-id="{{ $item['id'] }}"
                                                         data-staff-id="{{ $item['staff_id'] }}"
                                                         data-staff-name="{{ $item['name'] }}"
                                                         data-reference="{{ $item['reference'] }}"
-                                                        data-amount="{{ $item['amount'] }}">
+                                                        data-amount="{{ $item['amount'] - ($item['in_payroll'] ?? 0) }}">
                                                         Settle
                                                     </button>
                                                 @else
@@ -650,7 +682,7 @@
                                                                     @if(floatval($payment->pivot->discount_allocated) > 0)
                                                                         <div class="mb-1"><strong>Discount Portion:</strong> <span class="text-danger font-weight-bold">₦{{ number_format(floatval($payment->pivot->discount_allocated), 2) }}</span></div>
                                                                     @endif
-                                                                    <div class="mb-1"><strong>Method:</strong> <span class="badge bg-secondary text-white font-weight-bold text-uppercase" style="font-size:0.6rem;">{{ $payment->payment_method }}</span></div>
+                                                                    <div class="mb-1"><strong>Method:</strong> <span class="badge bg-secondary text-white font-weight-bold text-uppercase" style="font-size:0.6rem;">{{ str_replace('_', ' ', $payment->payment_method) }}</span></div>
                                                                     @if($payment->bank)
                                                                         <div class="mb-1 text-truncate"><strong>Bank:</strong> <span class="text-muted" style="font-size: 0.75rem;">{{ $payment->bank->name }}</span></div>
                                                                     @endif

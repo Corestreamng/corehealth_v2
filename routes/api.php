@@ -1428,6 +1428,7 @@ Route::prefix('mobile/store')->middleware(['auth:sanctum', 'native.workspace:sto
     Route::get('tally-card/data', [$wb, 'tallyCardData']);
     Route::get('tally-card/page', [$wb, 'tallyCardPage']);
     Route::get('tally-card/pending-actions', [$wb, 'pendingActions']);
+    Route::get('tally-card/transaction/{transaction}', [$wb, 'tallyTransaction'])->whereNumber('transaction');
     Route::get('batch-availability', [$wb, 'getBatchAvailability']);
     Route::get('store-batches', [$wb, 'getStoreBatches']);
     Route::post('journal-preview', [$wb, 'previewJournalImpact']);
@@ -1795,6 +1796,9 @@ Route::prefix('mobile/accounting')->middleware(['auth:sanctum', 'native.workspac
     Route::get('accounts-payable', [$po, 'accountsPayable']);
     Route::get('purchase-orders/{purchaseOrder}', [\App\Http\Controllers\API\MobileStoreController::class, 'purchaseOrder'])->whereNumber('purchaseOrder');
     Route::post('purchase-orders/{purchaseOrder}/payment', [$po, 'recordPayment'])->whereNumber('purchaseOrder');
+    // Credit batches received without a purchase order (Aged Payables → Credit Batches)
+    Route::get('batch-payables', [\App\Http\Controllers\Accounting\SupplierBatchPaymentController::class, 'index']);
+    Route::post('batch-payables/{batch}/pay', [\App\Http\Controllers\Accounting\SupplierBatchPaymentController::class, 'store'])->whereNumber('batch');
     Route::get('suppliers/search', [\App\Http\Controllers\SupplierController::class, 'search']);
 
     // Patient deposits (wallet top-ups, applying and refunding them)

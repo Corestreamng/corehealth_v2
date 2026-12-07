@@ -72,6 +72,18 @@ class ExpenseObserver
      */
     protected function createExpenseJournalEntry(Expense $expense): void
     {
+        // A payroll expense records Accounts' approval of a paid payroll batch. Its GL is posted by
+        // PayrollBatchObserver (approved: DR 6040 / CR 2050; paid: DR 2050 / CR bank); posting
+        // DR 6040 / CR cash here as well would expense and pay the salaries twice.
+        if ($expense->reference_type === 'payroll_batch') {
+            Log::info('ExpenseObserver: payroll expense approved; GL already posted by the payroll batch', [
+                'expense_id' => $expense->id,
+                'payroll_batch_id' => $expense->reference_id,
+            ]);
+
+            return;
+        }
+
         $accountingService = App::make(AccountingService::class);
 
         $debitAccountCode = $this->getDebitAccountCode($expense);
@@ -209,7 +221,7 @@ class ExpenseObserver
         ];
 
         if ($expense->supplier) {
-            $parts[] = "Supplier: " . ($expense->supplier->name ?? 'Unknown');
+            $parts[] = "Supplier: " . \App\Support\Accounting\Narration::supplier($expense->supplier, $expense->supplier_id);
         }
 
         if ($expense->description) {
@@ -228,7 +240,7 @@ class ExpenseObserver
         }
 
         if ($expense->store) {
-            $parts[] = "Store: " . ($expense->store->name ?? 'Unknown');
+            $parts[] = "Store: " . \App\Support\Accounting\Narration::store($expense->store, $expense->store_id);
         }
 
         return implode(' | ', $parts);
@@ -242,11 +254,11 @@ class ExpenseObserver
         if ($side === 'debit') {
             $desc = "Expense: " . ($expense->title ?? 'Untitled') . " (" . ($expense->category ?? 'Other') . ")";
             if ($expense->supplier) {
-                $desc .= " - Supplier: " . ($expense->supplier->name ?? 'Unknown');
+                $desc .= " - Supplier: " . \App\Support\Accounting\Narration::supplier($expense->supplier, $expense->supplier_id);
             }
         } else {
             if ($expense->supplier_id && !$expense->payment_method) {
-                $desc = "Accounts Payable - " . ($expense->supplier->name ?? 'Supplier');
+                $desc = "Accounts Payable - " . \App\Support\Accounting\Narration::supplier($expense->supplier, $expense->supplier_id);
             } else {
                 $desc = "Paid via " . ($expense->payment_method ?? 'Unknown');
                 if ($expense->payment_reference) {

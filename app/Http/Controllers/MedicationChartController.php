@@ -1450,6 +1450,13 @@ class MedicationChartController extends Controller
                 $admin->store_id = $storeId;
                 $admin->dispensed_from_batch_id = $dispensedBatchId;
                 $admin->save();
+
+                // Point the stock movements at this administration so the tally card can show it
+                \App\Models\StockBatchTransaction::where('reference_type', MedicationAdministration::class)
+                    ->whereNull('reference_id')
+                    ->whereIn('stock_batch_id', array_keys($dispensed))
+                    ->where('created_at', '>=', now()->subMinutes(5))
+                    ->update(['reference_id' => $admin->id]);
             }
 
             DB::commit();

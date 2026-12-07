@@ -79,4 +79,18 @@ class OrganizationBill extends Model
             ->withPivot('amount_allocated', 'discount_allocated')
             ->withTimestamps();
     }
+
+    /** Release on audit; name who carries the bill in the payment's journal narration (the payment is saved first). */
+    protected static function booted(): void
+    {
+        // Ops Audit releases a credit bill: once audited (by any stamp path) it becomes an approved receivable
+        static::saving(function (self $bill) {
+            if ($bill->is_audited && $bill->status === 'pending_audit') {
+                $bill->status = 'pending';
+            }
+        });
+        static::created(function (self $bill) {
+            \App\Support\Accounting\Narration::appendToPaymentJournal($bill->payment_id, 'Billed to Organisation: ' . ($bill->organization?->name ?? ('Organisation #' . $bill->organization_id)));
+        });
+    }
 }

@@ -216,6 +216,7 @@ class HospitalConfigController extends Controller
             'lab_requires_billing' => 'boolean',
             'imaging_requires_billing' => 'boolean',
             'pharmacy_requires_billing' => 'boolean',
+            'credit_bills_require_audit' => 'boolean',
 
             // Emergency Intake Toggles
             'enable_ei_reception' => 'boolean',
@@ -297,6 +298,7 @@ class HospitalConfigController extends Controller
         $validated['lab_requires_billing'] = $request->has('lab_requires_billing');
         $validated['imaging_requires_billing'] = $request->has('imaging_requires_billing');
         $validated['pharmacy_requires_billing'] = $request->has('pharmacy_requires_billing');
+        $validated['credit_bills_require_audit'] = $request->has('credit_bills_require_audit');
         $validated['enable_ei_reception'] = $request->has('enable_ei_reception');
         $validated['enable_ei_imaging'] = $request->has('enable_ei_imaging');
         $validated['enable_ei_hmo'] = $request->has('enable_ei_hmo');

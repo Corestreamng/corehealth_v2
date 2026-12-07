@@ -2615,7 +2615,7 @@ class NursingWorkbenchController extends Controller
                         'type' => $type,
                         'type_label' => $isProduct ? 'Product' : 'Service',
                         'name' => $name,
-                        'price' => $posr->payable_amount + $posr->claims_amount,
+                        'price' => ($posr->payable_amount ?? $basePrice) + ($posr->claims_amount ?? 0),
                         'hmo_covers' => $posr->claims_amount ?? 0,
                         'payable' => $posr->payable_amount ?? $basePrice,
                         'coverage_mode' => $posr->coverage_mode ?? null,
@@ -2754,7 +2754,7 @@ class NursingWorkbenchController extends Controller
         foreach ($labRequests as $req) {
             if ($req->productOrServiceRequest) {
                 $stats['hmo_covered'] += $req->productOrServiceRequest->claims_amount ?? 0;
-                $stats['patient_payable'] += $req->productOrServiceRequest->payable_amount ?? 0;
+                $stats['patient_payable'] += $req->productOrServiceRequest->effectivePayable();
             }
         }
 
@@ -2772,7 +2772,7 @@ class NursingWorkbenchController extends Controller
         foreach ($imagingRequests as $req) {
             if ($req->productOrServiceRequest) {
                 $stats['hmo_covered'] += $req->productOrServiceRequest->claims_amount ?? 0;
-                $stats['patient_payable'] += $req->productOrServiceRequest->payable_amount ?? 0;
+                $stats['patient_payable'] += $req->productOrServiceRequest->effectivePayable();
             }
         }
 
@@ -2790,7 +2790,7 @@ class NursingWorkbenchController extends Controller
         foreach ($productRequests as $req) {
             if ($req->productOrServiceRequest) {
                 $stats['hmo_covered'] += $req->productOrServiceRequest->claims_amount ?? 0;
-                $stats['patient_payable'] += $req->productOrServiceRequest->payable_amount ?? 0;
+                $stats['patient_payable'] += $req->productOrServiceRequest->effectivePayable();
             }
         }
 
@@ -2817,7 +2817,7 @@ class NursingWorkbenchController extends Controller
         $stats['completed'] += $posrRequests->whereNotNull('payment_id')->count();
         foreach ($posrRequests as $req) {
             $stats['hmo_covered'] += $req->claims_amount ?? 0;
-            $stats['patient_payable'] += $req->payable_amount ?? 0;
+            $stats['patient_payable'] += $req->effectivePayable();
         }
 
         return response()->json([

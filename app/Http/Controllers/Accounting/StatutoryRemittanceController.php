@@ -51,6 +51,7 @@ class StatutoryRemittanceController extends Controller
         // Get pay heads that are deductions with liability accounts
         $payHeads = PayHead::where('type', 'deduction')
             ->whereNotNull('liability_account_id')
+            ->where('code', '!=', \App\Services\StaffBillPayrollRecovery::PAY_HEAD_CODE) // recovered by the hospital, nothing to remit
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
@@ -92,6 +93,7 @@ class StatutoryRemittanceController extends Controller
     {
         $payHeads = PayHead::where('type', 'deduction')
             ->whereNotNull('liability_account_id')
+            ->where('code', '!=', \App\Services\StaffBillPayrollRecovery::PAY_HEAD_CODE) // recovered by the hospital, nothing to remit
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
@@ -210,6 +212,7 @@ class StatutoryRemittanceController extends Controller
 
         $payHeads = PayHead::where('type', 'deduction')
             ->whereNotNull('liability_account_id')
+            ->where('code', '!=', \App\Services\StaffBillPayrollRecovery::PAY_HEAD_CODE) // recovered by the hospital, nothing to remit
             ->where('is_active', true)
             ->orderBy('name')
             ->get();
@@ -469,11 +472,12 @@ class StatutoryRemittanceController extends Controller
         $payHeads = PayHead::with('liabilityAccount')
             ->where('type', 'deduction')
             ->whereNotNull('liability_account_id')
+            ->where('code', '!=', \App\Services\StaffBillPayrollRecovery::PAY_HEAD_CODE) // recovered by the hospital, nothing to remit
             ->where('is_active', true)
             ->get()
             ->map(function ($payHead) {
                 $liabilityAccount = $payHead->liabilityAccount;
-                $balance = $liabilityAccount ? $liabilityAccount->getCurrentBalance() : 0;
+                $balance = $liabilityAccount ? $liabilityAccount->getBalance() : 0;
 
                 return [
                     'pay_head_id' => $payHead->id,

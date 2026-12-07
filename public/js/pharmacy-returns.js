@@ -2115,6 +2115,7 @@ function renderDispensingHistory(history) {
 
     history.forEach(item => {
         const basePrice = parseFloat(item.base_price || 0);
+        // payable_amount / claims_amount are bill-line totals, already × qty
         const patientPaid = parseFloat(item.payable_amount || 0);
         const hmoPaid = parseFloat(item.claims_amount || 0);
         const qty = parseInt(item.qty) || 1;
@@ -2130,11 +2131,11 @@ function renderDispensingHistory(history) {
                 <td class="text-right"><span class="text-muted">₦${(basePrice * qty).toLocaleString()}</span></td>
                 <td class="text-right">
                     <strong class="${patientPaid> 0 ? 'text-danger' : 'text-success'}">
-                        ₦${(patientPaid * qty).toLocaleString()}
+                        ₦${patientPaid.toLocaleString()}
                     </strong>
                 </td>
                 <td class="text-right">
-                    ${hmoPaid> 0 ? `<strong class="text-primary">₦${(hmoPaid * qty).toLocaleString()}</strong>` : '<span class="text-muted">-</span>'}
+                    ${hmoPaid> 0 ? `<strong class="text-primary">₦${hmoPaid.toLocaleString()}</strong>` : '<span class="text-muted">-</span>'}
                 </td>
                 <td>${item.dispensed_by || 'System'}</td>
                 <td>

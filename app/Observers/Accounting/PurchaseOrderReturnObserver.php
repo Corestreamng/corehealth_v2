@@ -28,8 +28,11 @@ use Illuminate\Support\Facades\Log;
 class PurchaseOrderReturnObserver
 {
     // Account codes
-    private const INVENTORY_STORE = '1310'; // Inventory - Medical Supplies
-    private const AP_SUPPLIERS = '2110'; // Accounts Payable - Suppliers
+    // A return reverses the PO's own receipt entry (PurchaseOrderObserver: DR 1300 / CR 2100 + supplier
+    // sub-account), so it uses the same accounts. It used to debit 2110 and credit 1310, which left the
+    // supplier's balance overstated and moved value between inventory accounts.
+    private const INVENTORY_STORE = '1300'; // Inventory, as the PO receipt debited it
+    private const AP_SUPPLIERS = '2100'; // Accounts Payable (supplier sub-account), as the PO receipt credited it
     private const AR = '1200'; // Accounts Receivable (supplier owes us)
 
     public function updated(PurchaseOrderReturn $return): void
@@ -73,6 +76,11 @@ class PurchaseOrderReturnObserver
         $drCode = $this->getDebitAccountCode($return->payment_status_at_return);
         $drAccount = Account::where('code', $drCode)->first();
         $inventoryAccount = Account::where('code', self::INVENTORY_STORE)->first();
+        $supplierSubAccountId = null;
+        $supplier = $return->purchaseOrder?->supplier;
+        if ($drCode === self::AP_SUPPLIERS && $supplier) {
+            $supplierSubAccountId = App::make(\App\Services\Accounting\SubAccountService::class)->getOrCreateSupplierSubAccount($supplier)?->id;
+        }
 
         if (!$drAccount || !$inventoryAccount) {
             Log::warning('PurchaseOrderReturnObserver: Required accounts not found', [
@@ -98,6 +106,7 @@ class PurchaseOrderReturnObserver
         $lines = [
             [
                 'account_id' => $drAccount->id,
+                'sub_account_id' => $supplierSubAccountId,
                 'debit_amount' => $return->total_value,
                 'credit_amount' => 0,
                 'description' => $drCode === self::AP_SUPPLIERS

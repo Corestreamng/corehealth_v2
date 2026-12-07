@@ -92,7 +92,7 @@ class PurchaseOrderPaymentObserver
                 'sub_account_id' => $supplierSubAccount?->id,
                 'debit_amount' => $payment->amount,
                 'credit_amount' => 0,
-                'description' => "AP cleared: PO {$po->po_number} - " . ($po->supplier?->name ?? 'Unknown Supplier'),
+                'description' => "AP cleared: PO {$po->po_number} - " . \App\Support\Accounting\Narration::supplier($po->supplier, $po->supplier_id),
                 // METADATA
                 'supplier_id' => $po->supplier_id,
                 'category' => 'po_payment',
@@ -166,7 +166,7 @@ class PurchaseOrderPaymentObserver
         $parts = [
             "Supplier Payment",
             "PO: " . ($po->po_number ?? 'N/A'),
-            "Supplier: " . ($po->supplier?->name ?? 'Unknown'),
+            "Supplier: " . \App\Support\Accounting\Narration::supplier($po->supplier, $po->supplier_id),
             "Amount: " . number_format($payment->amount, 2),
             "Method: " . ($payment->payment_method ?? 'Unknown'),
         ];

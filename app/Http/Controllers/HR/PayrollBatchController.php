@@ -10,6 +10,7 @@ use App\Models\HR\PayrollItem;
 use App\Models\Staff;
 use App\Services\HrAttachmentService;
 use App\Services\PayrollService;
+use App\Services\StaffBillPayrollRecovery;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Validator;
 
@@ -53,6 +54,29 @@ class PayrollBatchController extends Controller
             ->first();
 
         $totalNet = ($totals->total_gross ?? 0) - ($totals->total_deductions ?? 0);
+
+        // Staff bill recovery estimate (audited staff bills, capped at each person's net pay)
+        $perStaff = Staff::active()->withSalaryProfile()
+            ->join('staff_salary_profiles', function ($join) {
+                $join->on('staff.id', '=', 'staff_salary_profiles.staff_id')
+                    ->where('staff_salary_profiles.is_active', true);
+            })
+            ->leftJoin('departments', 'staff.department_id', '=', 'departments.id')
+            ->selectRaw('
+                staff.id, staff.user_id,
+                COALESCE(departments.name, "Unassigned") as department_name,
+                COALESCE(staff.employment_type, "unspecified") as employment_type,
+                COALESCE(staff_salary_profiles.gross_salary, staff_salary_profiles.basic_salary)
+                    - COALESCE(staff_salary_profiles.total_deductions, 0) as net
+            ')
+            ->get();
+        $recovery = app(StaffBillPayrollRecovery::class)->estimateForStaff(
+            $perStaff->mapWithKeys(fn ($s) => [$s->id => ['user_id' => $s->user_id, 'net' => (float) $s->net]])->all()
+        );
+        $recoveryBy = fn (string $field) => $perStaff->groupBy($field)
+            ->map(fn ($rows) => round($rows->sum(fn ($s) => $recovery[$s->id] ?? 0), 2));
+        $recoveryByDept = $recoveryBy('department_name');
+        $recoveryByType = $recoveryBy('employment_type');
 
         // By Department
         $byDepartment = Staff::active()
@@ -106,16 +130,18 @@ class PayrollBatchController extends Controller
             'total_gross' => $totals->total_gross ?? 0,
             'total_deductions' => $totals->total_deductions ?? 0,
             'total_net' => $totalNet,
-            'by_department' => $byDepartment->map(function ($dept) {
+            'staff_bill_recovery' => round(array_sum($recovery), 2),
+            'by_department' => $byDepartment->map(function ($dept) use ($recoveryByDept) {
                 return [
                     'department' => $dept->department_name,
                     'count' => $dept->staff_count,
                     'total_gross' => $dept->total_gross,
                     'total_deductions' => $dept->total_deductions,
                     'total_net' => $dept->total_net,
+                    'staff_bill_recovery' => $recoveryByDept[$dept->department_name] ?? 0,
                 ];
             }),
-            'by_employment_type' => $byEmploymentType->map(function ($type) {
+            'by_employment_type' => $byEmploymentType->map(function ($type) use ($recoveryByType) {
                 return [
                     'employment_type' => $type->employment_type,
                     'label' => $type->employment_type_label,
@@ -123,6 +149,7 @@ class PayrollBatchController extends Controller
                     'total_gross' => $type->total_gross,
                     'total_deductions' => $type->total_deductions,
                     'total_net' => $type->total_net,
+                    'staff_bill_recovery' => $recoveryByType[$type->employment_type] ?? 0,
                 ];
             }),
         ]);
@@ -208,7 +235,17 @@ class PayrollBatchController extends Controller
         $perPage = $request->get('per_page', 50);
         $staff = $query->paginate($perPage);
 
-        $mappedStaff = $staff->getCollection()->map(function ($s) {
+        $recovery = app(StaffBillPayrollRecovery::class)->estimateForStaff(
+            $staff->getCollection()->mapWithKeys(function ($s) {
+                $p = $s->currentSalaryProfile;
+                $gross = $p ? (float) ($p->gross_salary ?? $p->calculateGrossSalary()) : 0;
+                $ded = $p ? (float) ($p->total_deductions ?? $p->calculateTotalDeductions()) : 0;
+
+                return [$s->id => ['user_id' => $s->user_id, 'net' => $gross - $ded]];
+            })->all()
+        );
+
+        $mappedStaff = $staff->getCollection()->map(function ($s) use ($recovery) {
             $profile = $s->currentSalaryProfile;
             $user = $s->user;
 
@@ -228,6 +265,7 @@ class PayrollBatchController extends Controller
                 'gross_salary' => $grossSalary,
                 'total_deductions' => $totalDeductions,
                 'net_salary' => $netSalary,
+                'staff_bill_recovery' => $recovery[$s->id] ?? 0,
             ];
         });
 
@@ -404,6 +442,7 @@ class PayrollBatchController extends Controller
                 'duplicate_action' => 'nullable|in:skip,overwrite,selective',
                 'skip_staff_ids' => 'nullable|array',
                 'replace_staff_ids' => 'nullable|array',
+                'recover_staff_bills' => 'nullable|boolean',
             ]);
 
             if ($validator->fails()) {
@@ -436,6 +475,7 @@ class PayrollBatchController extends Controller
                     'work_period_end' => $workPeriodEnd,
                     'days_in_month' => $daysInMonth,
                     'days_worked' => $daysWorked,
+                    'recover_staff_bills' => $request->boolean('recover_staff_bills', true),
                 ];
 
                 $batch = $this->payrollService->createBatch($batchData, auth()->user());
@@ -821,7 +861,8 @@ class PayrollBatchController extends Controller
             return back()->with('error', 'Cannot delete batch that has been submitted.');
         }
 
-        // Delete items first
+        // Free the staff bills it deducted, then delete items
+        app(StaffBillPayrollRecovery::class)->release($payrollBatch->id);
         foreach ($payrollBatch->items as $item) {
             $item->details()->delete();
         }

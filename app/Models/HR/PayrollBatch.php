@@ -26,6 +26,7 @@ class PayrollBatch extends Model implements Auditable
         'work_period_end',
         'days_in_month',
         'days_worked',
+        'recover_staff_bills', // deduct audited staff bills (StaffBillPayrollRecovery)
         'payment_date',
         'total_staff',
         'total_gross',
@@ -54,6 +55,7 @@ class PayrollBatch extends Model implements Auditable
     ];
 
     protected $casts = [
+        'recover_staff_bills' => 'boolean',
         'pay_period_start' => 'date',
         'pay_period_end' => 'date',
         'work_period_start' => 'date',

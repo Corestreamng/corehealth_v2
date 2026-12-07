@@ -153,13 +153,15 @@ class PurchaseOrderReturnController extends Controller
                         'po_amount_paid' => (float)($return->purchaseOrder->amount_paid ?? 0),
                         'po_balance_due' => (float)($return->purchaseOrder->balance_due ?? 0),
                         'is_fully_paid' => ($return->payment_status_at_return === 'paid' || ($return->purchaseOrder && $return->purchaseOrder->payment_status === 'paid')),
-                        'dr_account_code' => ($return->payment_status_at_return === 'paid' || ($return->purchaseOrder && $return->purchaseOrder->payment_status === 'paid')) ? '1200' : '2110',
-                        'dr_account_name' => ($return->payment_status_at_return === 'paid' || ($return->purchaseOrder && $return->purchaseOrder->payment_status === 'paid')) ? 'Accounts Receivable (1200) — Supplier Credit' : 'Accounts Payable - Suppliers (2110) — Debt Reduction',
-                        'cr_account_code' => '1310',
-                        'cr_account_name' => 'Inventory - Medical Supplies (1310)',
-                        'impact_summary' => ($return->payment_status_at_return === 'paid' || ($return->purchaseOrder && $return->purchaseOrder->payment_status === 'paid'))
-                            ? 'Fully Paid PO — Approving will create a Supplier Credit Note / Receivable (AR 1200) for ₦' . number_format((float)$return->total_value, 2) . '.'
-                            : 'Unpaid/Partial PO — Approving will reduce Accounts Payable liability (AP 2110) by ₦' . number_format((float)$return->total_value, 2) . ' and lower the PO Net Balance Due.',
+                        // Same accounts PurchaseOrderReturnObserver posts to: a paid or part-paid PO becomes a supplier
+                        // receivable; an unpaid one reduces the supplier's payable; inventory leaves 1300 as the PO received it
+                        'dr_account_code' => $supplierOwes = in_array($return->payment_status_at_return ?: ($return->purchaseOrder->payment_status ?? 'unpaid'), ['paid', 'partial'], true) ? '1200' : '2100',
+                        'dr_account_name' => $supplierOwes === '1200' ? 'Accounts Receivable (1200) — Supplier Credit' : 'Accounts Payable (2100) — supplier sub-account',
+                        'cr_account_code' => '1300',
+                        'cr_account_name' => 'Inventory (1300)',
+                        'impact_summary' => $supplierOwes === '1200'
+                            ? 'Paid or part-paid PO — Approving will create a Supplier Credit Note / Receivable (AR 1200) for ₦' . number_format((float) $return->total_value, 2) . '.'
+                            : 'Unpaid PO — Approving will reduce the supplier\'s Accounts Payable (2100) by ₦' . number_format((float) $return->total_value, 2) . ' and lower the PO Net Balance Due.',
                     ],
                     'journal_entry' => $return->journalEntry ? [
                         'id' => $return->journalEntry->id,

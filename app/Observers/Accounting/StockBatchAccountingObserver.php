@@ -46,6 +46,14 @@ class StockBatchAccountingObserver
 
     public function created(StockBatch $batch): void
     {
+        // A requisition transfer between stores booked in different inventory accounts
+        // (e.g. Pharmacy 1300 → ward 1310) moves the value with the stock
+        if ($batch->source === StockBatch::SOURCE_TRANSFER_IN) {
+            $this->reclassTransfer($batch);
+
+            return;
+        }
+
         // Only process manual entries and opening stock
         if (!in_array($batch->source, [StockBatch::SOURCE_MANUAL, StockBatch::SOURCE_OPENING_STOCK], true)) {
             return;
@@ -192,6 +200,51 @@ class StockBatchAccountingObserver
             'amount' => $totalValue,
             'acquisition_type' => $acquisitionType,
         ]);
+    }
+
+    /**
+     * DR destination inventory account / CR source inventory account, at cost, when they differ.
+     */
+    protected function reclassTransfer(StockBatch $batch): void
+    {
+        if ($batch->journal_entry_id || !$batch->source_requisition_id) {
+            return;
+        }
+        $value = round((float) $batch->cost_price * (int) $batch->initial_qty, 2);
+        $fromStoreId = \App\Models\StoreRequisition::whereKey($batch->source_requisition_id)->value('from_store_id');
+        if ($value <= 0 || !$fromStoreId) {
+            return;
+        }
+        $fromCode = $this->resolveInventoryCode((int) $fromStoreId);
+        $toCode = $this->resolveInventoryCode($batch->store_id);
+        if ($fromCode === $toCode) {
+            return;
+        }
+
+        try {
+            $from = Account::where('code', $fromCode)->first();
+            $to = Account::where('code', $toCode)->first();
+            if (!$from || !$to) {
+                return;
+            }
+            $fromName = Store::whereKey($fromStoreId)->value('store_name');
+            $toName = $batch->store?->store_name;
+            $entry = App::make(AccountingService::class)->createAndPostAutomatedEntry(
+                StockBatch::class,
+                $batch->id,
+                sprintf('Inventory transfer: %s × %d @ ₦%s from %s to %s (Batch %s)', $batch->product?->product_name, $batch->initial_qty, number_format($batch->cost_price, 2), $fromName, $toName, $batch->batch_number),
+                [
+                    ['account_id' => $to->id, 'debit_amount' => $value, 'credit_amount' => 0, 'description' => "Stock received in {$toName}", 'product_id' => $batch->product_id, 'category' => 'inventory_transfer'],
+                    ['account_id' => $from->id, 'debit_amount' => 0, 'credit_amount' => $value, 'description' => "Stock issued from {$fromName}", 'product_id' => $batch->product_id, 'category' => 'inventory_transfer'],
+                ],
+                now()->toDateString(),
+                auth()->id() ?? $batch->created_by ?? 1
+            );
+            $batch->journal_entry_id = $entry->id;
+            $batch->saveQuietly();
+        } catch (\Exception $e) {
+            Log::error('StockBatchAccountingObserver: transfer reclass failed', ['batch_id' => $batch->id, 'error' => $e->getMessage()]);
+        }
     }
 
     private function resolveInventoryCode(?int $storeId): string

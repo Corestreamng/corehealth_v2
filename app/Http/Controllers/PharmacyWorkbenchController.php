@@ -1454,7 +1454,8 @@ class PharmacyWorkbenchController extends Controller
                 'doctor_name' => $pr->doctor ? userfullname($pr->doctor_id) : 'N/A',
                 'payment_type' => optional(optional($posr)->payment)->payment_type ?? 'N/A',
                 'base_price' => $basePrice,
-                'payable_amount' => $posr->payable_amount ?? $basePrice,
+                // Bill-line totals (payable_amount / claims_amount are already × qty); NULL payable = standard price
+                'payable_amount' => $posr->payable_amount ?? ($basePrice * ($pr->qty ?? 1)),
                 'claims_amount' => $posr->claims_amount ?? 0,
             ];
         });

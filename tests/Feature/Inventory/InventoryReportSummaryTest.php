@@ -121,16 +121,17 @@ class InventoryReportSummaryTest extends TestCase
         $store2 = \App\Models\Store::where('id', '!=', $store1->id)->first() ?? \App\Models\Store::factory()->create();
         $product = \App\Models\Product::first() ?? \App\Models\Product::factory()->create();
 
-        // Setup known HMO tariffs for this product
+        // Setup known HMO tariffs for this product (on real schemes: the Private/self-pay HMO never holds a tariff)
+        [$hmoA, $hmoB] = \App\Models\Hmo::pluck('id')->reject(fn ($id) => \App\Helpers\HmoHelper::isPrivateHmo($id))->take(2)->values()->all();
         \App\Models\HmoTariff::where('product_id', $product->id)->delete();
         \App\Models\HmoTariff::create([
-            'hmo_id' => 1,
+            'hmo_id' => $hmoA,
             'product_id' => $product->id,
             'claims_amount' => 70.00,
             'payable_amount' => 30.00,
         ]);
         \App\Models\HmoTariff::create([
-            'hmo_id' => 2,
+            'hmo_id' => $hmoB,
             'product_id' => $product->id,
             'claims_amount' => 80.00,
             'payable_amount' => 40.00,

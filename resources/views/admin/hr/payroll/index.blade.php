@@ -203,6 +203,15 @@
                         </div>
                     </div>
 
+                    <!-- Staff bill recovery -->
+                    <div class="form-check mb-4" style="min-height: 44px;">
+                        <input type="checkbox" class="form-check-input" name="recover_staff_bills" id="recover_staff_bills" value="1" checked style="width: 20px; height: 20px;">
+                        <label class="form-check-label ml-2" for="recover_staff_bills" style="font-weight: 600; color: #495057;">
+                            Deduct staff bills
+                            <small class="d-block text-muted font-weight-normal">Patient bills charged to a staff member and approved by Ops Audit are deducted from their net pay as "Staff Bill Recovery". They are settled when this payroll is paid.</small>
+                        </label>
+                    </div>
+
                     <!-- Selection Mode -->
                     <div class="mb-4">
                         <label class="form-label" style="font-weight: 600; color: #495057;">
@@ -346,6 +355,7 @@
                                 <div class="card-body py-3">
                                     <small class="text-muted d-block">Total Deductions</small>
                                     <h5 class="mb-0 text-danger" id="selectedTotalDeductions">₦0.00</h5>
+                                    <small class="text-muted d-block" id="selectedStaffBillRecovery"></small>
                                 </div>
                             </div>
                         </div>
@@ -998,6 +1008,7 @@ $(function() {
                                data-count="${dept.count}"
                                data-gross="${dept.total_gross}"
                                data-deductions="${dept.total_deductions || 0}"
+                               data-recovery="${dept.staff_bill_recovery || 0}"
                                data-net="${dept.total_net}">
                         <label class="custom-control-label" for="dept_${dept.department || 'unassigned'}">
                             ${dept.department || 'Unassigned'}
@@ -1021,6 +1032,7 @@ $(function() {
                                data-type="${et.employment_type || ''}"
                                data-count="${et.count}"
                                data-gross="${et.total_gross}"
+                               data-recovery="${et.staff_bill_recovery || 0}"
                                data-net="${et.total_net}">
                         <label class="custom-control-label" for="emptype_${et.employment_type || 'unspecified'}">
                             ${et.employment_type || 'Unspecified'}
@@ -1090,6 +1102,8 @@ $(function() {
     });
 
     // Department/employment type checkbox change
+    $(document).on('change', '#recover_staff_bills', updateSelectionTotals);
+
     $(document).on('change', '.dept-checkbox, .emp-type-checkbox', function() {
         updateSelectionTotals();
     });
@@ -1107,19 +1121,21 @@ $(function() {
 
     function updateSelectionTotals() {
         const mode = getSelectionMode();
-        let staffCount = 0, totalGross = 0, totalDeductions = 0, totalNet = 0;
+        let staffCount = 0, totalGross = 0, totalDeductions = 0, totalNet = 0, recovery = 0;
 
         if (mode === 'all' && staffSummary) {
             staffCount = staffSummary.total_count;
             totalGross = staffSummary.total_gross;
             totalDeductions = staffSummary.total_deductions || 0;
             totalNet = staffSummary.total_net;
+            recovery = parseFloat(staffSummary.staff_bill_recovery) || 0;
         } else if (mode === 'department') {
             $('.dept-checkbox:checked').each(function() {
                 staffCount += parseInt($(this).data('count')) || 0;
                 totalGross += parseFloat($(this).data('gross')) || 0;
                 totalDeductions += parseFloat($(this).data('deductions')) || 0;
                 totalNet += parseFloat($(this).data('net')) || 0;
+                recovery += parseFloat($(this).data('recovery')) || 0;
             });
         } else if (mode === 'custom') {
             staffCount = customSelectedIds.length;
@@ -1127,6 +1143,7 @@ $(function() {
                 totalGross += parseFloat(s.gross_salary) || 0;
                 totalDeductions += parseFloat(s.total_deductions) || 0;
                 totalNet += parseFloat(s.net_salary) || 0;
+                recovery += parseFloat(s.staff_bill_recovery) || 0;
             });
         }
 
@@ -1153,6 +1170,12 @@ $(function() {
                 totalNet = (totalNet / daysInMonth) * daysWorked;
             }
         }
+
+        // Audited staff bills come off net pay (each person's recovery is already capped at their net pay)
+        recovery = $('#recover_staff_bills').is(':checked') ? Math.min(recovery, Math.max(totalNet, 0)) : 0;
+        totalDeductions += recovery;
+        totalNet -= recovery;
+        $('#selectedStaffBillRecovery').text(recovery > 0 ? 'incl. ' + formatCurrency(recovery) + ' staff bills' : '');
 
         $('#selectedStaffCount').text(staffCount);
         $('#selectedTotalGross').text(formatCurrency(totalGross));
@@ -1312,6 +1335,7 @@ $(function() {
             work_period_start: $('#work_period_start').val(),
             work_period_end: $('#work_period_end').val(),
             description: $('#description').val(),
+            recover_staff_bills: $('#recover_staff_bills').is(':checked') ? 1 : 0,
             selection_mode: mode,
             duplicate_action: 'skip' // Default to skip
         };
@@ -1948,7 +1972,7 @@ $(function() {
 
         // Add payment source data for mark-paid action
         if (action === 'mark-paid') {
-            const paymentMethod = $('#paymentMethodSelect').val();
+            const paymentMethod = $('#actionPaymentMethod').val();
             if (!paymentMethod) {
                 toastr.error('Please select a payment source');
                 $('#actionSubmitBtn').prop('disabled', false).html(originalBtnText);
@@ -1957,7 +1981,7 @@ $(function() {
             requestData.payment_method = paymentMethod;
 
             if (paymentMethod === 'bank_transfer') {
-                const bankId = $('#bankIdSelect').val();
+                const bankId = $('#actionBankId').val();
                 if (!bankId) {
                     toastr.error('Please select a bank account');
                     $('#actionSubmitBtn').prop('disabled', false).html(originalBtnText);

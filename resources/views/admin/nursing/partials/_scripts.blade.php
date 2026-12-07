@@ -37,7 +37,7 @@ window.WORKBENCH_CONFIG = {
         'nursing-workbench.outreach-reports': '{{ route("nursing-workbench.outreach-reports") }}'
     },
     resolvedStoreId: '{{ $resolvedStore->id ?? "" }}',
-    resolvedStoreName: '{{ $resolvedStore->store_name ?? "" }}',
+    resolvedStoreName: @json($resolvedStore->store_name ?? ''),
     resolvedWardId: '{{ $resolvedStore->ward_id ?? "" }}',
     defaultShiftType: '{{ \App\Models\NursingShift::determineShiftType() }}',
     userName: '{{ auth()->user()?->name ?? "" }}'
@@ -58,7 +58,7 @@ window.BILLING_KIT_CONFIG = {
     investigationCategoryId: {{ (int) (appsettings('investigation_category_id', 2) ?: 2) }},
     imagingCategoryId: {{ (int) (appsettings('imaging_category_id', 6) ?: 6) }},
     resolvedStoreId: '{{ $resolvedStore->id ?? "" }}',
-    resolvedStoreName: '{{ $resolvedStore->store_name ?? "" }}',
+    resolvedStoreName: @json($resolvedStore->store_name ?? ''),
     showMedicationOption: true,
 };
 </script>

@@ -1,5 +1,9 @@
 # Financial Accounting, General Ledger & Fund Governance
 
+::: tip Store, Accounts & Payroll Playbook
+See the whole cycle on real screens with the figures worked out: stock bought four ways, requisitions to a ward, nurse and pharmacy use, the four ways to pay, Ops Audit, aged receivables and payroll recovery of staff bills. **[Open the playbook →](/user-guides/playbook/)**
+:::
+
 <span class="badge-role">ROLE GUARD: SUPERADMIN | ADMIN | super-admin | ACCOUNTS</span>
 
 The **Accounting Workbench** is the financial command center of CoreHealth v2. It enforces strict double-entry bookkeeping, maintains real-time general ledger balancing, automates revenue attribution from clinical workbenches, governs supplier disbursements, tracks aged receivables, and produces statutory financial statements (IFRS / SAS).

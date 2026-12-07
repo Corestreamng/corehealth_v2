@@ -136,6 +136,7 @@ Route::middleware(['auth'])->prefix('inventory')->name('inventory.')->group(func
         Route::get('/tally-card/data', [StoreWorkbenchController::class, 'tallyCardData'])->name('tally-card.data');
         Route::get('/tally-card/page', [StoreWorkbenchController::class, 'tallyCardPage'])->name('tally-card.page');
         Route::get('/tally-card/pending-actions', [StoreWorkbenchController::class, 'pendingActions'])->name('tally-card.pending-actions');
+        Route::get('/tally-card/transaction/{transaction}', [StoreWorkbenchController::class, 'tallyTransaction'])->whereNumber('transaction')->name('tally-card.transaction');
 
         // Reports
         Route::get('/reports/expiry', [StoreWorkbenchController::class, 'expiryReport'])->name('expiry-report');

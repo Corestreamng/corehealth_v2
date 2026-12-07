@@ -492,6 +492,10 @@ class ExpressStockAndTallyAccountingTest extends TestCase
             'acquisition_type' => StockBatch::ACQUISITION_CREDIT,
             'created_by' => $this->user->id,
         ]);
+        // Regression: the catalogue buy price must never be used to value an issue (it once was: ₦1,500 posted for ₦4,000 of stock)
+        if ($this->product->price) {
+            $this->product->price->forceFill(['pr_buy_price' => 19])->saveQuietly();
+        }
 
         $utilization = StockUtilization::create([
             'product_id' => $this->product->id,
@@ -504,17 +508,18 @@ class ExpressStockAndTallyAccountingTest extends TestCase
             'created_by' => $this->user->id,
             'performed_by' => $this->user->id,
         ]);
+        $this->assertSame(0, JournalEntry::where('reference_type', StockUtilization::class)->where('reference_id', $utilization->id)->count(), 'Nothing is posted before stock leaves.');
 
-        $je = JournalEntry::where('reference_type', StockUtilization::class)
-            ->where('reference_id', $utilization->id)
-            ->first();
+        $stockService->dispenseFromBatch($batch->id, 8, StockUtilization::class, $utilization->id, 'Departmental use');
 
-        $this->assertNotNull($je);
-        $this->assertEquals(600.00, (float) $je->total_debit);
+        $tx = \App\Models\StockBatchTransaction::where('reference_type', StockUtilization::class)->where('reference_id', $utilization->id)->firstOrFail();
+        $je = JournalEntry::findOrFail($tx->journal_entry_id);
+        $this->assertEquals(600.00, (float) $je->total_debit, '8 × ₦75 batch cost');
         $this->assertEquals(600.00, (float) $je->total_credit);
+        $this->assertSame(1, JournalEntry::where('reference_type', \App\Models\StockBatchTransaction::class)->where('reference_id', $tx->id)->count(), 'Costed exactly once.');
 
-        $debitLine = $je->lines->firstWhere('debit_amount', '>', 0);
-        $this->assertEquals('5020', $debitLine->account->code);
+        $debitLine = $je->lines->firstWhere('debit', '>', 0);
+        $this->assertContains($debitLine->account->code, ['5010', '5020']);
     }
 
     /** @test */

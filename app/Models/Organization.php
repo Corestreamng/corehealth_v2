@@ -49,6 +49,15 @@ class Organization extends Model
     }
 
     /**
+     * What the organisation owes now: there is no stored balance column, so the
+     * figure is always the sum of its outstanding bills (pages read $organization->balance).
+     */
+    public function getBalanceAttribute(): float
+    {
+        return (float) $this->bills()->where('outstanding_amount', '>', 0)->sum('outstanding_amount');
+    }
+
+    /**
      * Get the total outstanding amount for this organization.
      */
     public function getTotalOutstandingAttribute(): float

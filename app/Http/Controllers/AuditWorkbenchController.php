@@ -476,8 +476,20 @@ class AuditWorkbenchController extends Controller
             return response()->json(['success' => false, 'message' => 'No outstanding bills found for settlement.'], 422);
         }
 
+        // Amounts already deducted on an unpaid payroll batch are settled by that payroll, not here
+        $reserved = app(\App\Services\StaffBillPayrollRecovery::class)->reservedByBill($bills->pluck('id')->all());
+        $free = $bills->sum(fn ($b) => max(0, floatval($b->outstanding_amount) - ($reserved[$b->id]['amount'] ?? 0)));
+        if ($amountPaid + $discountAmount > round($free, 2) + 0.009) {
+            $batches = collect($reserved)->pluck('batches')->flatten()->unique()->implode(', ');
+
+            return response()->json([
+                'success' => false,
+                'message' => 'Only ₦' . number_format($free, 2) . ' can be settled here.' . ($batches ? " The rest is being deducted from salary in payroll {$batches}; it is settled when that payroll is paid." : ''),
+            ], 422);
+        }
+
         // Create the clearing payment transaction in database
-        $payment = DB::transaction(function () use ($bills, $staff, $paymentMethod, $bankId, $amountPaid, $discountAmount) {
+        $payment = DB::transaction(function () use ($bills, $staff, $paymentMethod, $bankId, $amountPaid, $discountAmount, $reserved) {
             $ref = 'SETTL-' . strtoupper(uniqid());
             $patients = $bills->map(fn ($b) => $b->patient?->user?->name ?? 'N/A')->unique()->implode(', ');
 
@@ -503,10 +515,14 @@ class AuditWorkbenchController extends Controller
                 }
 
                 $outstanding = floatval($bill->outstanding_amount);
+                // Max we can allocate is what payroll has not already deducted
+                $settleable = max(0, $outstanding - ($reserved[$bill->id]['amount'] ?? 0));
+                if ($settleable <= 0) {
+                    continue;
+                }
 
-                // Max we can allocate to this bill is its outstanding amount
-                $allocatedDiscount = min($remainingDiscount, $outstanding);
-                $remainingForPayment = $outstanding - $allocatedDiscount;
+                $allocatedDiscount = min($remainingDiscount, $settleable);
+                $remainingForPayment = $settleable - $allocatedDiscount;
                 $allocatedPayment = min($remainingPayment, $remainingForPayment);
 
                 $totalAllocated = $allocatedDiscount + $allocatedPayment;
@@ -2632,6 +2648,7 @@ class AuditWorkbenchController extends Controller
                     $record->is_audited = true;
                     $record->audited_by = auth()->id();
                     $record->audited_at = now();
+                    // StaffBill / OrganizationBill release themselves from pending_audit when audited (model hook)
                     $record->save();
 
                     return response()->json(['success' => true, 'message' => 'Marked as audited.']);
@@ -4362,35 +4379,32 @@ class AuditWorkbenchController extends Controller
         $endDate = $request->end_date ? \Carbon\Carbon::parse($request->end_date)->endOfDay() : now()->endOfDay();
 
         if ($tab === 'staff-receivables') {
-            $query = \App\Models\ProductOrServiceRequest::with(['staff.staff_profile.department', 'user', 'product', 'service'])
-                ->whereNotNull('staff_user_id')
+            // Staff bills themselves: these are what Ops Audit releases into receivables (pending_audit → pending)
+            $query = \App\Models\StaffBill::with(['staffUser', 'patient.user', 'checkoutPayment'])
                 ->whereBetween('created_at', [$startDate, $endDate]);
             $query = $this->applyMultidimensionalFilters($query, $request);
 
-            $this->interceptBulkStamp($query, $request, \App\Models\ProductRequest::class, 'zone_dynamic');
+            $this->interceptBulkStamp($query, $request, \App\Models\StaffBill::class, 'zone_dynamic');
 
             return DataTables::eloquent($query)
                 ->editColumn('created_at', function ($r) {
                     return '<div class="font-weight-bold">' . $r->created_at->format('M d, Y') . '</div><small class="text-muted"><i class="mdi mdi-clock-outline"></i> ' . $r->created_at->format('h:i A') . ' (' . $r->created_at->diffForHumans() . ')</small>';
                 })
                 ->addColumn('staff_details', function ($r) {
-                    $name = $r->staff->name ?? 'Staff Member';
-                    $dept = $r->staff->staff_profile->department->name ?? 'Department';
-
-                    return '<div class="font-weight-bold text-dark">' . $name . '</div><small class="text-muted"><i class="mdi mdi-domain"></i> ' . $dept . '</small>';
+                    return '<div class="font-weight-bold text-dark">' . e(\App\Support\Accounting\Narration::staff($r->staffUser, $r->staff_user_id)) . '</div>'
+                        . '<small class="text-muted"><i class="mdi mdi-account"></i> For patient ' . e(\App\Support\Accounting\Narration::patient($r->patient, $r->patient_id)) . '</small>';
                 })
                 ->addColumn('item_details', function ($r) {
-                    $item = $r->product->product_name ?? ($r->service->service_name ?? 'Staff Service/Consumable');
+                    $ref = $r->checkoutPayment?->reference_no;
 
-                    return '<div class="font-weight-bold">' . $item . '</div><small class="text-muted">Qty: ' . $r->qty . '</small>';
+                    return '<div class="font-weight-bold">Staff bill #' . $r->id . '</div><small class="text-muted">Checkout payment #' . e($r->payment_id) . ($ref ? ' · ' . e($ref) : '') . '</small>';
                 })
                 ->addColumn('amount_formatted', function ($r) {
-                    $amt = $r->payable_amount > 0 ? $r->payable_amount : $r->amount;
-
-                    return '<span class="font-weight-bold text-danger">₦' . number_format($amt, 2) . '</span>';
+                    return '<div class="font-weight-bold text-danger">₦' . number_format($r->total_amount, 2) . '</div>'
+                        . '<small class="text-muted">Due ₦' . number_format($r->outstanding_amount, 2) . '</small> ' . $this->creditBillBadge($r->status);
                 })
                 ->addColumn('action', function ($r) {
-                    return $this->renderAuditAction($r, 'ProductRequest');
+                    return $this->renderAuditAction($r, 'StaffBill');
                 })
                 ->rawColumns(['created_at', 'staff_details', 'item_details', 'amount_formatted', 'action'])
                 ->make(true);
@@ -4442,9 +4456,7 @@ class AuditWorkbenchController extends Controller
                     return '<div class="font-weight-bold text-success">Total: ₦' . number_format($r->total_amount, 2) . '</div><small class="text-danger">Due: ₦' . number_format($r->outstanding_amount, 2) . '</small>';
                 })
                 ->addColumn('status_badge', function ($r) {
-                    $cls = $r->status === 'paid' ? 'bg-success' : ($r->status === 'partial' ? 'bg-warning' : 'bg-danger');
-
-                    return '<span class="badge ' . $cls . '">' . ucfirst($r->status ?? 'Unpaid') . '</span>';
+                    return $this->creditBillBadge($r->status);
                 })
                 ->addColumn('action', function ($r) {
                     return $this->renderAuditAction($r, 'OrganizationBill');
@@ -7117,6 +7129,20 @@ class AuditWorkbenchController extends Controller
         }
 
         return $query;
+    }
+
+    /** Status of a staff or organisation bill, in words the auditor uses. */
+    protected function creditBillBadge(?string $status): string
+    {
+        [$cls, $label] = match ($status) {
+            'pending_audit' => ['bg-warning text-dark', 'Awaiting audit'],
+            'pending' => ['bg-danger', 'Receivable'],
+            'partial' => ['bg-info', 'Part paid'],
+            'paid' => ['bg-success', 'Paid'],
+            default => ['bg-secondary', ucfirst((string) ($status ?: 'Unpaid'))],
+        };
+
+        return '<span class="badge ' . $cls . '">' . $label . '</span>';
     }
 
     protected function renderAuditAction($record, $modelType)

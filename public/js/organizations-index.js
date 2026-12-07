@@ -33,7 +33,7 @@ $(document).ready(function() {
                 { data: 'email', name: 'email' },
                 { data: 'phone', name: 'phone' },
                 { data: 'credit_limit_formatted', name: 'credit_limit' },
-                { data: 'balance_formatted', name: 'balance' },
+                { data: 'balance_formatted', name: 'balance', orderable: false, searchable: false },
                 { data: 'status_badge', name: 'status', orderable: false, searchable: false },
                 { data: 'action', name: 'action', orderable: false, searchable: false }
             ]

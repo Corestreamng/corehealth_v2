@@ -161,4 +161,6 @@ vendor/bin/phpunit tests/Feature/Inventory/StockUtilizationTest.php
 
 ---
 
+👉 **[Store, Accounts & Payroll flows: posting rules, tables, services](/developer/workbenches/accounting/store-accounts-payroll-flows)**
+
 👉 **[Read Store User Guide](/user-guides/workbenches/inventory)**

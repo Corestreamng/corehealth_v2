@@ -455,7 +455,10 @@ if (typeof window.wbRoute !== 'function') {
                     var damageBtn = '<button class="btn btn-xs btn-outline-danger px-1 py-0 ml-1 btn-row-damage" style="font-size:0.7rem; border-radius:4px;" title="Record Store Damage" data-pid="' + (r.product_id || '') + '" data-pname="' + escHtml(r.product_name || '') + '" data-bid="' + (r.batch_id || '') + '" data-bnum="' + escHtml(r.batch_number || '') + '">' +
                         '<i class="mdi mdi-alert-octagon mr-1"></i>Damage</button>';
 
+                    var detailsBtn = r.id ? '<button class="btn btn-xs btn-outline-secondary px-1 py-0 ml-1 btn-row-details" style="font-size:0.7rem; border-radius:4px;" title="See everything about this line" data-txid="' + r.id + '"><i class="mdi mdi-text-box-search-outline mr-1"></i>Details</button>' : '';
+
                     var actions = '<div class="text-right d-flex justify-content-end align-items-center gap-1 flex-wrap">' +
+                        detailsBtn +
                         editActionBtn +
                         damageBtn +
                         returnBatchBtn +
@@ -2557,7 +2560,7 @@ if (typeof window.wbRoute !== 'function') {
             } else if (acqType === 'credit') {
                 $('#preview-dr-acc').text(invAccountCode + ' - ' + invAccountName);
                 $('#preview-dr-amt').text(totalVal > 0 ? '+' + formatted : '₦0.00');
-                var crLabel = '2110 - Accounts Payable' + (supText ? ' (' + supText + ')' : ' (Select Supplier)');
+                var crLabel = '2100 - Accounts Payable' + (supText ? ' (' + supText + ')' : ' (Select Supplier)');
                 $('#preview-cr-acc').text(crLabel);
                 $('#preview-cr-amt').text(totalVal > 0 ? '+' + formatted : '₦0.00');
                 if (rawQty <= 0 && unitCost <= 0) {
@@ -2631,7 +2634,7 @@ if (typeof window.wbRoute !== 'function') {
             var formatted = '₦' + total.toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
             var settlement = $('#return-settlement-type').val();
 
-            var drLabel = '2110 - Accounts Payable (Supplier Credit Note)';
+            var drLabel = '2100 - Accounts Payable (Supplier Credit Note)';
             if (settlement === 'cash_refund') {
                 drLabel = '1010 - Cash in Hand (Cash Refund Received)';
             } else if (settlement === 'receivable') {
@@ -3032,3 +3035,82 @@ if (typeof window.wbRoute !== 'function') {
         });
 
     })();
+
+/* ── Line details panel ────────────────────────────────────────────────────── */
+(function () {
+    function esc(v) {
+        return String(v === null || v === undefined ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+    }
+    function money(n) {
+        return '₦' + Number(n || 0).toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    }
+    function rows(obj) {
+        var out = '';
+        Object.keys(obj || {}).forEach(function (k) {
+            var v = obj[k];
+            if (v === null || v === undefined || v === '') return;
+            out += '<tr><th class="text-muted font-weight-normal" style="width:38%;">' + esc(k) + '</th><td>' + esc(v) + '</td></tr>';
+        });
+        return out ? '<table class="table table-sm mb-0">' + out + '</table>' : '<p class="text-muted small mb-0">Nothing more recorded.</p>';
+    }
+    function section(icon, title, body, extra) {
+        return '<div class="mb-3"><h6 class="text-uppercase small font-weight-bold mb-2" style="letter-spacing:.04em;"><i class="mdi ' + icon + ' mr-1"></i>' + esc(title) + (extra || '') + '</h6>' + body + '</div>';
+    }
+
+    function render(d) {
+        var m = d.movement, b = d.batch, ref = d.reference, a = d.audit;
+        var sign = m.direction === 'in' ? '+' : (m.direction === 'out' ? '−' : '±');
+        var colour = m.direction === 'in' ? '#15803d' : (m.direction === 'out' ? '#b91c1c' : '#b45309');
+        var html = '<div class="d-flex flex-wrap align-items-center justify-content-between mb-3 p-3 rounded" style="background:#f8fafc;">' +
+            '<div><div class="small text-muted">' + esc(m.date) + ' · ' + esc(m.type) + (m.voided ? ' · <span class="badge badge-secondary">Voided</span>' : '') + '</div>' +
+            '<div style="font-size:1.4rem; font-weight:700; color:' + colour + ';">' + sign + esc(m.qty) + ' ' + esc(m.unit) + '</div></div>' +
+            '<div class="text-right"><div class="small text-muted">Value at batch cost</div><div style="font-weight:700;">' + esc(m.qty) + ' × ' + money(m.unit_cost) + ' = ' + money(m.value) + '</div></div></div>';
+
+        html += section('mdi-swap-horizontal', 'Movement', rows({
+            'Recorded by': m.performed_by, 'Batch balance after': m.batch_balance_after, 'Notes': m.notes, 'Void reason': m.void_reason,
+        }));
+
+        if (ref) {
+            var link = ref.url ? ' <a href="' + esc(ref.url) + '" target="_blank" class="ml-1 text-lowercase font-weight-normal">open <i class="mdi mdi-open-in-new"></i></a>' : '';
+            var who = ref.patient ? '<div class="alert alert-light border py-2 mb-2"><i class="mdi mdi-account mr-1"></i><strong>' + esc(ref.patient.name) + '</strong></div>' : '';
+            html += section('mdi-file-document-outline', ref.kind + ' · ' + ref.title, who + rows(ref.fields), link);
+        }
+
+        if (b) {
+            html += section('mdi-package-variant', 'Batch ' + (b.number || ''), rows({
+                'Product': b.product + (b.product_code ? ' (' + b.product_code + ')' : ''), 'Store': b.store, 'Supplier / donor': b.supplier,
+                'How it came in': b.acquisition || b.source, 'Received': b.received, 'Expiry': b.expiry,
+                'Unit cost': b.donation ? 'Donation (₦0.00)' : money(b.unit_cost), 'Received qty': b.initial_qty, 'Left in batch now': b.current_qty,
+            }));
+        }
+
+        var j = (d.journals || []).map(function (e) {
+            var lines = e.lines.map(function (l) {
+                return '<tr><td>' + esc(l.account) + '</td><td class="text-right">' + (l.debit ? money(l.debit) : '') + '</td><td class="text-right">' + (l.credit ? money(l.credit) : '') + '</td></tr>';
+            }).join('');
+            return '<div class="border rounded p-2 mb-2"><div class="d-flex justify-content-between small mb-1"><a href="' + esc(e.url) + '" target="_blank"><strong>' + esc(e.number) + '</strong></a><span class="text-muted">' + esc(e.date) + ' · ' + esc(e.status) + '</span></div>' +
+                '<div class="small text-muted mb-1">' + esc(e.description) + '</div>' +
+                '<table class="table table-sm mb-0"><thead><tr><th>Account</th><th class="text-right">Debit</th><th class="text-right">Credit</th></tr></thead><tbody>' + lines + '</tbody></table></div>';
+        }).join('');
+        html += section('mdi-book-open-variant', 'Ledger', j || '<p class="text-muted small mb-0">No journal for this line (a transfer within the same inventory account, a donation, or a zero-cost batch).</p>');
+
+        var auditText = a.audited ? 'Audited by ' + (a.audited_by || '—') + ' · ' + (a.audited_at || '') : 'Not yet audited';
+        html += section('mdi-shield-check-outline', 'Ops Audit', rows({
+            'Status': auditText, 'Queried': a.queried ? 'Yes' : null, 'Query': a.query_notes, 'Resolved': a.queried ? (a.resolved ? 'Yes' : 'Open') : null, 'Resolution': a.resolution,
+        }));
+        return html;
+    }
+
+    $(document).on('click', '.btn-row-details', function () {
+        var $body = $('#tally-line-body');
+        var url = String($body.data('url')).replace('__ID__', $(this).data('txid'));
+        $body.html('<div class="text-center text-muted py-4"><span class="spinner-border spinner-border-sm mr-2"></span>Loading…</div>');
+        $('#modal-tally-line').modal('show');
+        $.get(url).done(function (res) {
+            $body.html(render(res.details));
+        }).fail(function () {
+            $body.html('<div class="alert alert-danger mb-0">Could not load this line. Try again.</div>');
+        });
+    });
+})();
+

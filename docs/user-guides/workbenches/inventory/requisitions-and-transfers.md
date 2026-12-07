@@ -1,5 +1,9 @@
 # Requisitions, Approvals, Lane Policies & Inter-Store Transfers
 
+::: tip Store, Accounts & Payroll Playbook
+See the whole cycle on real screens with the figures worked out: stock bought four ways, requisitions to a ward, nurse and pharmacy use, the four ways to pay, Ops Audit, aged receivables and payroll recovery of staff bills. **[Open the playbook →](/user-guides/playbook/)**
+:::
+
 <span class="badge-role">ROLE GUARD: SUPERADMIN | ADMIN | super-admin | STORE | PHARMACY | NURSING</span>
 
 The **Requisitions & Inter-Store Transfers** subsystem coordinates stock movements between the Central Medical Store and peripheral hospital delivery points (Theatre Store, Pharmacy Dispensaries, Inpatient Wards, Intensive Care Units, and Diagnostic Laboratories). It enforces Lane Policy matrices, approval hierarchies, First-Expired-First-Out (FEFO) batch allocation, and audited physical handovers.

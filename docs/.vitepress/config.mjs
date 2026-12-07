@@ -175,6 +175,18 @@ export default defineConfig({
           collapsed: false,
           items: [
             {
+              text: '★ Store, Accounts & Payroll Playbook',
+              collapsed: false,
+              items: [
+                { text: 'Overview: one month, told as a story', link: '/user-guides/playbook/' },
+                { text: 'Act 1: Stock In & Paying the Supplier', link: '/user-guides/playbook/stock-in' },
+                { text: 'Act 2: Requisitions & Ward Use', link: '/user-guides/playbook/requisitions-and-ward-use' },
+                { text: 'Act 3: Pharmacy & Four Ways to Pay', link: '/user-guides/playbook/pharmacy-and-billing' },
+                { text: 'Act 4: Ops Audit & Receivables', link: '/user-guides/playbook/audit-and-receivables' },
+                { text: 'Act 5: Payroll Recovers the Staff Bill', link: '/user-guides/playbook/payroll-recovery' },
+              ]
+            },
+            {
               text: 'Billing & Cashier Workbench',
               collapsed: false,
               items: [
@@ -306,6 +318,7 @@ export default defineConfig({
                 { text: 'Double-Entry Core & Architecture', link: '/developer/workbenches/accounting' },
                 { text: 'Accounting API Contracts', link: '/developer/workbenches/accounting/api-contracts' },
                 { text: 'Database Schemas & Observers', link: '/developer/workbenches/accounting/database-and-models' },
+                { text: 'Store, Accounts & Payroll Flows', link: '/developer/workbenches/accounting/store-accounts-payroll-flows' },
               ]
             },
             { text: 'HMO Tariffs & Claims API', link: '/developer/workbenches/hmo' },

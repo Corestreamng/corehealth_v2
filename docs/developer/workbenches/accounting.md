@@ -117,5 +117,7 @@ vendor/bin/phpunit tests/Feature/Accounting/FixedAssetDepreciationTest.php
 
 ---
 
+👉 **[Store, Accounts & Payroll flows: posting rules, tables, services](/developer/workbenches/accounting/store-accounts-payroll-flows)**
+
 👉 **[Read Accounting User Guide](/user-guides/workbenches/accounting)**
 

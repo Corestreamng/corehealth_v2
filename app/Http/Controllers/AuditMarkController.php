@@ -247,6 +247,16 @@ class AuditMarkController extends Controller
             AuditMark::insert($insertData);
         }
 
+        // Credit bills carry their own audit flag, and auditing releases them as receivables (model hook)
+        if (in_array($modelClass, [\App\Models\StaffBill::class, \App\Models\OrganizationBill::class], true)) {
+            $modelClass::whereIn('id', $validIds)->where('is_audited', false)->get()->each(function ($bill) use ($auditorId, $now) {
+                $bill->is_audited = true;
+                $bill->audited_by = $auditorId;
+                $bill->audited_at = $now;
+                $bill->save();
+            });
+        }
+
         return response()->json([
             'success' => true,
             'message' => count($validIds) . ' items marked as audited successfully.',

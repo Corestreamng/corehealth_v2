@@ -79,7 +79,7 @@ class PatientDepositObserver
             ]);
 
             // DEBIT: Cash/Bank
-            $patientName = $deposit->patient?->full_name ?? 'Unknown';
+            $patientName = \App\Support\Accounting\Narration::patient($deposit->patient, $deposit->patient_id);
             JournalEntryLine::create([
                 'journal_entry_id' => $journalEntry->id,
                 'account_id' => $debitAccount->id,
@@ -187,7 +187,7 @@ class PatientDepositObserver
             ]);
 
             // DEBIT: Patient Deposits Liability
-            $refundPatientName = $deposit->patient?->full_name ?? 'Unknown';
+            $refundPatientName = \App\Support\Accounting\Narration::patient($deposit->patient, $deposit->patient_id);
             JournalEntryLine::create([
                 'journal_entry_id' => $journalEntry->id,
                 'account_id' => $debitAccount->id,

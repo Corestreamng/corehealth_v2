@@ -161,7 +161,7 @@ class PurchaseOrderObserver
         ];
 
         if ($po->supplier) {
-            $parts[] = "Supplier: " . ($po->supplier->name ?? 'Unknown');
+            $parts[] = "Supplier: " . \App\Support\Accounting\Narration::supplier($po->supplier, $po->supplier_id);
         }
 
         if ($po->expected_date) {
@@ -174,7 +174,7 @@ class PurchaseOrderObserver
             $itemsList = [];
             foreach ($items as $item) {
                 if ($item->product) {
-                    $productName = $item->product->name ?? 'Unknown Product';
+                    $productName = $item->product->product_name ?? ('Product #' . $item->product_id);
                     $itemsList[] = "{$productName} (Ordered: {$item->ordered_qty}, Received: {$item->received_qty}, Cost: " . number_format($item->actual_unit_cost ?? $item->unit_cost, 2) . ")";
                 }
             }

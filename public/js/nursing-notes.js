@@ -1129,7 +1129,7 @@ function loadAdministerStores(productId) {
     if (window.BILLING_KIT_CONFIG?.resolvedStoreId) {
         var $select = $('#administer_store_id');
         $select.empty();
-        $select.append('<option value="' + (window.BILLING_KIT_CONFIG?.resolvedStoreId || '') + '" selected>' + (window.BILLING_KIT_CONFIG?.resolvedStoreName || '') + '</option>');
+        $select.append($('<option>', { value: window.BILLING_KIT_CONFIG?.resolvedStoreId || '', selected: true }).text(window.BILLING_KIT_CONFIG?.resolvedStoreName || ''));
         $select.trigger('change');
     }
 }

@@ -581,6 +581,10 @@ class StockService
                 throw new \Exception("Cannot void batch {$batch->batch_number}: {$batch->sold_qty} unit(s) have already been dispensed or consumed. Please use Batch Return or Stock Adjustment instead.");
             }
 
+            if (\App\Models\StockBatchPayment::where('stock_batch_id', $batch->id)->exists()) {
+                throw new \Exception("Cannot void batch {$batch->batch_number}: the supplier has already been paid for it. Return it to the supplier instead.");
+            }
+
             $voidQty = $batch->current_qty;
 
             // Record void audit transaction

@@ -488,6 +488,16 @@ class ReportService
             $agingBuckets[$item['aging_bucket']] += $item['amount'];
         }
 
+        // ========================================
+        // 5. Organisation Receivables (bills charged to an organisation)
+        // ========================================
+        $orgReceivables = $this->getOrganizationReceivables($asOf, $filters);
+        $categories['organization_receivables'] = $orgReceivables;
+
+        foreach ($orgReceivables['details'] as $item) {
+            $agingBuckets[$item['aging_bucket']] += $item['amount'];
+        }
+
         // Calculate grand totals
         $grandTotal = array_sum($agingBuckets);
 
@@ -501,6 +511,7 @@ class ReportService
                 'hmo_claims' => $hmoClaims['total'],
                 'gl_receivables' => $glReceivables['total'],
                 'staff_receivables' => $staffReceivables['total'],
+                'organization_receivables' => $orgReceivables['total'],
             ],
             // Legacy format for backward compatibility
             'details' => $this->flattenReceivablesDetails($categories),
@@ -669,7 +680,10 @@ class ReportService
         $total = 0;
 
         if ($receivablesGroup) {
+            // 1130 (staff) and 1131 (organisations) are listed bill by bill in their own sections;
+            // adding their GL balance here as well counted the same debt twice in the report total.
             $accounts = Account::where('account_group_id', $receivablesGroup->id)
+                ->whereNotIn('code', self::RECEIVABLES_SHOWN_BY_BILL)
                 ->active()
                 ->get();
 
@@ -697,6 +711,64 @@ class ReportService
         ];
     }
 
+    /** Receivable control accounts whose balances the report shows bill by bill (staff, organisations). */
+    public const RECEIVABLES_SHOWN_BY_BILL = ['1130', '1131'];
+
+    /** Days old → ageing bucket, as the report's columns. */
+    protected function agingBucket(int $daysOld): string
+    {
+        return match (true) {
+            $daysOld > 90 => 'over_90',
+            $daysOld > 60 => '61_90',
+            $daysOld > 30 => '31_60',
+            $daysOld >= 1 => '1_30',
+            default => 'current',
+        };
+    }
+
+    /**
+     * Bills charged to organisations, still outstanding, aged from the day of the checkout.
+     */
+    protected function getOrganizationReceivables(\Carbon\Carbon $asOf, array $filters = []): array
+    {
+        $query = \App\Models\OrganizationBill::with(['organization', 'patient.user', 'checkoutPayment'])
+            ->where('outstanding_amount', '>', 0)
+            ->where('created_at', '<=', $asOf);
+        if (!empty($filters['min_amount'])) {
+            $query->where('outstanding_amount', '>=', $filters['min_amount']);
+        }
+
+        $details = [];
+        $total = 0;
+        foreach ($query->get() as $bill) {
+            $daysOld = (int) $bill->created_at->diffInDays($asOf);
+            $amount = (float) $bill->outstanding_amount;
+            $total += $amount;
+            $details[] = [
+                'id' => $bill->id,
+                'organization_id' => $bill->organization_id,
+                'name' => $bill->organization?->name ?? ('Organisation #' . $bill->organization_id),
+                'reference' => 'Patient: ' . \App\Support\Accounting\Narration::patient($bill->patient, $bill->patient_id) . ' | Ref: ' . ($bill->checkoutPayment?->reference_no ?? 'N/A'),
+                'billed' => (float) $bill->total_amount,
+                'paid' => max(0, (float) $bill->total_amount - (float) $bill->discount_amount - $amount),
+                'amount' => $amount,
+                'status' => $bill->status,
+                'date' => $bill->created_at->format('Y-m-d'),
+                'days_old' => $daysOld,
+                'aging_bucket' => $this->agingBucket($daysOld),
+                'type' => 'Organisation Bill',
+            ];
+        }
+
+        return [
+            'label' => 'Organisation Receivables',
+            'description' => 'Bills charged to organisations, outstanding after part payments',
+            'total' => $total,
+            'count' => count($details),
+            'details' => $details,
+        ];
+    }
+
     /**
      * Get staff receivables aged list
      */
@@ -713,6 +785,7 @@ class ReportService
         $bills = $query->get();
         $details = [];
         $total = 0;
+        $inPayroll = app(\App\Services\StaffBillPayrollRecovery::class)->reservedByBill($bills->pluck('id')->all());
 
         foreach ($bills as $bill) {
             $daysOld = $bill->created_at->diffInDays($asOf);
@@ -747,6 +820,9 @@ class ReportService
                 'days_old' => $daysOld,
                 'aging_bucket' => $bucket,
                 'type' => 'Staff Bill',
+                // Being deducted from salary in an unpaid payroll batch
+                'in_payroll' => $inPayroll[$bill->id]['amount'] ?? 0,
+                'payroll_batches' => $inPayroll[$bill->id]['batches'] ?? [],
             ];
         }
 
@@ -812,6 +888,16 @@ class ReportService
         }
 
         // ========================================
+        // 1b. Credit batches received without a purchase order
+        // ========================================
+        $batchPayables = $this->getBatchPayables($asOf, $filters);
+        $categories['batch_payables'] = $batchPayables;
+
+        foreach ($batchPayables['details'] as $item) {
+            $agingBuckets[$item['aging_bucket']] += $item['outstanding_amount'];
+        }
+
+        // ========================================
         // 2. Patient Deposits (Positive Balance = Hospital Owes Patient)
         // ========================================
         $patientDeposits = $this->getPatientDeposits($asOf, $filters);
@@ -855,6 +941,7 @@ class ReportService
             'priorities' => $priorities,
             'summary' => [
                 'supplier_payables' => $supplierPayables['total'],
+                'batch_payables' => $batchPayables['total'],
                 'patient_deposits' => $patientDeposits['total'],
                 'supplier_credits' => $supplierCredits['total'],
                 'gl_payables' => $glPayables['total'],
@@ -867,6 +954,38 @@ class ReportService
     /**
      * Get supplier POs that are received but not fully paid
      */
+    /**
+     * Stock batches received on credit without a purchase order and not fully paid.
+     */
+    protected function getBatchPayables(Carbon $asOf, array $filters = []): array
+    {
+        $rows = app(\App\Services\SupplierBatchPayables::class)->outstanding($asOf, $filters['supplier_id'] ?? null);
+        $details = $rows->map(fn ($r) => [
+            'batch_id' => $r['batch']->id,
+            'batch_number' => $r['batch']->batch_number,
+            'supplier_id' => $r['batch']->supplier_id,
+            'supplier_name' => $r['batch']->supplier?->company_name ?? 'Unknown Supplier',
+            'product_name' => $r['batch']->product?->product_name,
+            'store_name' => $r['batch']->store?->store_name,
+            'reference' => $r['batch']->batch_number,
+            'date' => $r['batch']->created_at?->format('Y-m-d'),
+            'value' => $r['value'],
+            'returned' => $r['returned'],
+            'paid' => $r['paid'],
+            'outstanding_amount' => $r['balance'],
+            'aging_bucket' => $this->determineAgingBucket($r['batch']->created_at, $asOf),
+            'type' => 'supplier_batch',
+        ])->values()->all();
+
+        return [
+            'label' => 'Credit Batches (no PO)',
+            'description' => 'Stock received on credit from the tally card without a purchase order, not fully paid',
+            'total' => round(array_sum(array_column($details, 'outstanding_amount')), 2),
+            'count' => count($details),
+            'details' => $details,
+        ];
+    }
+
     protected function getSupplierPayables(Carbon $asOf, array $filters = []): array
     {
         $query = \App\Models\PurchaseOrder::with(['supplier', 'items.product'])
@@ -1128,6 +1247,18 @@ class ReportService
                     ];
                 }
             }
+        }
+
+        foreach ($categories['batch_payables']['details'] ?? [] as $batch) {
+            $priorities[] = [
+                'type' => 'supplier_batch',
+                'vendor_name' => $batch['supplier_name'],
+                'reference' => $batch['batch_number'],
+                'amount' => $batch['outstanding_amount'],
+                'date' => $batch['date'],
+                'days_overdue' => $this->calculateDaysInBucket($batch['aging_bucket']),
+                'priority_score' => $this->calculatePriorityScore($batch['outstanding_amount'], $batch['aging_bucket']),
+            ];
         }
 
         // Sort by priority score (higher = more urgent)

@@ -74,12 +74,20 @@ class InventoryCostTest extends TestCase
         $this->assertEqualsWithDelta($cos + $cost, $this->balance('5010'), 0.01);
     }
 
+    public function test_departmental_use_is_costed_at_the_batch_cost()
+    {
+        $batch = $this->pharmacyBatch();
+        $cos = $this->balance('5010') + $this->balance('5020');
+        $tx = $this->dispense($batch, 2, \App\Models\StockUtilization::class);
+        $tx = $tx instanceof StockBatchTransaction ? $tx : StockBatchTransaction::where('stock_batch_id', $batch->id)->latest('id')->first();
+        $this->assertNotNull($tx->fresh()->journal_entry_id, 'Departmental use carries the entry that costed it.');
+        $this->assertEqualsWithDelta($cos + 2 * (float) $batch->cost_price, $this->balance('5010') + $this->balance('5020'), 0.01, 'Valued at 2 × the batch cost, never the catalogue price.');
+    }
+
     public function test_sources_that_post_their_own_entries_or_cost_nothing_are_not_costed_here()
     {
         $batch = $this->pharmacyBatch();
         $cos = $this->balance('5010') + $this->balance('5020');
-        $this->dispense($batch, 1, \App\Models\StockUtilization::class);
-        $this->assertEqualsWithDelta($cos, $this->balance('5010') + $this->balance('5020'), 0.01, 'Ward utilisation has its own observer.');
 
         $donated = StockBatch::where('is_active', true)->where('current_qty', '>=', 5)->where('cost_price', 0)->first();
         if ($donated) {
@@ -93,7 +101,14 @@ class InventoryCostTest extends TestCase
         $svc = app(InventoryCostService::class);
         $before = app(ReportService::class)->generateTrialBalance(now()->toDateString());
 
-        $this->preexistingBackfillCost = (float) DB::table('journal_entry_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')->whereIn('e.reference_type', [InventoryCostService::BACKFILL_SOURCE])->where('e.status', JournalEntry::STATUS_POSTED)->sum('l.debit');
+        // What the entries rollback() will reverse already did to cost of sales (5010/5020): backfills, true-ups and return corrections
+        $this->preexistingBackfillCost = (float) DB::table('journal_entry_lines as l')
+            ->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
+            ->join('accounts as a', 'a.id', '=', 'l.account_id')
+            ->whereIn('e.reference_type', [InventoryCostService::BACKFILL_SOURCE, InventoryCostService::TRUEUP_SOURCE, InventoryCostService::RETURN_FIX_SOURCE])
+            ->where('e.status', JournalEntry::STATUS_POSTED)
+            ->whereIn('a.code', ['5010', '5020'])
+            ->sum(DB::raw('l.debit - l.credit'));
         // make a backlog of our own: two issues that were never costed
         $batch = $this->pharmacyBatch();
         $this->dispense($batch, 2);

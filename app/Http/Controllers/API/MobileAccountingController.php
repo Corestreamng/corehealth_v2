@@ -294,7 +294,10 @@ class MobileAccountingController extends Controller
         return [
             'name' => $d['patient_name'] ?? $d['supplier_name'] ?? $d['name'] ?? $d['hmo_name'] ?? $d['account_name'] ?? '—',
             'reference' => $d['patient_file_no'] ?? $d['reference'] ?? ($d['account_code'] ?? ''),
-            'detail' => $d['hmo_name'] ?? $d['type'] ?? '',
+            // Staff bills being deducted from salary say so (settled when that payroll is paid)
+            'detail' => !empty($d['in_payroll'])
+                ? 'In payroll ' . implode(', ', $d['payroll_batches'] ?? []) . ': ₦' . number_format($d['in_payroll'], 2)
+                : ($d['hmo_name'] ?? $d['product_name'] ?? $d['type'] ?? ''),
             'amount' => (float) ($d['outstanding_amount'] ?? $d['amount'] ?? $d['credit_amount'] ?? $d['balance'] ?? 0),
             'bucket' => $d['aging_bucket'] ?? 'current',
         ];
@@ -321,13 +324,13 @@ class MobileAccountingController extends Controller
 
     private function agedReceivables(string $asOf): array
     {
-        return $this->agedDoc('Aged receivables', $asOf, $this->reports->getAgedReceivables($asOf), ['patient_overdrafts' => 'Patients who owe', 'hmo_claims' => 'HMO claims not yet paid', 'gl_receivables' => 'Ledger receivable accounts', 'staff_receivables' => 'Staff bills']);
+        return $this->agedDoc('Aged receivables', $asOf, $this->reports->getAgedReceivables($asOf), ['patient_overdrafts' => 'Patients who owe', 'hmo_claims' => 'HMO claims not yet paid', 'gl_receivables' => 'Ledger receivable accounts', 'staff_receivables' => 'Staff bills', 'organization_receivables' => 'Organisation bills']);
     }
 
     private function agedPayables(string $asOf): array
     {
         $r = $this->reports->getAgedPayables($asOf);
-        $doc = $this->agedDoc('Aged payables', $asOf, $r, ['supplier_payables' => 'Suppliers (POs received, unpaid)', 'patient_deposits' => 'Patient deposits held', 'supplier_credits' => 'Supplier credit balances', 'gl_payables' => 'Ledger payable accounts']);
+        $doc = $this->agedDoc('Aged payables', $asOf, $r, ['supplier_payables' => 'Suppliers (POs received, unpaid)', 'batch_payables' => 'Credit batches (no PO), unpaid', 'patient_deposits' => 'Patient deposits held', 'supplier_credits' => 'Supplier credit balances', 'gl_payables' => 'Ledger payable accounts']);
         if (!empty($r['priorities'])) {
             $doc['sections'][] = [
                 'title' => 'Pay first (oldest and largest)',

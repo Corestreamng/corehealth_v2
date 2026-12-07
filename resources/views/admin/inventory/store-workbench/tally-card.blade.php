@@ -1255,6 +1255,19 @@ $hosColor = appsettings('hos_color') ?? '#0066cc';
 {{-- ═══════════════════════════════════════════════════════════
      MODAL 2 — Add Batch
 ═══════════════════════════════════════════════════════════ --}}
+{{-- Line details: filled by public/js/tally-card.js from inventory.store-workbench.tally-card.transaction --}}
+<div class="modal fade" id="modal-tally-line" tabindex="-1" role="dialog" aria-labelledby="tally-line-title">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable" role="document">
+        <div class="modal-content" style="border-radius:12px;">
+            <div class="modal-header">
+                <h5 class="modal-title" id="tally-line-title"><i class="mdi mdi-text-box-search-outline mr-1"></i>Line details</h5>
+                <button type="button" class="close" data-dismiss="modal" aria-label="Close"><span aria-hidden="true">&times;</span></button>
+            </div>
+            <div class="modal-body" id="tally-line-body" data-url="{{ route('inventory.store-workbench.tally-card.transaction', ['transaction' => '__ID__']) }}"></div>
+        </div>
+    </div>
+</div>
+
 <div class="modal fade" id="modal-add-batch" tabindex="-1" role="dialog">
     <div class="modal-dialog modal-lg" role="document">
         <div class="modal-content" style="border-radius:12px; border:none; box-shadow:0 10px 25px rgba(0,0,0,0.1);">
@@ -1414,7 +1427,7 @@ $hosColor = appsettings('hos_color') ?? '#0066cc';
                                     <strong class="text-success" id="preview-dr-amt">+₦0.00</strong>
                                 </div>
                                 <div class="d-flex justify-content-between align-items-center py-1">
-                                    <span class="text-muted"><i class="mdi mdi-arrow-down-bold-circle text-danger mr-1"></i><strong>CREDIT:</strong> <span id="preview-cr-acc">2110 - Accounts Payable (Select Supplier)</span></span>
+                                    <span class="text-muted"><i class="mdi mdi-arrow-down-bold-circle text-danger mr-1"></i><strong>CREDIT:</strong> <span id="preview-cr-acc">2100 - Accounts Payable (Select Supplier)</span></span>
                                     <strong class="text-danger" id="preview-cr-amt">+₦0.00</strong>
                                 </div>
                                 <small class="text-muted d-block mt-1" id="preview-explanation" style="font-size:0.75rem;">
@@ -2412,7 +2425,7 @@ $hosColor = appsettings('hos_color') ?? '#0066cc';
                             <span class="badge badge-primary px-2 py-0" style="font-size:0.7rem;">Balanced Return</span>
                         </div>
                         <div class="d-flex justify-content-between align-items-center py-1 border-bottom">
-                            <span class="text-muted"><i class="mdi mdi-arrow-up-bold-circle text-success mr-1"></i><strong>DEBIT:</strong> <span id="return-preview-dr">2110 - Accounts Payable (Supplier Credit Note)</span></span>
+                            <span class="text-muted"><i class="mdi mdi-arrow-up-bold-circle text-success mr-1"></i><strong>DEBIT:</strong> <span id="return-preview-dr">2100 - Accounts Payable (Supplier Credit Note)</span></span>
                             <strong class="text-success" id="return-preview-dr-amt">+₦0.00</strong>
                         </div>
                         <div class="d-flex justify-content-between align-items-center py-1">

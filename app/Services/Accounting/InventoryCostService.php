@@ -11,6 +11,7 @@ use App\Models\PharmacyReturn;
 use App\Models\ProductOrServiceRequest;
 use App\Models\ProductRequest;
 use App\Models\StockBatchTransaction;
+use App\Models\StockUtilization;
 use App\Models\Store;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
@@ -50,7 +51,7 @@ class InventoryCostService
     /** Stock movements that issue goods to a patient and nothing else costs them. */
     public static function costedSources(): array
     {
-        return [ProductRequest::class, ProductOrServiceRequest::class, MedicationAdministration::class, ImmunizationRecord::class];
+        return [ProductRequest::class, ProductOrServiceRequest::class, MedicationAdministration::class, ImmunizationRecord::class, StockUtilization::class];
     }
 
     public function inventoryCode(?Store $store): string

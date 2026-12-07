@@ -2184,6 +2184,19 @@
                                     </div>
                                 </div>
 
+                                <div class="mb-3">
+                                    <div class="feature-toggle-row">
+                                        <div>
+                                            <label for="credit_bills_require_audit" class="mb-0" style="font-weight: 600; cursor: pointer;">Audit Staff &amp; Organisation Bills Before They Become Receivables</label>
+                                            <small class="text-muted d-block">When on, a bill charged to a staff member or an organisation waits in Ops Audit until it is marked audited; only then can payroll deduct it from the staff member's salary. When off, it is a receivable the moment it is billed.</small>
+                                        </div>
+                                        <label class="toggle-switch">
+                                            <input type="checkbox" id="credit_bills_require_audit" name="credit_bills_require_audit" value="1" {{ ($config->credit_bills_require_audit ?? 1) ? 'checked' : '' }}>
+                                            <span class="toggle-slider"></span>
+                                        </label>
+                                    </div>
+                                </div>
+
                                 <hr class="my-3">
                                 <h6 class="text-muted mb-3" style="font-weight: 600;"><i class="mdi mdi-pill mr-1"></i> Prescription / Dosage Settings</h6>
 
