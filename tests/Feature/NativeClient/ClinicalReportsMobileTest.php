@@ -162,4 +162,33 @@ class ClinicalReportsMobileTest extends TestCase
         $m = app(\App\Http\Controllers\MaternityWorkbenchController::class);
         $this->assertArrayNotHasKey('total', $m->getAncDefaulters(\Illuminate\Http\Request::create('/x', 'GET'))->getData(true));
     }
+
+    public function test_maternity_queues_are_paged_on_request_and_whole_otherwise()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $whole = $this->getJson('/api/mobile/maternity/queue/active-anc')->assertOk()->json();
+        $this->assertTrue(array_is_list($whole), 'without per_page the queue is the plain list the web reads');
+        $page = $this->getJson('/api/mobile/maternity/queue/active-anc?page=1&per_page=5')->assertOk()->json();
+        $this->assertLessThanOrEqual(5, count($page['rows']));
+        $this->assertSame(count($whole), $page['total']);
+        $this->assertSame(array_slice(array_column($whole, 'id'), 0, 5), array_column($page['rows'], 'id'));
+        $this->getJson('/api/mobile/maternity/queue/high-risk?page=1&per_page=5&search=zzzz-none')->assertOk()->assertJsonPath('total', 0);
+    }
+
+    public function test_nursing_admitted_patients_page_on_request_and_pages_cover_the_whole_list()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $whole = $this->getJson('/api/mobile/nursing/admitted-patients')->assertOk()->json();
+        $this->assertTrue(array_is_list($whole));
+        $ids = [];
+        for ($p = 1; $p <= (int) ceil(max(count($whole), 1) / 5); $p++) {
+            $page = $this->getJson("/api/mobile/nursing/admitted-patients?page={$p}&per_page=5")->assertOk()->json();
+            $this->assertSame(count($whole), $page['total']);
+            $ids = array_merge($ids, array_column($page['rows'], 'admission_id'));
+        }
+        $expected = array_column($whole, 'admission_id');
+        sort($ids);
+        sort($expected);
+        $this->assertSame($expected, $ids, 'pages together are the whole list, no row repeated or missing');
+    }
 }
