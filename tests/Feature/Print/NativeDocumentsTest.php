@@ -67,6 +67,7 @@ class NativeDocumentsTest extends TestCase
             'pharmacy stock' => ['get', 'print/pharmacy-stock', null],
             'lab result sheet' => ['get', 'print/service-requests/{labRequest}', null],
             'imaging result sheet' => ['get', 'print/imaging-requests/{imagingRequest}', null],
+            'services rendered' => ['get', 'print/patient-services-rendered/{statementPatient}', null],
             'referral letter' => ['get', 'print/referrals/{referral}/letter', null],
         ];
     }

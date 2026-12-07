@@ -2161,6 +2161,8 @@ Route::prefix('mobile/print')->middleware(['auth:sanctum', 'native.document'])->
     // The result sheet the web opens from the history lists' Print link (it records the print, as on the web)
     Route::get('service-requests/{id}', [\App\Http\Controllers\LabServiceRequestController::class, 'show'])->middleware(['native.workspace:global'])->whereNumber('id');
     Route::get('imaging-requests/{id}', [\App\Http\Controllers\ImagingServiceRequestController::class, 'show'])->middleware(['native.workspace:global'])->whereNumber('id');
+    // The patient's services-rendered report (A4); the slip layout is a DOM clone on the web, so the app prints this page at the facility's paper width
+    Route::get('patient-services-rendered/{patient_id}', [\App\Http\Controllers\PatientController::class, 'PatientServicesRendered'])->middleware(['native.workspace:global'])->whereNumber('patient_id');
     Route::get('my-stock', [\App\Http\Controllers\StockUtilizationController::class, 'printStock'])->middleware(['native.workspace:store|pharmacy|nursing|lab|radiology|surgery|maternity|staff_workspace']);
     Route::get('inventory-summary', [\App\Http\Controllers\InventoryReportController::class, 'printSummary'])->middleware(['native.workspace:store', 'role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS']);
     Route::get('locum-pass/{pass}', [\App\Http\Controllers\Admin\LocumManagementController::class, 'printPass'])->middleware(['native.workspace:admin']);

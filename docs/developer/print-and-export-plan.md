@@ -158,7 +158,8 @@ Per document: the route renders for an allowed role and refuses others; the PDF 
 | `invest_res_view_js` | Lab and imaging result | The web's result sheet route |
 | `hmo-reports.js` | HMO claims and patient reports | The server PDF the HMO screen already downloads |
 | `pharmacy-reports.js` | Report tabs | Executive summary and stock print pages |
-| `reception-queue.js` (hospital card), `services_rendered` (A4 and slip), `morgue-workbench.js`, `patients/show1` | Patient card, services rendered report, morgue bill, profile sections | **No screen in the app**: they open on the web. Each needs a Blade view before it can be shown here |
+| `services_rendered` | Services rendered report | The A4 page; its slip layout is cloned from the page in the browser, so the app prints the A4 page at the facility's paper width |
+| `reception-queue.js` (hospital card), `morgue-workbench.js`, `patients/show1` | Patient card, morgue bill, profile sections | **Web only.** None has a native screen (no patient card designer, no Morgue workspace), and each is built from the browser's page, so each needs a Blade view and a screen together |
 
 - Ops audit and audit workbench prints stay on the web. `leases/export-pdf`, `monthly_encounters_pdf*` have no app route.
 - No test record for credit notes, locum passes or payslips in the test database.
@@ -171,7 +172,8 @@ Per document: the route renders for an allowed role and refuses others; the PDF 
 | App | Templates |
 |---|---|
 | Yes, shown and printed | `Accounts/receipt_a4`, `receipt_thermal`, `invoice_a4`, `invoice_thermal`, `account_statement_a4`, `account_statement_thermal`, `deposit_receipt_a4`, `deposit_receipt_thermal`, `my_transactions_print`, `credit-notes/print`, `hr/payroll/payslip-print`, `hr/ess/my-payslips`, `maternity/print/anc_card`, `road_health_card`, `medical_reports/print`, `nhmis/print`, `nursing/print_outreach_report`, `patient-procedures/print`, `doctors/procedures/print`, `inventory/print/my-stock-print`, `pharmacy/executive_summary_print`, `pharmacy/prescription_slip`, `pharmacy/reports/stock_print`, `cost-centers/export-pdf`, `cost-centers/report-pdf`, `kpi/export-pdf`, `liabilities/export-pdf`, `leases/export-pdf`, `budgets/export-pdf`, `budgets/variance-report-pdf`, `hmo/reports_pdf` |
-| Route only | `reports/bank-statement`, `reports/pdf/bank-statement`, `clinical_reports/dns_print`, `inventory/print/summary-report-print`, `locum/print_slip` |
+| Yes (added) | `reports/bank-statement` (Accounting reports menu, with the account chosen under General ledger), `inventory/print/summary-report-print` (Store reports, Print chip), `admin/encounters/services_rendered` (A4 page; consultation menu, Services rendered) |
+| Route only | `reports/pdf/bank-statement` (same data as the page above), `clinical_reports/dns_print` (the app has no clinical-reports panel to choose the period), `locum/print_slip` (the app has no Locums screen) |
 | File saved, not drawn | `patient-deposits/export-pdf` (Excel and PDF), `capex/export-pdf` and `fixed-assets/export-pdf` (Excel from the app), `patient-procedures/consent_pdf` (made when consent is signed; opens from the procedure's files), `hr/payroll/payslips` (list page) |
 | Web only | `audit/reports/print`, `ops_audit/print`, `ops_audit/shift_service_summary_print` (Internal Audit has no native screens), `reports/monthly_encounters_pdf` and `_csv` (console command only) |
 
