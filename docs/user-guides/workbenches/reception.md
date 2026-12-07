@@ -175,6 +175,12 @@ Tablet views of the report screens:
 ![Clinical reports: Referrals (tablet)](/images/workbenches/clinical-reports-referrals-tablet.png)
 ![Clinical reports: Occupancy (tablet)](/images/workbenches/clinical-reports-occupancy-tablet.png)
 
+Phone and tablet views of the Clinical reports panel:
+![Diagnosis search (tablet)](/images/workbenches/clinical-reports-diagnosis-tablet.png)
+![Overview (phone)](/images/workbenches/clinical-reports-overview-phone.png)
+![DNS report (phone)](/images/workbenches/clinical-reports-dns-phone.png)
+![DNS drill-down as a bottom sheet (phone)](/images/workbenches/clinical-reports-dns-drilldown-phone.png)
+
 **Downstream:** reports are read-only; printing the DNS report and exporting it to CSV are on the Clinical reports tab.
 
 
