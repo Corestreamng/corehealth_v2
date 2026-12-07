@@ -191,4 +191,22 @@ class ClinicalReportsMobileTest extends TestCase
         sort($expected);
         $this->assertSame($expected, $ids, 'pages together are the whole list, no row repeated or missing');
     }
+
+    public function test_referrals_carry_their_rows_in_the_page_the_app_reads()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $d = $this->report('referrals', ['per_page' => 5])->assertOk()->json();
+        $this->assertIsArray($d['rows']['rows'] ?? null, 'the app reads rows.rows and rows.total');
+        $this->assertArrayHasKey('total', $d['rows']);
+        $this->assertCount(min(5, $d['rows']['total']), $d['rows']['rows']);
+    }
+
+    public function test_vaccinations_carry_their_table_rows_in_the_page_the_app_reads()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $d = $this->report('vaccinations', ['per_page' => 5])->assertOk()->json();
+        $this->assertIsArray($d['rows']['rows'] ?? null);
+        $this->assertArrayHasKey('total', $d['rows']);
+        $this->assertArrayHasKey('byVaccine', $d, 'the chart data stays beside the page');
+    }
 }

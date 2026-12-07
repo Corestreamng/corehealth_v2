@@ -166,6 +166,15 @@ For exhaustive, field-by-field instructions on specific front-desk modules:
 ![Clinical reports: Diagnosis search](/images/workbenches/clinical-reports-diagnosis-desktop.png)
 
 - **Clinical reports:** the same panel Nursing uses: overview, unit visits, HMO trends, diagnosis search, maternity, mortality, surgeries, vaccinations, referrals, occupancy and the DNS report. Diagnosis search needs at least two characters of an ICD-10 code or name.
+Tablet views of the report screens:
+![Queue report (tablet)](/images/workbenches/hr-reports-queue-tablet.png)
+![Visits (tablet)](/images/workbenches/hr-reports-visits-tablet.png)
+![Clinical reports: Maternity (tablet)](/images/workbenches/clinical-reports-maternity-tablet.png)
+![Clinical reports: Surgeries (tablet)](/images/workbenches/clinical-reports-surgeries-tablet.png)
+![Clinical reports: Vaccinations (tablet)](/images/workbenches/clinical-reports-vaccinations-tablet.png)
+![Clinical reports: Referrals (tablet)](/images/workbenches/clinical-reports-referrals-tablet.png)
+![Clinical reports: Occupancy (tablet)](/images/workbenches/clinical-reports-occupancy-tablet.png)
+
 **Downstream:** reports are read-only; printing the DNS report and exporting it to CSV are on the Clinical reports tab.
 
 
