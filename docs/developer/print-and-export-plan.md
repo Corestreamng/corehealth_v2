@@ -116,11 +116,13 @@ Per document: the route renders for an allowed role and refuses others; the PDF 
 
 **Fidelity, desktop engine:** the web page and the app's packed page, drawn by the same Chrome, were compared pixel by pixel for receipt, invoice, statement, deposit receipt, admission bill, my transactions, payslip, ANC card, road-to-health card, prescription slip, NHMIS form, DNS report, procedure record and note, stock count sheet, inventory summary, locum pass, medical report, outreach report, pharmacy stock (668 pages) and a table export. Page counts match; every compared page differed by 0.04% of pixels or less (pharmacy stock: first two pages compared). Thermal pages matched on screen at 78 mm; slips were made at 57.5, 80 and 112 mm. Differences seen against a browser that can reach the internet come from fonts and icons loaded from a CDN, which an offline page does not have.
 
-**Web engine:** tested in Chrome (A4 and 57.5 mm slip are laid out in the print frame).
+**Web:** the web build was run in Chrome against the dev server: sign in, My Stock, **Count sheet** shows the page live in a frame, **Print** creates a 210 mm print frame holding the page with the browser's print function ready (the dialog itself does not open in a headless browser). A4 and 57.5 mm slip layouts are also unit-tested in Chrome.
 
-**Android:** the app compiles with the print path. On an Android 17 (API 37) emulator the `printing` package's HTML-to-PDF call never answered (receipt A4 and slip, 90 s each), which is why Android prints through the system dialog. That dialog and the preview have **not** been run on a device.
+**Linux desktop:** the document screen was run on the real desktop with a receipt, the NHMIS form, the stock sheet and the DNS report: the page is drawn by Chrome into a PDF preview, and switching A4 to the 80 mm slip works.
 
-**Not tested:** Android on a device, Windows (no machine here), iOS and macOS, physical printers.
+**Android and Windows were reviewed in code only, not run.** Android: the page is previewed in a web view and printed through the system print dialog (`PagePrinter.kt`; the printing package's HTML-to-PDF call never answered on an Android 17 emulator, so it is not used for Print). Windows: the engine starts Edge or Chrome with a private profile in a temporary folder, reads the PDF and stops the browser if it hangs; paths with spaces are passed as separate arguments. A short slip on Android is given a page at least as long as the roll is wide (Android pages must be portrait).
+
+**Not tested:** iOS and macOS, physical printers.
 
 | Document | In the app |
 |---|---|
@@ -134,15 +136,20 @@ Per document: the route renders for an allowed role and refuses others; the PDF 
 | Procedure record and note | Surgery procedure |
 | Medical report | Report builder |
 | Outreach report | Nursing outreach |
+| Referral letter / slip | Reception referral, doctor's referrals tab |
+| Cost-centre list, KPI list (PDF) | Accounting list menus |
 | NHMIS form | Health Records |
 | Accounting PDFs saved by the finance screens | Same screens |
-| Inventory summary, DNS report, locum pass, cost-centre list, KPI, deposits export, bank statement | Route ready (`mobile/print`), **no app button yet** |
+| Inventory summary, DNS report, locum pass, bank statement | Route ready (`mobile/print`); the app has no screen for them yet, so they open on the web |
+
+**Query performance (checked against the dev database, results compared before and after)**
+- Pharmacy executive summary: a year took 318 s because each chunk re-read all earlier rows (`chunk` uses an offset); `chunkById` takes 42 s and gives byte-identical data for a year, a month and a store-filtered quarter. The web page uses the same method.
+- Other documents answer in under 4 s. The pharmacy stock list is 668 pages (24 MB of HTML). The patient deposit PDF takes about two minutes in dompdf; the app prints the deposit list from the table's own Print instead.
 
 **Not covered**
-- **Documents built in JavaScript (Appendix B)** have no server page, so the app cannot show them 1:1. Each needs to become a Blade view first.
+- **Documents built in JavaScript (Appendix B)**: only the referral letter has a server page so far. The rest are cloned from on-screen elements (hospital card, results modal, services rendered slip, billing modals) or built from page data (HMO reports, pharmacy reports, morgue, reception queue); the receipts, invoices, statements, admission bill and prescription slip they print are already served by the routes above. Each remaining one needs its own Blade view before the app can show it 1:1.
 - Ops audit and audit workbench prints stay on the web. `leases/export-pdf`, `monthly_encounters_pdf*` have no app route.
 - No test record for credit notes, locum passes or payslips in the test database.
-- The deposits export and the pharmacy executive summary ran past local time limits on the full development database; they need optimising.
 - **Copy** on server tables takes the page on screen; browser-filled tables keep the built-in buttons.
 
 ## Appendix A: Blade print templates

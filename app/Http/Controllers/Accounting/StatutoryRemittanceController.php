@@ -473,7 +473,7 @@ class StatutoryRemittanceController extends Controller
             ->get()
             ->map(function ($payHead) {
                 $liabilityAccount = $payHead->liabilityAccount;
-                $balance = $liabilityAccount ? $liabilityAccount->getCurrentBalance() : 0;
+                $balance = $liabilityAccount ? $liabilityAccount->getBalance() : 0;
 
                 return [
                     'pay_head_id' => $payHead->id,

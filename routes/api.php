@@ -2157,6 +2157,7 @@ Route::prefix('mobile/print')->middleware(['auth:sanctum', 'native.document'])->
     Route::get('clinical-reports/dns', [\App\Http\Controllers\ClinicalReportsController::class, 'printDnsReport'])->middleware(['native.workspace:doctor|lab|radiology|nursing']);
     Route::get('procedures/{procedure}/note', [\App\Http\Controllers\EncounterController::class, 'printProcedure'])->middleware(['native.workspace:doctor|surgery|nursing']);
     Route::get('procedures/{procedure}', [\App\Http\Controllers\PatientProcedureController::class, 'print'])->middleware(['native.workspace:doctor|surgery|nursing']);
+    Route::get('referrals/{referral}/letter', [\App\Http\Controllers\SpecialistReferralController::class, 'printLetter'])->middleware(['native.workspace:reception|doctor']);
     Route::get('my-stock', [\App\Http\Controllers\StockUtilizationController::class, 'printStock'])->middleware(['native.workspace:store|pharmacy|nursing|lab|radiology|surgery|maternity|staff_workspace']);
     Route::get('inventory-summary', [\App\Http\Controllers\InventoryReportController::class, 'printSummary'])->middleware(['native.workspace:store', 'role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS']);
     Route::get('locum-pass/{pass}', [\App\Http\Controllers\Admin\LocumManagementController::class, 'printPass'])->middleware(['native.workspace:admin']);

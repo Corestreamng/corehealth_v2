@@ -65,6 +65,7 @@ class NativeDocumentsTest extends TestCase
             'outreach report' => ['get', "print/outreach-report?{$range}", null],
             'pharmacy executive summary' => ['get', "print/pharmacy-executive-summary?{$range}", null],
             'pharmacy stock' => ['get', 'print/pharmacy-stock', null],
+            'referral letter' => ['get', 'print/referrals/{referral}/letter', null],
         ];
     }
 
@@ -109,6 +110,7 @@ class NativeDocumentsTest extends TestCase
             'pass' => fn () => $this->id('locum_passes'),
             'store' => fn () => $this->id('stores'),
             'medicalReport' => fn () => $this->id('medical_reports'),
+            'referral' => fn () => $this->id('specialist_referrals'),
         ];
         foreach ($values as $name => $get) {
             if (str_contains($path, "{{$name}}")) {
