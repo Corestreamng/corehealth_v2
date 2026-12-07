@@ -496,6 +496,13 @@ Route::prefix('mobile/doctor')->middleware(['auth:sanctum', 'native.workspace:do
 
 Route::prefix('mobile/reception')->middleware(['auth:sanctum', 'native.workspace:reception'])->group(function () {
     Route::get('today-stats', [ReceptionWorkbenchController::class, 'getTodayStats']);
+    // Health Records reports: the web view's figures and tables (ReceptionWorkbenchController), rows trimmed to the web's columns
+    Route::get('reports/filters', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'filters']);
+    Route::get('reports/statistics', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'statistics']);
+    Route::get('reports/chart-data', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'chartData']);
+    Route::get('reports/registrations', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'registrations']);
+    Route::get('reports/queue', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'queue']);
+    Route::get('reports/visits', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'visits']);
     Route::get('queue-counts', [ReceptionWorkbenchController::class, 'getQueueCounts']);
     Route::get('queue-list', [ReceptionWorkbenchController::class, 'getQueueList']);
     Route::get('search-patients', [ReceptionWorkbenchController::class, 'searchPatients']);
@@ -2148,13 +2155,35 @@ Route::prefix('mobile/nhmis')->middleware(['auth:sanctum', 'native.workspace:rec
 
 // Print pages of the web that had no app route: the same controller method and guard, packaged for the device
 // to render (middleware native.document).
+// Clinical Reports (the web panel shared by Health Records and Nursing): ClinicalReportsController through a thin pager
+Route::prefix('mobile/clinical-reports')->middleware(['auth:sanctum', 'native.workspace:reception|nursing|maternity|doctor'])->group(function () {
+    $cr = \App\Http\Controllers\API\MobileClinicalReportsController::class;
+    Route::get('filters', [$cr, 'filters']);
+    Route::get('overview', [$cr, 'overview']);
+    Route::get('unit-visits', [$cr, 'unitVisits']);
+    Route::get('hmo-trends', [$cr, 'hmoTrends']);
+    Route::get('diagnosis', [$cr, 'diagnosis']);
+    Route::get('diagnosis-encounters', [$cr, 'diagnosisEncounters']);
+    Route::get('encounter/{id}', [$cr, 'encounter'])->whereNumber('id');
+    Route::get('maternity', [$cr, 'maternity']);
+    Route::get('mortality', [$cr, 'mortality']);
+    Route::get('surgeries', [$cr, 'surgeries']);
+    Route::get('vaccinations', [$cr, 'vaccinations']);
+    Route::get('referrals', [$cr, 'referrals']);
+    Route::get('occupancy', [$cr, 'occupancy']);
+    Route::get('dns', [$cr, 'dns']);
+    Route::get('dns-drill-down', [$cr, 'dnsDrillDown']);
+    // The web's Export button (CSV of the DNS report or the diagnosis search), same controller method
+    Route::get('export', [\App\Http\Controllers\ClinicalReportsController::class, 'export']);
+});
+
 Route::prefix('mobile/print')->middleware(['auth:sanctum', 'native.document'])->group(function () {
     Route::get('cost-centers/export-pdf', [\App\Http\Controllers\Accounting\CostCenterController::class, 'exportPdf'])->middleware(['native.workspace:accounting', 'role:SUPERADMIN|ADMIN|ACCOUNTS']);
     Route::get('credit-notes/{id}/print', [\App\Http\Controllers\Accounting\CreditNoteController::class, 'print'])->middleware(['native.workspace:accounting', 'permission:credit-notes.view']);
     Route::get('kpi/export-pdf', [\App\Http\Controllers\Accounting\KpiController::class, 'exportPdf'])->middleware(['native.workspace:accounting', 'role:SUPERADMIN|ADMIN|ACCOUNTS|AUDIT']);
     Route::get('patient-deposits/export', [\App\Http\Controllers\Accounting\PatientDepositController::class, 'export'])->middleware(['native.workspace:accounting', 'role:SUPERADMIN|ADMIN|ACCOUNTS|BILLER']);
     Route::get('reports/bank-statement', [\App\Http\Controllers\Accounting\ReportController::class, 'bankStatement'])->middleware(['native.workspace:accounting', 'permission:reports.view']);
-    Route::get('clinical-reports/dns', [\App\Http\Controllers\ClinicalReportsController::class, 'printDnsReport'])->middleware(['native.workspace:doctor|lab|radiology|nursing']);
+    Route::get('clinical-reports/dns', [\App\Http\Controllers\ClinicalReportsController::class, 'printDnsReport'])->middleware(['native.workspace:doctor|lab|radiology|nursing|reception|maternity']);
     Route::get('procedures/{procedure}/note', [\App\Http\Controllers\EncounterController::class, 'printProcedure'])->middleware(['native.workspace:doctor|surgery|nursing']);
     Route::get('procedures/{procedure}', [\App\Http\Controllers\PatientProcedureController::class, 'print'])->middleware(['native.workspace:doctor|surgery|nursing']);
     Route::get('referrals/{referral}/letter', [\App\Http\Controllers\SpecialistReferralController::class, 'printLetter'])->middleware(['native.workspace:reception|doctor']);

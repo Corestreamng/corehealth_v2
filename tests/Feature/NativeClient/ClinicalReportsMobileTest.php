@@ -1,0 +1,112 @@
+<?php
+
+namespace Tests\Feature\NativeClient;
+
+use App\Models\User;
+use Laravel\Sanctum\Sanctum;
+use Spatie\Permission\Models\Role;
+use Tests\TestCase;
+
+/**
+ * Staff app, Clinical Reports (the panel shared by Health Records and Nursing): ClinicalReportsController through a
+ * thin pager. Long lists come as pages, never whole; the figures are the web's.
+ */
+class ClinicalReportsMobileTest extends TestCase
+{
+    private const Q = ['date_from' => '2020-01-01', 'date_to' => '2030-12-31'];
+
+    private function staff(string $role): User
+    {
+        if (!Role::where('name', $role)->exists()) {
+            $this->markTestSkipped("{$role} role missing.");
+        }
+        $user = User::factory()->create(['status' => 1]);
+        $user->assignRole($role);
+
+        return $user;
+    }
+
+    private function report(string $path, array $q = [])
+    {
+        return $this->getJson('/api/mobile/clinical-reports/' . $path . '?' . http_build_query(self::Q + $q), ['X-Requested-With' => 'XMLHttpRequest']);
+    }
+
+    public function test_clinical_staff_pass_and_others_do_not()
+    {
+        foreach (['NURSE', 'ADMIN'] as $role) {
+            Sanctum::actingAs($this->staff($role));
+            $this->report('filters')->assertOk()->assertJsonStructure(['clinics', 'hmos', 'wards']);
+        }
+        Sanctum::actingAs($this->staff('BILLER'));
+        $this->report('overview')->assertStatus(403);
+    }
+
+    public function test_every_tab_answers_with_the_webs_figures()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $this->report('overview')->assertOk()->assertJsonStructure(['total_encounters', 'unique_patients', 'encounters_by_day']);
+        $this->report('unit-visits')->assertOk()->assertJsonStructure(['summary', 'drill_down']);
+        $hmo = $this->report('hmo-trends')->assertOk()->assertJsonStructure(['totals', 'series', 'drill_down'])->json();
+        $this->assertArrayNotHasKey('daily', $hmo);
+        $this->report('vaccinations')->assertOk()->assertJsonStructure(['byVaccine', 'rows' => ['rows', 'total', 'page', 'per_page']]);
+        $this->report('referrals')->assertOk()->assertJsonStructure(['summary', 'rows' => ['rows', 'total']]);
+        $this->report('occupancy')->assertOk()->assertJsonStructure(['wards', 'avg_los_days', 'current_patients' => ['rows', 'total']]);
+        $this->report('mortality')->assertOk()->assertJsonStructure(['rows', 'total']);
+        $this->report('surgeries')->assertOk()->assertJsonStructure(['rows', 'total']);
+        $this->report('dns')->assertOk()->assertJsonStructure(['kpis', 'ward_census', 'clinics']);
+        $this->report('dns-drill-down', ['metric' => 'gopd', 'per_page' => 5])->assertOk()->assertJsonStructure(['records', 'total_records', 'last_page']);
+        foreach (['summary', 'enrollments', 'anc_visits', 'deliveries', 'babies', 'postnatal'] as $sub) {
+            $this->report('maternity', ['sub_category' => $sub])->assertOk()->assertJsonStructure(['summary']);
+        }
+    }
+
+    public function test_lists_are_cut_into_pages_and_searchable()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $page = $this->report('referrals', ['per_page' => 2])->assertOk()->json('rows');
+        $this->assertLessThanOrEqual(2, count($page['rows']));
+        if ($page['total'] > 2) {
+            $this->assertSame(2, count($page['rows']));
+            $second = $this->report('referrals', ['per_page' => 2, 'page' => 2])->json('rows');
+            $this->assertNotSame($page['rows'][0]['id'], $second['rows'][0]['id']);
+        }
+        $none = $this->report('referrals', ['search' => 'zzzz-no-such-text'])->json('rows');
+        $this->assertSame(0, $none['total']);
+    }
+
+    public function test_diagnosis_search_needs_two_characters_and_drops_the_encounter_dump()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $this->report('diagnosis', ['keyword' => 'a'])->assertStatus(422);
+        $res = $this->report('diagnosis', ['keyword' => 'malaria', 'per_page' => 5])->assertOk()->json();
+        $this->assertLessThanOrEqual(5, count($res['rows']));
+        foreach ($res['rows'] as $r) {
+            $this->assertArrayNotHasKey('encounters', $r);
+            $this->assertArrayHasKey('total_encounters', $r);
+        }
+        if ($res['rows']) {
+            $this->report('diagnosis-encounters', ['icd_code' => $res['rows'][0]['icd_code'], 'diagnosis_name' => $res['rows'][0]['diagnosis'], 'per_page' => 5])
+                ->assertOk()->assertJsonStructure(['rows', 'total']);
+        }
+    }
+
+    public function test_health_records_reports_are_trimmed_to_the_webs_columns()
+    {
+        Sanctum::actingAs($this->staff('RECEPTIONIST'));
+        $q = '?date_from=2020-01-01&date_to=2030-12-31&draw=1&start=0&length=3';
+        $h = ['X-Requested-With' => 'XMLHttpRequest'];
+        $this->getJson('/api/mobile/reception/reports/statistics' . $q, $h)->assertOk()->assertJsonStructure(['new_registrations', 'total_queued', 'top_clinics']);
+        $this->getJson('/api/mobile/reception/reports/chart-data' . $q, $h)->assertOk()->assertJsonStructure(['registration_trends', 'hmo_distribution', 'peak_hours']);
+        foreach (['registrations' => 'patient_name', 'queue' => 'clinic', 'visits' => 'reason'] as $report => $column) {
+            $page = $this->getJson("/api/mobile/reception/reports/{$report}" . $q, $h)->assertOk()->assertJsonStructure(['draw', 'recordsTotal', 'data'])->json();
+            $this->assertLessThanOrEqual(3, count($page['data']));
+            foreach ($page['data'] as $row) {
+                $this->assertArrayHasKey($column, $row);
+                $this->assertArrayNotHasKey('wecare_sync_uuid', $row);
+                $this->assertArrayNotHasKey('patient', $row);
+            }
+        }
+        Sanctum::actingAs($this->staff('BILLER'));
+        $this->getJson('/api/mobile/reception/reports/statistics', $h)->assertStatus(403);
+    }
+}
