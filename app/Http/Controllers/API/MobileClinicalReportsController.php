@@ -41,14 +41,14 @@ class MobileClinicalReportsController extends Controller
 
     public function unitVisits(Request $request): JsonResponse
     {
-        $d = $this->data($this->web->getUnitVisits($request));
+        $d = $this->data($this->web->getUnitVisits($this->forWeb($request)));
 
-        return $this->ok($this->paged($d, 'drill_down', $request));
+        return $this->ok($this->drillPage($d, $request));
     }
 
     public function hmoTrends(Request $request): JsonResponse
     {
-        $d = $this->data($this->web->getHmoTrends($request));
+        $d = $this->data($this->web->getHmoTrends($this->forWeb($request)));
         // The web draws one line per HMO from `daily`; the app gets the per-day total and the per-HMO totals.
         $series = [];
         foreach ($d['daily'] ?? [] as $row) {
@@ -61,7 +61,7 @@ class MobileClinicalReportsController extends Controller
         ])->all();
         unset($d['daily']);
 
-        return $this->ok($this->paged($d, 'drill_down', $request));
+        return $this->ok($this->drillPage($d, $request));
     }
 
     /** Diagnosis search (at least 2 characters). Encounters are fetched per diagnosis by diagnosisEncounters(). */
@@ -161,6 +161,39 @@ class MobileClinicalReportsController extends Controller
     private function ok(array $payload): JsonResponse
     {
         return response()->json(['success' => true] + $payload);
+    }
+
+    /**
+     * The web methods page the drill-down in SQL when they get `per_page`; a search has to see every row, so then the
+     * request goes without it and the adapter pages (and searches) the whole list as before.
+     */
+    private function forWeb(Request $request): Request
+    {
+        if (trim((string) $request->get('search', '')) === '') {
+            return $request;
+        }
+        $copy = $request->duplicate();
+        $copy->query->remove('per_page');
+
+        return $copy;
+    }
+
+    /** The drill-down as a page: already one page (with `drill_total`) when the web paged it in SQL. */
+    private function drillPage(array $d, Request $request): array
+    {
+        if (isset($d['drill_total'])) {
+            $d['drill_down'] = [
+                'rows' => array_values($d['drill_down'] ?? []),
+                'total' => (int) $d['drill_total'],
+                'page' => max((int) $request->get('page', 1), 1),
+                'per_page' => min(max((int) $request->get('per_page', 25), 1), 100),
+            ];
+            unset($d['drill_total']);
+
+            return $d;
+        }
+
+        return $this->paged($d, 'drill_down', $request);
     }
 
     /** Replace $payload[$key] with a page of it, keeping every other figure. */

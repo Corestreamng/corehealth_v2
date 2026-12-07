@@ -1306,13 +1306,20 @@ class ClinicalReportsController extends Controller
             ->get();
 
         $drillDown = null;
+        $drillTotal = null;
         if ($clinicId) {
-            $drillDown = Encounter::with(['patient.user', 'doctor', 'patient.hmo'])
+            $drillQuery = Encounter::with(['patient.user', 'doctor', 'patient.hmo'])
                 ->whereBetween('encounters.created_at', [$from, $to])
                 ->join('doctor_queues', 'encounters.queue_id', '=', 'doctor_queues.id')
                 ->where('doctor_queues.clinic_id', $clinicId)
                 ->select('encounters.*')
-                ->orderByDesc('encounters.created_at')
+                ->orderByDesc('encounters.created_at');
+            // Opt-in paging (the staff app sends `per_page`): count in SQL and read one page, not every encounter
+            if ($request->filled('per_page')) {
+                $drillTotal = (clone $drillQuery)->reorder()->count();
+                $drillQuery->orderByDesc('encounters.id')->forPage(max(1, (int) $request->get('page', 1)), max(1, min(100, (int) $request->get('per_page'))));
+            }
+            $drillDown = $drillQuery
                 ->get()
                 ->map(fn ($e) => [
                     'patient' => $this->formatPersonName($e->patient?->user),
@@ -1328,7 +1335,7 @@ class ClinicalReportsController extends Controller
         return response()->json([
             'summary' => $summary,
             'drill_down' => $drillDown,
-        ]);
+        ] + ($drillTotal !== null ? ['drill_total' => $drillTotal] : []));
     }
 
     // -----------------------------------------------------------------------
@@ -1360,13 +1367,20 @@ class ClinicalReportsController extends Controller
             ->get();
 
         $drillDown = null;
+        $drillTotal = null;
         if ($hmoId) {
-            $drillDown = Encounter::with(['patient.user'])
+            $drillQuery = Encounter::with(['patient.user'])
                 ->join('patients', 'encounters.patient_id', '=', 'patients.id')
                 ->where('patients.hmo_id', $hmoId)
                 ->whereBetween('encounters.created_at', [$from, $to])
                 ->select('encounters.*')
-                ->orderByDesc('encounters.created_at')
+                ->orderByDesc('encounters.created_at');
+            // Opt-in paging (the staff app sends `per_page`): count in SQL and read one page, not every encounter
+            if ($request->filled('per_page')) {
+                $drillTotal = (clone $drillQuery)->reorder()->count();
+                $drillQuery->orderByDesc('encounters.id')->forPage(max(1, (int) $request->get('page', 1)), max(1, min(100, (int) $request->get('per_page'))));
+            }
+            $drillDown = $drillQuery
                 ->get()
                 ->map(fn ($e) => [
                     'patient' => $this->formatPersonName($e->patient?->user),
@@ -1380,7 +1394,7 @@ class ClinicalReportsController extends Controller
             'totals' => $totals,
             'daily' => $daily,
             'drill_down' => $drillDown,
-        ]);
+        ] + ($drillTotal !== null ? ['drill_total' => $drillTotal] : []));
     }
 
     // -----------------------------------------------------------------------
@@ -1991,6 +2005,58 @@ class ClinicalReportsController extends Controller
     }
 
     /**
+     * Rows of an encounter metric for the DNS drill-down. With no search and no HMO or scheme filter the figures are
+     * counted in SQL and only the requested page is read (the report used to build every encounter of the period,
+     * 70,000 for a year, to show 25); otherwise every row is built and filtered as before.
+     *
+     * @return array{0: array, 1: ?array} the rows and, when paged in SQL, ['total' => n, 'unique' => n]
+     */
+    private function encounterDrillRows($q, Request $request, string $defaultLocation, string $defaultDetails): array
+    {
+        $row = function ($e) use ($defaultLocation, $defaultDetails) {
+            $p = $e->patient;
+            $hmoInfo = $this->renderPatientHmo($p);
+
+            return [
+                'id' => $e->id,
+                'patient_id' => $e->patient_id,
+                'patient_name' => $this->formatPersonName($p?->user),
+                'file_no' => $p?->file_no ?? 'N/A',
+                'gender' => $p?->gender ?? 'N/A',
+                'age' => $p?->dob ? Carbon::parse($p->dob)->age . 'y' : 'N/A',
+                'hmo_id' => $hmoInfo['hmo_id'],
+                'hmo_scheme_id' => $hmoInfo['hmo_scheme_id'],
+                'hmo_html' => $hmoInfo['hmo_html'],
+                'date' => $e->created_at->format('Y-m-d H:i'),
+                'location' => $e->queue?->clinic?->name ?? $defaultLocation,
+                'doctor_name' => $this->formatPersonName($e->doctor),
+                'details' => $e->reasons_for_encounter ?? $e->notes ?? $defaultDetails,
+            ];
+        };
+
+        if ($request->filled('search') || !empty($request->get('hmo_id')) || !empty($request->get('scheme_id'))) {
+            $rows = [];
+            foreach ($q->get() as $e) {
+                $rows[] = $row($e);
+            }
+
+            return [$rows, null];
+        }
+
+        $total = (clone $q)->reorder()->count();
+        $unique = (clone $q)->reorder()->distinct()->count('encounters.patient_id');
+        $perPage = max(5, min(100, (int) $request->query('per_page', 25)));
+        $page = max(1, min((int) $request->query('page', 1), (int) max(1, ceil($total / $perPage))));
+        $rows = [];
+        // id breaks ties of the same second so a page boundary never repeats or skips a row
+        foreach ((clone $q)->orderByDesc('encounters.id')->forPage($page, $perPage)->get() as $e) {
+            $rows[] = $row($e);
+        }
+
+        return [$rows, ['total' => $total, 'unique' => $unique]];
+    }
+
+    /**
      * Universal Paginated & Server-Side Filterable Drill-Down for DNS Report Metrics
      * Follows the exact architecture of NhmisWorkbenchController::drillDown
      */
@@ -2003,6 +2069,7 @@ class ClinicalReportsController extends Controller
         $wardId = $request->get('ward_id');
 
         $results = [];
+        $fastPage = null;
         $title = 'Drill-Down Details';
 
         switch ($metric) {
@@ -2022,25 +2089,7 @@ class ClinicalReportsController extends Controller
                     })
                     ->orderByDesc('encounters.created_at');
 
-                foreach ($q->get() as $e) {
-                    $p = $e->patient;
-                    $hmoInfo = $this->renderPatientHmo($p);
-                    $results[] = [
-                        'id' => $e->id,
-                        'patient_id' => $e->patient_id,
-                        'patient_name' => $this->formatPersonName($p?->user),
-                        'file_no' => $p?->file_no ?? 'N/A',
-                        'gender' => $p?->gender ?? 'N/A',
-                        'age' => $p?->dob ? Carbon::parse($p->dob)->age . 'y' : 'N/A',
-                        'hmo_id' => $hmoInfo['hmo_id'],
-                        'hmo_scheme_id' => $hmoInfo['hmo_scheme_id'],
-                        'hmo_html' => $hmoInfo['hmo_html'],
-                        'date' => $e->created_at->format('Y-m-d H:i'),
-                        'location' => $e->queue?->clinic?->name ?? 'GOPD / General Outpatient',
-                        'doctor_name' => $this->formatPersonName($e->doctor),
-                        'details' => $e->reasons_for_encounter ?? $e->notes ?? 'GOPD Consultation',
-                    ];
-                }
+                [$results, $fastPage] = $this->encounterDrillRows($q, $request, 'GOPD / General Outpatient', 'GOPD Consultation');
 
                 break;
 
@@ -2060,25 +2109,7 @@ class ClinicalReportsController extends Controller
                     })
                     ->orderByDesc('encounters.created_at');
 
-                foreach ($q->get() as $e) {
-                    $p = $e->patient;
-                    $hmoInfo = $this->renderPatientHmo($p);
-                    $results[] = [
-                        'id' => $e->id,
-                        'patient_id' => $e->patient_id,
-                        'patient_name' => $this->formatPersonName($p?->user),
-                        'file_no' => $p?->file_no ?? 'N/A',
-                        'gender' => $p?->gender ?? 'N/A',
-                        'age' => $p?->dob ? Carbon::parse($p->dob)->age . 'y' : 'N/A',
-                        'hmo_id' => $hmoInfo['hmo_id'],
-                        'hmo_scheme_id' => $hmoInfo['hmo_scheme_id'],
-                        'hmo_html' => $hmoInfo['hmo_html'],
-                        'date' => $e->created_at->format('Y-m-d H:i'),
-                        'location' => $e->queue?->clinic?->name ?? 'POPD / Private Outpatient',
-                        'doctor_name' => $this->formatPersonName($e->doctor),
-                        'details' => $e->reasons_for_encounter ?? $e->notes ?? 'POPD Private Consultation',
-                    ];
-                }
+                [$results, $fastPage] = $this->encounterDrillRows($q, $request, 'POPD / Private Outpatient', 'POPD Private Consultation');
 
                 break;
 
@@ -2092,25 +2123,7 @@ class ClinicalReportsController extends Controller
                     ->orderByDesc('encounters.created_at');
 
                 $title = $clinicId ? ('Outpatient Consultations: ' . (Clinic::find($clinicId)?->name ?? 'Clinic')) : 'All Outpatient Consultations';
-                foreach ($q->get() as $e) {
-                    $p = $e->patient;
-                    $hmoInfo = $this->renderPatientHmo($p);
-                    $results[] = [
-                        'id' => $e->id,
-                        'patient_id' => $e->patient_id,
-                        'patient_name' => $this->formatPersonName($p?->user),
-                        'file_no' => $p?->file_no ?? 'N/A',
-                        'gender' => $p?->gender ?? 'N/A',
-                        'age' => $p?->dob ? Carbon::parse($p->dob)->age . 'y' : 'N/A',
-                        'hmo_id' => $hmoInfo['hmo_id'],
-                        'hmo_scheme_id' => $hmoInfo['hmo_scheme_id'],
-                        'hmo_html' => $hmoInfo['hmo_html'],
-                        'date' => $e->created_at->format('Y-m-d H:i'),
-                        'location' => $e->queue?->clinic?->name ?? 'OPD',
-                        'doctor_name' => $this->formatPersonName($e->doctor),
-                        'details' => $e->reasons_for_encounter ?? $e->notes ?? 'Outpatient Consultation',
-                    ];
-                }
+                [$results, $fastPage] = $this->encounterDrillRows($q, $request, 'OPD', 'Outpatient Consultation');
 
                 break;
 
@@ -2647,8 +2660,9 @@ class ClinicalReportsController extends Controller
             }));
         }
 
-        $totalRecords = count($results);
-        $uniquePatientsCount = count(array_unique(array_filter(array_column($results, 'patient_id'))));
+        // $fastPage: the encounter metrics were counted and paged in SQL (encounterDrillRows), $results is already the page
+        $totalRecords = $fastPage['total'] ?? count($results);
+        $uniquePatientsCount = $fastPage['unique'] ?? count(array_unique(array_filter(array_column($results, 'patient_id'))));
         if ($uniquePatientsCount === 0 && $totalRecords > 0) {
             $uniquePatientsCount = $totalRecords;
         }
@@ -2657,7 +2671,7 @@ class ClinicalReportsController extends Controller
         $lastPage = (int) max(1, ceil($totalRecords / $perPage));
         $page = max(1, min((int) $request->query('page', 1), $lastPage));
 
-        $paginatedRecords = array_slice($results, ($page - 1) * $perPage, $perPage);
+        $paginatedRecords = $fastPage ? $results : array_slice($results, ($page - 1) * $perPage, $perPage);
         $fromIdx = $totalRecords > 0 ? (($page - 1) * $perPage + 1) : 0;
         $toIdx = min($page * $perPage, $totalRecords);
 

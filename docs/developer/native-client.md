@@ -247,3 +247,15 @@ Every web "Reports" view has a native counterpart; lists are paged by the server
 | Billing | None reachable: the Reports view in the billing workbench is an unused copy of the laboratory one; My Transactions is the billing report and is native | - |
 
 **Clinical Reports** (`features/shared/clinical_reports_screen.dart`, `ClinicalReportsView`): filters are dates, clinic, HMO and ward (wards only on Occupancy and DNS). Diagnosis search needs two characters, lists diagnoses (ICD code, patients, encounters), opens a diagnosis' encounters and one encounter's details. The DNS report shows the web's figures; tap one to list the patients behind it; Print uses `mobile/print/clinical-reports/dns`, Export CSV `mobile/clinical-reports/export?tab=dns`. Tests: `tests/Feature/NativeClient/ClinicalReportsMobileTest.php`, `test/clinical_reports_mobile_test.dart` (390, 900 and 1440 widths).
+
+### Report performance (measured on the dev copy, a year of data; output compared before and after)
+| Report | Before | After | How |
+|---|---|---|---|
+| Nursing activity summary | 52–58 s | 0.9 s | One grouped query per table for the daily trend and for the peak hours instead of 4 counts per day and 48 per hour; output byte-identical |
+| Maternity ANC defaulters | 7–9 s | 2 s | The latest ANC visit of every enrolment in one query (it ran 2 per enrolment); byte-identical, same-day visits resolved by highest id as the old index scan did |
+| Maternity high-risk register | 1 s | 0.9 s | `withCount` for the visit counts; byte-identical |
+| DNS drill-down GOPD / POPD / outpatient | 12–27 s | 0.7–2 s | Totals and unique patients counted in SQL and only the requested page read, when there is no search or HMO filter (with a filter every row is built, as before). Rows that share the same second are ordered by id |
+| Unit visits and HMO trends drill-down | 5–11 s | 0.5–0.7 s | The app sends `per_page`: counted in SQL, one page read. The web, which does not send it, gets the whole list as before |
+
+`per_page` is opt-in everywhere (the web never sends it), so the web pages behave as before. Diagnosis search (1 s of SQL, the rest is PHP reading the notes) and the DNS summary (about 2 s, counts over the year) were left as they are.
+The staff app pages the maternity ANC defaulters and high-risk register (`page`, `per_page`, `search`; the response adds `total`) and the unit-visits / HMO-trends drill-downs. Screenshots of the new report screens (desktop and phone) are in `docs/public/images/workbenches/` and used in the reception and pharmacy guides.

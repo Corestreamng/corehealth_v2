@@ -130,4 +130,36 @@ class ClinicalReportsMobileTest extends TestCase
         Sanctum::actingAs($this->staff('BILLER'));
         $this->getJson('/api/mobile/pharmacy/reports/summary' . $q, $h)->assertStatus(403);
     }
+
+    public function test_drill_downs_are_counted_in_sql_and_pages_do_not_repeat()
+    {
+        Sanctum::actingAs($this->staff('ADMIN'));
+        $clinic = \App\Models\Clinic::where('status', 1)->value('id');
+        if (!$clinic) {
+            $this->markTestSkipped('No clinic.');
+        }
+        $one = $this->report('unit-visits', ['clinic_id' => $clinic, 'per_page' => 5, 'page' => 1])->assertOk()->json('drill_down');
+        $two = $this->report('unit-visits', ['clinic_id' => $clinic, 'per_page' => 5, 'page' => 2])->json('drill_down');
+        $this->assertLessThanOrEqual(5, count($one['rows']));
+        $this->assertSame($one['total'], $two['total']);
+        $ids = fn ($p) => array_map(fn ($r) => $r['patient_id'] . '|' . $r['date'], $p['rows']);
+        // pages do not repeat a row (ties of the same minute may share a key, so only distinct keys are compared)
+        $this->assertSame([], array_values(array_intersect(array_unique($ids($one)), array_unique($ids($two)))) ?: [], 'the second page repeats rows of the first');
+        // a search sees every row, not just the page
+        $this->report('unit-visits', ['clinic_id' => $clinic, 'search' => 'zzzz-none'])->assertOk()->assertJsonPath('drill_down.total', 0);
+        // DNS drill-down: totals come from SQL; the page is what was asked for
+        $d = $this->report('dns-drill-down', ['metric' => 'gopd', 'per_page' => 5, 'page' => 1])->assertOk()->json();
+        $this->assertLessThanOrEqual(5, count($d['records']));
+        $this->assertGreaterThanOrEqual(count($d['records']), $d['total_records']);
+    }
+
+    public function test_the_web_still_gets_whole_lists_when_it_does_not_ask_for_a_page()
+    {
+        $c = app(\App\Http\Controllers\ClinicalReportsController::class);
+        $r = \Illuminate\Http\Request::create('/x', 'GET', self::Q + ['clinic_id' => \App\Models\Clinic::value('id')]);
+        $d = $c->getUnitVisits($r)->getData(true);
+        $this->assertArrayNotHasKey('drill_total', $d);
+        $m = app(\App\Http\Controllers\MaternityWorkbenchController::class);
+        $this->assertArrayNotHasKey('total', $m->getAncDefaulters(\Illuminate\Http\Request::create('/x', 'GET'))->getData(true));
+    }
 }

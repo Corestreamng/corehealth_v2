@@ -3838,21 +3838,33 @@ class MaternityWorkbenchController extends Controller
         return response()->json(['success' => true, 'coverage' => $coverage]);
     }
 
-    public function getAncDefaulters()
+    /**
+     * Active enrolments whose next ANC appointment is more than 7 days past. One query reads the latest visit of every
+     * enrolment (it used to query it twice per enrolment). Opt-in paging for the staff app: `per_page` (with `page`,
+     * `search`) answers one page and `total`; without it the whole list, as the web reads it.
+     */
+    public function getAncDefaulters(Request $request)
     {
-        $defaulters = MaternityEnrollment::where('status', 'active')
-            ->with('patient.user')
-            ->get()
-            ->filter(function ($e) {
-                $lastVisit = $e->ancVisits()->orderBy('visit_date', 'desc')->first();
+        $enrollments = MaternityEnrollment::where('status', 'active')->with('patient.user')->get();
+
+        $latest = [];
+        foreach (\App\Models\AncVisit::whereIn('enrollment_id', $enrollments->pluck('id'))
+            // same-day visits: the highest id wins, as when the index (enrollment_id, visit_date, id) is read backwards
+            ->orderBy('visit_date', 'desc')->orderBy('id', 'desc')->get(['id', 'enrollment_id', 'visit_date', 'next_appointment']) as $visit) {
+            $latest[$visit->enrollment_id] ??= $visit;
+        }
+
+        $defaulters = $enrollments
+            ->filter(function ($e) use ($latest) {
+                $lastVisit = $latest[$e->id] ?? null;
                 if (!$lastVisit || !$lastVisit->next_appointment) {
                     return false;
                 }
 
                 return $lastVisit->next_appointment->isPast() && $lastVisit->next_appointment->diffInDays(Carbon::today()) > 7;
             })
-            ->map(function ($e) {
-                $lastVisit = $e->ancVisits()->orderBy('visit_date', 'desc')->first();
+            ->map(function ($e) use ($latest) {
+                $lastVisit = $latest[$e->id];
 
                 return [
                     'id' => $e->id,
@@ -3866,14 +3878,15 @@ class MaternityWorkbenchController extends Controller
                 ];
             })->values();
 
-        return response()->json(['success' => true, 'defaulters' => $defaulters]);
+        return response()->json(['success' => true] + $this->pageOfReport('defaulters', $defaulters, $request));
     }
 
-    public function getHighRiskRegister()
+    public function getHighRiskRegister(Request $request)
     {
         $register = MaternityEnrollment::where('risk_level', 'high')
             ->whereIn('status', ['active', 'postnatal'])
             ->with('patient.user')
+            ->withCount('ancVisits')
             ->get()
             ->map(function ($e) {
                 return [
@@ -3886,11 +3899,27 @@ class MaternityWorkbenchController extends Controller
                     'edd' => $e->edd ? $e->edd->format('d M Y') : 'N/A',
                     'gestational_age' => $e->getCurrentGestationalAge(),
                     'status' => $e->status,
-                    'anc_visits' => $e->ancVisits()->count(),
+                    'anc_visits' => $e->anc_visits_count,
                 ];
             });
 
-        return response()->json(['success' => true, 'register' => $register]);
+        return response()->json(['success' => true] + $this->pageOfReport('register', $register, $request));
+    }
+
+    /** The list under $key as the web reads it, or (with `per_page`) one searched page of it plus `total`. */
+    private function pageOfReport(string $key, $rows, Request $request): array
+    {
+        if (!$request->filled('per_page')) {
+            return [$key => $rows];
+        }
+        $search = mb_strtolower(trim((string) $request->get('search', '')));
+        if ($search !== '') {
+            $rows = $rows->filter(fn ($r) => str_contains(mb_strtolower(json_encode($r, JSON_UNESCAPED_UNICODE)), $search))->values();
+        }
+        $perPage = min(max((int) $request->get('per_page'), 1), 100);
+        $page = max((int) $request->get('page', 1), 1);
+
+        return [$key => $rows->slice(($page - 1) * $perPage, $perPage)->values(), 'total' => $rows->count(), 'page' => $page, 'per_page' => $perPage];
     }
 
     /* ══════════════════════════════════════════════════════════════
