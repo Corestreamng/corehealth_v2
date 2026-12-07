@@ -65,6 +65,8 @@ class NativeDocumentsTest extends TestCase
             'outreach report' => ['get', "print/outreach-report?{$range}", null],
             'pharmacy executive summary' => ['get', "print/pharmacy-executive-summary?{$range}", null],
             'pharmacy stock' => ['get', 'print/pharmacy-stock', null],
+            'lab result sheet' => ['get', 'print/service-requests/{labRequest}', null],
+            'imaging result sheet' => ['get', 'print/imaging-requests/{imagingRequest}', null],
             'referral letter' => ['get', 'print/referrals/{referral}/letter', null],
         ];
     }
@@ -110,6 +112,8 @@ class NativeDocumentsTest extends TestCase
             'pass' => fn () => $this->id('locum_passes'),
             'store' => fn () => $this->id('stores'),
             'medicalReport' => fn () => $this->id('medical_reports'),
+            'labRequest' => fn () => $this->id('lab_service_requests', fn ($q) => $q->whereNotNull('result')),
+            'imagingRequest' => fn () => $this->id('imaging_service_requests', fn ($q) => $q->whereNotNull('result')),
             'referral' => fn () => $this->id('specialist_referrals'),
         ];
         foreach ($values as $name => $get) {

@@ -137,6 +137,7 @@ Per document: the route renders for an allowed role and refuses others; the PDF 
 | Medical report | Report builder |
 | Outreach report | Nursing outreach |
 | Referral letter / slip | Reception referral, doctor's referrals tab |
+| Lab and imaging result sheet (records the print as the web does) | History tab of the lab and imaging desks |
 | Cost-centre list, KPI list (PDF) | Accounting list menus |
 | NHMIS form | Health Records |
 | Accounting PDFs saved by the finance screens | Same screens |
@@ -147,10 +148,38 @@ Per document: the route renders for an allowed role and refuses others; the PDF 
 - Other documents answer in under 4 s. The pharmacy stock list is 668 pages (24 MB of HTML). The patient deposit PDF takes about two minutes in dompdf; the app prints the deposit list from the table's own Print instead.
 
 **Not covered**
-- **Documents built in JavaScript (Appendix B)**: only the referral letter has a server page so far. The rest are cloned from on-screen elements (hospital card, results modal, services rendered slip, billing modals) or built from page data (HMO reports, pharmacy reports, morgue, reception queue); the receipts, invoices, statements, admission bill and prescription slip they print are already served by the routes above. Each remaining one needs its own Blade view before the app can show it 1:1.
+- **Documents built in JavaScript (Appendix B)**, file by file:
+
+| File | Prints | In the app |
+|---|---|---|
+| `billing-payments.js`, `billing-shared.js`, `payment_scripts`, `admissions-module-js`, `product_or_service_request/index`, `billing-my-transactions.js` | Receipts, invoices, statements, deposit receipts, admission bill, my transactions | The server routes behind them (same data and layout) |
+| `pharmacy-returns.js` | Prescription slips | The prescription slip route |
+| `doctor-queue.js`, `reception-registration.js` | Referral letter | The server letter page (reception layout; the doctor queue's own simpler layout is not reproduced) |
+| `invest_res_view_js` | Lab and imaging result | The web's result sheet route |
+| `hmo-reports.js` | HMO claims and patient reports | The server PDF the HMO screen already downloads |
+| `pharmacy-reports.js` | Report tabs | Executive summary and stock print pages |
+| `reception-queue.js` (hospital card), `services_rendered` (A4 and slip), `morgue-workbench.js`, `patients/show1` | Patient card, services rendered report, morgue bill, profile sections | **No screen in the app**: they open on the web. Each needs a Blade view before it can be shown here |
+
 - Ops audit and audit workbench prints stay on the web. `leases/export-pdf`, `monthly_encounters_pdf*` have no app route.
 - No test record for credit notes, locum passes or payslips in the test database.
 - **Copy** on server tables takes the page on screen; browser-filled tables keep the built-in buttons.
+
+## 9. Register: every place that prints (Appendices A to D)
+
+**Appendix A, Blade templates (46)** "App" means the staff app reaches it from a screen; "route" means the server route exists and is tested but the app has no screen for it, so the item opens on the web.
+
+| App | Templates |
+|---|---|
+| Yes, shown and printed | `Accounts/receipt_a4`, `receipt_thermal`, `invoice_a4`, `invoice_thermal`, `account_statement_a4`, `account_statement_thermal`, `deposit_receipt_a4`, `deposit_receipt_thermal`, `my_transactions_print`, `credit-notes/print`, `hr/payroll/payslip-print`, `hr/ess/my-payslips`, `maternity/print/anc_card`, `road_health_card`, `medical_reports/print`, `nhmis/print`, `nursing/print_outreach_report`, `patient-procedures/print`, `doctors/procedures/print`, `inventory/print/my-stock-print`, `pharmacy/executive_summary_print`, `pharmacy/prescription_slip`, `pharmacy/reports/stock_print`, `cost-centers/export-pdf`, `cost-centers/report-pdf`, `kpi/export-pdf`, `liabilities/export-pdf`, `leases/export-pdf`, `budgets/export-pdf`, `budgets/variance-report-pdf`, `hmo/reports_pdf` |
+| Route only | `reports/bank-statement`, `reports/pdf/bank-statement`, `clinical_reports/dns_print`, `inventory/print/summary-report-print`, `locum/print_slip` |
+| File saved, not drawn | `patient-deposits/export-pdf` (Excel and PDF), `capex/export-pdf` and `fixed-assets/export-pdf` (Excel from the app), `patient-procedures/consent_pdf` (made when consent is signed; opens from the procedure's files), `hr/payroll/payslips` (list page) |
+| Web only | `audit/reports/print`, `ops_audit/print`, `ops_audit/shift_service_summary_print` (Internal Audit has no native screens), `reports/monthly_encounters_pdf` and `_csv` (console command only) |
+
+**Appendix B, JavaScript documents (16):** see the table above; 11 of the 16 are served by a route, 5 have no app screen.
+
+**Appendix C, table pages (53):** on the web every server-side table exports through one script (`table-export.js`) and the export middleware, so none keeps a page-only export. In the app every list is a `DataTableView`, whose PDF and Print buttons render the same server page on the device and whose Excel and CSV take every row. The pages of the Internal Audit zones, Admin, Store, Suppliers and Services lists have no native screen yet; they keep the web buttons.
+
+**Appendix D, controllers that build files (34):** the app reaches the files of these from a screen (`ModExport`, `saveServerFile` or the prints above): Budget, Capex, CostCenter, FixedAsset, Kpi, Lease, Liability, CashFlowForecast, BankReconciliation and accounting Report (all through the Accounting module and report screens), PatientDeposit (list print), HmoReports, HmoWorkbench, StaffMasterImport (template), Ess (payslip), PayrollBatch (payslips), PatientProcedure, PharmacyReports, ClinicalReports (route) and the medical report, maternity and outreach prints. **Not reached from the app:** PettyCash, Transfer, Tariff management, ImportExport, Supplier reports, Stock utilisation, AuditLog, the HR registers' own exports (promotions, qualifications, trainings, medical exams, follow-ups, staff registry) and the monthly encounters command. Their web exports still work; in the app the tables of the HR registers export through the table's own Excel, CSV and Print.
 
 ## Appendix A: Blade print templates
 - `accounting/budgets/export-pdf`
