@@ -832,6 +832,8 @@ class PatientDepositController extends Controller
 
         // Check export format
         if ($request->format === 'pdf') {
+            // dompdf takes minutes over a thousand rows
+            set_time_limit((int) config('print.export_seconds', 600));
             $pdf = Pdf::loadView('accounting.patient-deposits.export-pdf', compact('deposits', 'stats'));
 
             return $pdf->download('patient-deposits-' . now()->format('Y-m-d') . '.pdf');

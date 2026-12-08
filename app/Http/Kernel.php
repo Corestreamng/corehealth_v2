@@ -43,6 +43,7 @@ class Kernel extends HttpKernel
             \App\Http\Middleware\DatabaseQueryTagger::class,
             \App\Http\Middleware\LocalizationMiddleware::class,
             \App\Http\Middleware\CheckSuspension::class,
+            \App\Http\Middleware\ExportsDataTable::class,
         ],
 
         'api' => [
@@ -51,6 +52,7 @@ class Kernel extends HttpKernel
             \Illuminate\Routing\Middleware\SubstituteBindings::class,
             \App\Http\Middleware\DatabaseQueryTagger::class,
             \App\Http\Middleware\LocalizationMiddleware::class,
+            \App\Http\Middleware\ExportsDataTable::class,
         ],
     ];
 
@@ -62,6 +64,8 @@ class Kernel extends HttpKernel
      * @var array<string, class-string|string>
      */
     protected $routeMiddleware = [
+        'printable' => \App\Http\Middleware\PrintableDocument::class,
+        'native.document' => \App\Http\Middleware\NativeDocument::class,
         'auth' => \App\Http\Middleware\Authenticate::class,
         'auth.basic' => \Illuminate\Auth\Middleware\AuthenticateWithBasicAuth::class,
         'cache.headers' => \Illuminate\Http\Middleware\SetCacheHeaders::class,

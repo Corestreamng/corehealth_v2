@@ -36,12 +36,6 @@ class DoctorProductivityTab extends EncounterWorkbenchBaseController
             ->join('users as u', 'e.doctor_id', '=', 'u.id')
             ->leftJoin('doctor_queues as dq', 'e.queue_id', '=', 'dq.id')
             ->leftJoin('clinics as cl', 'dq.clinic_id', '=', 'cl.id')
-            ->leftJoin('lab_service_requests as lsr', 'lsr.encounter_id', '=', 'e.id')
-            ->leftJoin('imaging_service_requests as isr', 'isr.encounter_id', '=', 'e.id')
-            ->leftJoin('product_requests as pr', 'pr.encounter_id', '=', 'e.id')
-            ->leftJoin('specialist_referrals as sref', 'sref.encounter_id', '=', 'e.id')
-            ->leftJoin('procedures as proc', 'proc.encounter_id', '=', 'e.id')
-            ->leftJoin('admission_requests as ar', 'ar.encounter_id', '=', 'e.id')
             ->whereBetween('e.created_at', [$start, $end])
             ->whereNull('e.deleted_at')
             // Doctor self-scope
@@ -55,7 +49,18 @@ class DoctorProductivityTab extends EncounterWorkbenchBaseController
                     ->whereColumn('patients.id', 'e.patient_id')
                     ->where('patients.hmo_id', $request->hmo_id);
             }))
-            ->selectRaw('
+        ;
+
+        $children = $this->childCounts(clone $query, 'u.id', [
+            'lab_requests' => 'lab_service_requests',
+            'imaging_requests' => 'imaging_service_requests',
+            'prescriptions' => 'product_requests',
+            'referrals' => 'specialist_referrals',
+            'procedures' => 'procedures',
+            'admissions' => 'admission_requests',
+        ]);
+
+        $query->selectRaw('
                 u.id as doctor_id,
                 CONCAT(COALESCE(u.surname,""), " ", COALESCE(u.firstname,""), " ", COALESCE(u.othername,"")) as doctor_name,
                 MIN(cl.name) as primary_clinic,
@@ -64,18 +69,16 @@ class DoctorProductivityTab extends EncounterWorkbenchBaseController
                 SUM(CASE WHEN e.completed = 1 THEN 1 ELSE 0 END) as completed,
                 AVG(CASE WHEN e.started_at IS NOT NULL AND e.completed_at IS NOT NULL
                     THEN TIMESTAMPDIFF(MINUTE, e.started_at, e.completed_at)
-                    ELSE NULL END) as avg_duration_min,
-                COUNT(DISTINCT lsr.id) as lab_requests,
-                COUNT(DISTINCT isr.id) as imaging_requests,
-                COUNT(DISTINCT pr.id) as prescriptions,
-                COUNT(DISTINCT sref.id) as referrals,
-                COUNT(DISTINCT proc.id) as procedures,
-                COUNT(DISTINCT ar.id) as admissions
+                    ELSE NULL END) as avg_duration_min
             ')
             ->groupBy('u.id', 'u.surname', 'u.firstname', 'u.othername')
             ->orderByDesc('total_encounters');
 
-        $rows = $query->get();
+        $rows = $query->get()->each(function ($row) use ($children) {
+            foreach ($children as $key => $counts) {
+                $row->{$key} = (int) ($counts[$row->doctor_id] ?? 0);
+            }
+        });
 
         $tableData = $rows->map(function ($row) {
             $completionRate = $row->total_encounters > 0

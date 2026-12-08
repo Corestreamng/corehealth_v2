@@ -6,6 +6,7 @@ use App\Http\Controllers\EncounterWorkbench\EncounterWorkbenchBaseController;
 use App\Models\Encounter;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 
 /**
  * Tab 1 — Encounter List
@@ -21,18 +22,18 @@ class EncounterListTab extends EncounterWorkbenchBaseController
             'patient.hmo.scheme',
             'doctor',
             'queue.clinic',
-            'labRequests',
-            'imagingRequests',
-            'productRequests',
-            'procedures',
-            'referrals',
-            'admissionRequests',
+            'labRequests:id,encounter_id',
+            'imagingRequests:id,encounter_id',
+            'procedures:id,encounter_id',
+            'referrals:id,encounter_id',
+            'admissionRequests:id,encounter_id',
         ]);
 
         $this->applyEncounterFilters($query, $request);
         $this->applyRoleScope($query);
 
-        $kpiQuery = clone $query;
+        // The headline figures have their own endpoint (kpi-strip): only the printed report builds them here
+        $kpiQuery = $request->input('action') === 'print' ? clone $query : null;
 
         return $this->buildDataTableResponse(
             $query,
@@ -73,6 +74,18 @@ class EncounterListTab extends EncounterWorkbenchBaseController
                     'tags' => $this->renderEncounterTags($row),
                     'status' => $this->renderStatusBadge($row->completed ?? false),
                     'actions' => $this->renderActions($row),
+                    // The same facts as plain values, for the staff app
+                    'summary' => [
+                        'patient' => $user ? trim($user->surname . ' ' . $user->firstname . ' ' . ($user->othername ?? '')) : 'Unknown patient',
+                        'file_no' => $patient?->file_no,
+                        'payer' => $hmo?->name ?? 'Private',
+                        'clinic' => $clinic?->name,
+                        'doctor' => $doctor ? $doctorName : null,
+                        'date' => Carbon::parse($row->created_at)->format('d M Y, h:i A'),
+                        'status' => $row->completed ? 'Completed' : 'Active',
+                        'orders' => collect(['Lab' => $row->labRequests, 'Imaging' => $row->imagingRequests, 'Rx' => $row->productRequests, 'Referral' => $row->referrals, 'Admission' => $row->admissionRequests, 'Procedure' => $row->procedures])
+                            ->filter(fn ($list) => $list->isNotEmpty())->keys()->implode(', '),
+                    ],
                 ];
             },
             function ($kpiQuery) {
@@ -85,9 +98,7 @@ class EncounterListTab extends EncounterWorkbenchBaseController
                     ->count('patient_id');
 
                 // New patients: only 1 encounter ever
-                $newPatients = (clone $kpiQuery)->whereHas('patient', function ($pq) {
-                    $pq->whereHas('encounters', null, '=', 1);
-                })->count();
+                $newPatients = $this->countNewPatients(clone $kpiQuery);
 
                 return [
                     $this->kpiCard('Total Encounters', number_format($total), '#0d6efd', 'mdi-stethoscope'),
@@ -97,8 +108,26 @@ class EncounterListTab extends EncounterWorkbenchBaseController
                     $this->kpiCard('New Patients', number_format($newPatients), '#fd7e14', 'mdi-account-plus-outline'),
                 ];
             },
-            $kpiQuery
+            $kpiQuery,
+            fn ($rows) => $this->flagPrescriptions($rows)
         );
+    }
+
+    /**
+     * Which of the shown encounters carry a prescription, in one query. `product_requests` is indexed by patient,
+     * not by encounter, so the page's patients narrow the search.
+     */
+    private function flagPrescriptions(\Illuminate\Support\Collection $rows): void
+    {
+        $with = DB::table('product_requests')
+            ->whereIn('patient_id', $rows->pluck('patient_id')->filter()->unique()->values())
+            ->whereIn('encounter_id', $rows->pluck('id'))
+            ->whereNull('deleted_at')
+            ->distinct()
+            ->pluck('encounter_id')
+            ->flip();
+
+        $rows->each(fn (Encounter $e) => $e->setRelation('productRequests', collect($with->has($e->id) ? [true] : [])));
     }
 
     // ─── Private helpers ──────────────────────────────────────────────────────

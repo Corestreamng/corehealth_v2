@@ -4178,6 +4178,9 @@ class PharmacyWorkbenchController extends Controller
      */
     public function printExecutiveSummary(Request $request)
     {
+        // A year of dispensing is read in chunks and takes minutes; the default 30 s stops it half way
+        set_time_limit((int) config('print.export_seconds', 600));
+
         $data = $this->fetchExecutiveSummaryData($request);
         $data['appsettings'] = appsettings();
         $data['pharmacist'] = userfullname(Auth::id());
@@ -4342,7 +4345,9 @@ class PharmacyWorkbenchController extends Controller
         $patientsByScheme = [];
 
         $posrQuery->with(['dispensedFromStore', 'productRequest.dispensedFromStore', 'productRequest.dispensedFromBatch', 'patient.hmo.scheme', 'hmo.scheme', 'encounter.queue.clinic'])
-            ->chunk(500, function ($posrRecords) use (
+            // By id, not by offset: an offset makes every chunk re-read all the rows before it (a year took 5 minutes).
+            // The rows and their order (id ascending) are the same as chunk() gave.
+            ->chunkById(500, function ($posrRecords) use (
                 &$collectionsByStore,
                 &$incomeByScheme,
                 &$totalGoodsUsed,

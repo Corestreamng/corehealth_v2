@@ -857,6 +857,20 @@ class SpecialistReferralController extends Controller
         ]);
     }
 
+    /**
+     * The referral letter (or internal slip) as a page to print: the data of getReferralDetail on the A4 letter.
+     */
+    public function printLetter(Request $request, ?SpecialistReferral $referral = null)
+    {
+        $detail = $this->getReferralDetail($request, $referral);
+        if ($detail->getStatusCode() !== 200) {
+            return $detail;
+        }
+        $data = $detail->getData(true);
+
+        return view('print.referral-letter', ['referral' => $data['referral'], 'hospital' => $data['hospital']]);
+    }
+
     // ─── Reception: Book appointment from referral ─────────────────────
 
     /**

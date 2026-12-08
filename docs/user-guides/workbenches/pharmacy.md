@@ -109,3 +109,12 @@ Items you tick are only ever for the patient on screen. The till is cleared when
 
 ![What I did](/images/workbenches/pharmacy-console-what-i-did.png)
 
+## Aggregate and Physical Stock Audit (staff app)
+![Aggregate: Given out by category](/images/workbenches/pharmacy-aggregate-desktop.png)
+
+**Aggregate (Dispense & Requisition):** what the store gave out or received over a period, by category, product or destination, with revenue and profit. Like the web, it is open to the roles that can see the inventory summary (administrators, store and accounts staff).
+![Physical stock audit: filters, preview and CSV](/images/workbenches/pharmacy-physical-audit-desktop.png)
+
+**Physical Stock Audit:** choose store, category, stock status (all, in stock, low, out, expiring in 90 days, expired) and a drug search; **Preview and print** shows the count sheet, **Download CSV** gives the spreadsheet version.
+
+

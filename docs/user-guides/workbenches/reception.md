@@ -148,6 +148,42 @@ For exhaustive, field-by-field instructions on specific front-desk modules:
 
 ---
 
+## Reports (web and staff app)
+**Clinical objective:** see how the front desk and the hospital are doing in a period.
+**Where:** Health Records → Reports (staff app: Health Records home → Reports).
+![Health Records reports: Overview (desktop)](/images/workbenches/hr-reports-overview-desktop.png)
+
+- **Overview:** new registrations, queued, completed visits, pending queue, average wait, return rate, top clinics, registrations over time, HMO mix and peak hours.
+- **Registrations, Queue report, Visits:** tables with date range, clinic, HMO and a patient name or file number search. Tap a row to open the patient. On a phone the table becomes a list of cards.
+
+![Registrations (desktop)](/images/workbenches/hr-reports-registrations-desktop.png)
+![Queue report (desktop)](/images/workbenches/hr-reports-queue-desktop.png)
+![Visits (desktop)](/images/workbenches/hr-reports-visits-desktop.png)
+![Overview and Registrations on a phone](/images/workbenches/hr-reports-overview-phone.png)
+![Registrations as cards on a phone](/images/workbenches/hr-reports-registrations-phone.png)
+
+![Clinical reports: Overview](/images/workbenches/clinical-reports-overview-desktop.png)
+![Clinical reports: Diagnosis search](/images/workbenches/clinical-reports-diagnosis-desktop.png)
+
+- **Clinical reports:** the same panel Nursing uses: overview, unit visits, HMO trends, diagnosis search, maternity, mortality, surgeries, vaccinations, referrals, occupancy and the DNS report. Diagnosis search needs at least two characters of an ICD-10 code or name.
+Tablet views of the report screens:
+![Queue report (tablet)](/images/workbenches/hr-reports-queue-tablet.png)
+![Visits (tablet)](/images/workbenches/hr-reports-visits-tablet.png)
+![Clinical reports: Maternity (tablet)](/images/workbenches/clinical-reports-maternity-tablet.png)
+![Clinical reports: Surgeries (tablet)](/images/workbenches/clinical-reports-surgeries-tablet.png)
+![Clinical reports: Vaccinations (tablet)](/images/workbenches/clinical-reports-vaccinations-tablet.png)
+![Clinical reports: Referrals (tablet)](/images/workbenches/clinical-reports-referrals-tablet.png)
+![Clinical reports: Occupancy (tablet)](/images/workbenches/clinical-reports-occupancy-tablet.png)
+
+Phone and tablet views of the Clinical reports panel:
+![Diagnosis search (tablet)](/images/workbenches/clinical-reports-diagnosis-tablet.png)
+![Overview (phone)](/images/workbenches/clinical-reports-overview-phone.png)
+![DNS report (phone)](/images/workbenches/clinical-reports-dns-phone.png)
+![DNS drill-down as a bottom sheet (phone)](/images/workbenches/clinical-reports-dns-drilldown-phone.png)
+
+**Downstream:** reports are read-only; printing the DNS report and exporting it to CSV are on the Clinical reports tab.
+
+
 ## Technical Developer Reference
 For developer route contracts, controller implementations, database schemas, and observer models:  
 👉 **[Read the Reception Workbench Developer API Reference](/developer/workbenches/reception)**

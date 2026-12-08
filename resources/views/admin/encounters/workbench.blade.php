@@ -55,7 +55,7 @@
 
     {{-- ══ KPI Strip ════════════════════════════════════════════════════════ --}}
     <div class="ewb-kpi-strip" id="ewb-kpi-strip">
-        <div class="ewb-kpi-loading"><div class="spinner-border spinner-border-sm text-primary" role="status"></div> Loading...</div>
+        @for($i = 0; $i < 5; $i++)<div class="ewb-kpi-card ewb-kpi-skeleton" aria-hidden="true"></div>@endfor
     </div>
 
     {{-- ══ Tab Navigation ══════════════════════════════════════════════════ --}}
@@ -65,7 +65,7 @@
     <div class="tab-content ewb-tab-content" id="ewb-tab-content">
 
         {{-- Tab 0: Consultation Log Book (Primary View) --}}
-        <div class="tab-pane fade show active" id="ewb-pane-logbook" role="tabpanel">
+        <div class="tab-pane fade" id="ewb-pane-logbook" role="tabpanel">
             <div class="row mb-3" id="ewb-logbook-kpis"></div>
             <div class="card-modern">
                 <div class="card-header bg-white py-2 px-3 border-bottom d-flex justify-content-between align-items-center flex-wrap gap-2">
@@ -95,16 +95,14 @@
         </div>
 
         {{-- Tab 1: Encounter List --}}
-        <div class="tab-pane fade" id="ewb-pane-list" role="tabpanel">
+        <div class="tab-pane fade show active" id="ewb-pane-list" role="tabpanel">
             <div class="card-modern">
                 <div class="card-body p-0">
                     <div class="table-responsive">
                         <table id="ewb-table-list" class="table table-sm table-hover ewb-datatable w-100">
                             <thead class="ewb-thead">
                                 <tr>
-                                    <th>#</th>
-                                    <th>Patient</th>
-                                    <th>HMO / Payer</th>
+                                    <th>Patient &amp; payer</th>
                                     <th>Clinic</th>
                                     <th>Doctor</th>
                                     <th>Date / Time</th>

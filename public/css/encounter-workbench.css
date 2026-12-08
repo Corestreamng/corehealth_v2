@@ -317,3 +317,35 @@
     .ewb-container { padding: 0.5rem; }
     .ewb-kpi-card { min-width: unset; }
 }
+
+/* ── Filter row: period chips, dates, folded filters ─────────────────────── */
+.ewb-filter-row { display: flex; flex-wrap: wrap; align-items: center; gap: 0.75rem; }
+.ewb-ranges { display: flex; gap: 0.25rem; overflow-x: auto; max-width: 100%; }
+.ewb-range {
+    border: 1px solid #d5dbe3; background: #fff; color: #44505f; border-radius: 999px;
+    padding: 0.25rem 0.75rem; font-size: 0.8rem; font-weight: 600; white-space: nowrap; min-height: 32px;
+}
+.ewb-range:hover { border-color: var(--hospital-primary, #011b33); }
+.ewb-range:focus-visible { outline: 2px solid var(--hospital-primary, #011b33); outline-offset: 1px; }
+.ewb-range.active { background: var(--hospital-primary, #011b33); border-color: var(--hospital-primary, #011b33); color: #fff; }
+.ewb-dates { display: flex; align-items: center; gap: 0.5rem; }
+.ewb-dates input { width: auto; }
+
+/* ── Headline figures: a fixed place while loading ───────────────────────── */
+.ewb-kpi-strip { min-height: 68px; transition: opacity 0.2s; }
+.ewb-kpi-strip.ewb-busy { opacity: 0.55; }
+.ewb-kpi-skeleton { min-width: 140px; min-height: 58px; background: linear-gradient(90deg, #f1f3f6 25%, #e7eaef 50%, #f1f3f6 75%); background-size: 200% 100%; animation: ewb-shimmer 1.2s infinite; }
+@keyframes ewb-shimmer { to { background-position: -200% 0; } }
+@media (prefers-reduced-motion: reduce) { .ewb-kpi-skeleton { animation: none; } }
+
+/* ── Tabs on one line; they scroll sideways instead of wrapping ──────────── */
+.ewb-nav-tabs { flex-wrap: nowrap; overflow-x: auto; overflow-y: hidden; }
+.ewb-nav-tabs .nav-item { flex: 0 0 auto; }
+
+@media (max-width: 767px) {
+    .ewb-dates { width: 100%; }
+    .ewb-dates input { flex: 1; min-width: 0; }
+}
+
+#ewb-table-list td { vertical-align: middle; }
+#ewb-table-list td:last-child { white-space: nowrap; }

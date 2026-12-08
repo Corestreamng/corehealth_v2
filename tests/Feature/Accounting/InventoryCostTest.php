@@ -35,7 +35,7 @@ class InventoryCostTest extends TestCase
             ->whereIn('e.status', JournalEntry::LEDGER_STATUSES)->selectRaw('COALESCE(SUM(l.debit - l.credit), 0) AS b')->value('b');
     }
 
-    /** Expense carried by backfill entries that existed before this test started (they are reversed by the rollback too). */
+    /** Net cost-of-goods effect of the backfill, true-up and return-correction entries that existed before this test started (rollback reverses them too). */
     private function migrationCost(): float
     {
         return $this->preexistingBackfillCost ?? 0.0;
@@ -101,14 +101,12 @@ class InventoryCostTest extends TestCase
         $svc = app(InventoryCostService::class);
         $before = app(ReportService::class)->generateTrialBalance(now()->toDateString());
 
-        // What the entries rollback() will reverse already did to cost of sales (5010/5020): backfills, true-ups and return corrections
-        $this->preexistingBackfillCost = (float) DB::table('journal_entry_lines as l')
-            ->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
-            ->join('accounts as a', 'a.id', '=', 'l.account_id')
+        // rollback() reverses every backfill, true-up and return-correction entry on the database, so what the test must
+        // expect gone is their net effect on the cost-of-goods accounts, not just the backfill debits
+        $cogsIds = Account::whereIn('code', ['5010', '5020'])->pluck('id');
+        $this->preexistingBackfillCost = (float) DB::table('journal_entry_lines as l')->join('journal_entries as e', 'e.id', '=', 'l.journal_entry_id')
             ->whereIn('e.reference_type', [InventoryCostService::BACKFILL_SOURCE, InventoryCostService::TRUEUP_SOURCE, InventoryCostService::RETURN_FIX_SOURCE])
-            ->where('e.status', JournalEntry::STATUS_POSTED)
-            ->whereIn('a.code', ['5010', '5020'])
-            ->sum(DB::raw('l.debit - l.credit'));
+            ->where('e.status', JournalEntry::STATUS_POSTED)->whereIn('l.account_id', $cogsIds)->selectRaw('COALESCE(SUM(l.debit - l.credit), 0) AS b')->value('b');
         // make a backlog of our own: two issues that were never costed
         $batch = $this->pharmacyBatch();
         $this->dispense($batch, 2);

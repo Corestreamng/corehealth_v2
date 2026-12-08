@@ -67,7 +67,12 @@ class EncounterWorkbenchController extends EncounterWorkbenchBaseController
                 'doctorId' => $isDoctor ? Auth::id() : null,
             ],
             'csrfToken' => csrf_token(),
+            'chartLibrary' => 'https://cdn.jsdelivr.net/npm/chart.js@4.4.0/dist/chart.umd.min.js',
         ];
+
+        if (request()->expectsJson()) {
+            return response()->json(compact('clinics', 'hmos', 'doctors', 'canViewAnalytics', 'canViewRevenue', 'isDoctor'));
+        }
 
         return view('admin.encounters.workbench', compact(
             'clinics',

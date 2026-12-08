@@ -86,3 +86,7 @@ Every clinical dimension of the nursing journey is documented across 5 specializ
 👉 **[Read Nursing Architecture & Controller Reference](/developer/workbenches/nursing)**  
 👉 **[Read Nursing API Contracts & Route Specifications](/developer/workbenches/nursing/api-contracts)**  
 👉 **[Read Nursing Database Schema & Models Reference](/developer/workbenches/nursing/database-and-models)**
+## Clinical reports (shared with Health Records)
+Nursing → Reports → **Clinical reports** (staff app: the last entry of the Nursing reports list) opens the same eleven tabs as Health Records, including diagnosis search and the DNS report (Director of Nursing Services) with its drill-down, print and CSV export. Wards can be filtered on the Occupancy and DNS tabs.
+
+

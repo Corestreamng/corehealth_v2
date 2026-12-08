@@ -598,8 +598,8 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('/billing-workbench/patient/{id}/account-transactions', [\App\Http\Controllers\BillingWorkbenchController::class, 'getAccountTransactions'])->name('billing.patient-account-transactions');
         Route::get('/billing-workbench/patient/{id}/account-summary', [\App\Http\Controllers\BillingWorkbenchController::class, 'getPatientAccountSummary'])->name('billing.patient-account-summary');
         Route::post('/billing-workbench/process-payment', [\App\Http\Controllers\BillingWorkbenchController::class, 'processPayment'])->name('billing.process-payment');
-        Route::post('/billing-workbench/print-receipt', [\App\Http\Controllers\BillingWorkbenchController::class, 'printReceipt'])->name('billing.print-receipt');
-        Route::post('/billing-workbench/print-invoice', [\App\Http\Controllers\BillingWorkbenchController::class, 'printInvoice'])->name('billing.print-invoice');
+        Route::post('/billing-workbench/print-receipt', [\App\Http\Controllers\BillingWorkbenchController::class, 'printReceipt'])->middleware('printable')->name('billing.print-receipt');
+        Route::post('/billing-workbench/print-invoice', [\App\Http\Controllers\BillingWorkbenchController::class, 'printInvoice'])->middleware('printable')->name('billing.print-invoice');
         Route::get('/billing-workbench/my-transactions', [\App\Http\Controllers\BillingWorkbenchController::class, 'getMyTransactions'])->name('billing.my-transactions');
         Route::get('/billing-workbench/my-activity', [\App\Http\Controllers\ProcessedTransactionsController::class, 'activity'])->name('billing.my-activity');
         Route::get('/billing-workbench/manage-transactions', [\App\Http\Controllers\BillingWorkbenchController::class, 'getManageTransactions'])->name('billing.manage-transactions');
@@ -616,12 +616,12 @@ Route::group(['middleware' => ['auth']], function () {
         Route::delete('/billing-workbench/request/{type}/{id}/discard', [\App\Http\Controllers\ReceptionWorkbenchController::class, 'discardServiceRequest'])->name('billing.request.discard');
         Route::get('/billing-workbench/patient/{id}/admissions', [\App\Http\Controllers\BillingWorkbenchController::class, 'getAdmissionHistory'])->name('billing.admission-history');
         Route::get('/billing-workbench/admission/{id}/bill', [\App\Http\Controllers\BillingWorkbenchController::class, 'getAdmissionBillDetail'])->name('billing.admission-bill');
-        Route::get('/billing-workbench/admission/{id}/print-bill', [\App\Http\Controllers\BillingWorkbenchController::class, 'printAdmissionBill'])->name('billing.print-admission-bill');
+        Route::get('/billing-workbench/admission/{id}/print-bill', [\App\Http\Controllers\BillingWorkbenchController::class, 'printAdmissionBill'])->middleware('printable')->name('billing.print-admission-bill');
         Route::post('/billing-workbench/create-account', [\App\Http\Controllers\BillingWorkbenchController::class, 'createPatientAccount'])->name('billing.create-account');
         Route::post('/billing-workbench/make-deposit', [\App\Http\Controllers\BillingWorkbenchController::class, 'makeAccountDeposit'])->name('billing.make-deposit');
         Route::post('/billing-workbench/account-transaction', [\App\Http\Controllers\BillingWorkbenchController::class, 'processAccountTransaction'])->name('billing.account-transaction');
-        Route::post('/billing-workbench/patient/{id}/generate-statement', [\App\Http\Controllers\BillingWorkbenchController::class, 'generateStatement'])->name('billing.generate-statement');
-        Route::get('/billing-workbench/print-deposit-receipt/{id}', [\App\Http\Controllers\BillingWorkbenchController::class, 'printDepositReceipt'])->name('billing.print-deposit-receipt');
+        Route::post('/billing-workbench/patient/{id}/generate-statement', [\App\Http\Controllers\BillingWorkbenchController::class, 'generateStatement'])->middleware('printable')->name('billing.generate-statement');
+        Route::get('/billing-workbench/print-deposit-receipt/{id}', [\App\Http\Controllers\BillingWorkbenchController::class, 'printDepositReceipt'])->middleware('printable')->name('billing.print-deposit-receipt');
         Route::get('/billing-workbench/staff-list', [\App\Http\Controllers\BillingWorkbenchController::class, 'getStaffList'])->name('billing.staff-list');
         Route::get('/billing-workbench/organization-list', [\App\Http\Controllers\BillingWorkbenchController::class, 'getOrganizationList'])->name('billing.organization-list');
         Route::get('/billing-workbench/patient/{id}/billing-defaults', [\App\Http\Controllers\BillingWorkbenchController::class, 'getPatientBillingDefaults'])->name('billing.patient-billing-defaults');
@@ -645,7 +645,7 @@ Route::group(['middleware' => ['auth']], function () {
         Route::get('/admission-module/patient/{id}/admissions', [\App\Http\Controllers\AdmissionModuleController::class, 'getPatientAdmissions'])->name('admission-module.patient-admissions');
         Route::get('/admission-module/admission/{id}/detail', [\App\Http\Controllers\AdmissionModuleController::class, 'getAdmissionDetail'])->name('admission-module.admission-detail');
         Route::get('/admission-module/patient/{id}/history', [\App\Http\Controllers\AdmissionModuleController::class, 'getAdmissionHistory'])->name('admission-module.admission-history');
-        Route::get('/admission-module/admission/{id}/print-bill', [\App\Http\Controllers\AdmissionModuleController::class, 'printAdmissionBill'])->name('admission-module.print-bill');
+        Route::get('/admission-module/admission/{id}/print-bill', [\App\Http\Controllers\AdmissionModuleController::class, 'printAdmissionBill'])->middleware('printable')->name('admission-module.print-bill');
 
         // Store Context Override — shared across all workbenches (Plan §10 Step 1)
         Route::post('/store-context/set', [\App\Http\Controllers\PharmacyWorkbenchController::class, 'setStoreContext'])->name('store-context.set');

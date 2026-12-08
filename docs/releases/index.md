@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.74 — Staff App Reports, Print & Export, Report Performance, Public Pages & Demo Mode](/releases/v2.6.0.74)**  
+  Gives the staff app the web's documents and every Clinical Report tab, makes four slow reports fast with opt-in paging, adds the public pages and demo mode, moves prescribing to pack quantities, refreshes the CI seed, and syncs every component.
+
 - **[v2.6.0.73 — Finance Modules, Store Masters, Pharmacy Return Accounting & Synced Components](/releases/v2.6.0.73)**  
   Books the cost of goods when stock is used, corrects pharmacy return accounting, brings the Store masters, Store Governance and the finance modules into the native staff app, and puts every changed component (staff app, patient app, SDKs, WeCare247) on the core tag.
 

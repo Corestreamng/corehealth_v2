@@ -496,6 +496,13 @@ Route::prefix('mobile/doctor')->middleware(['auth:sanctum', 'native.workspace:do
 
 Route::prefix('mobile/reception')->middleware(['auth:sanctum', 'native.workspace:reception'])->group(function () {
     Route::get('today-stats', [ReceptionWorkbenchController::class, 'getTodayStats']);
+    // Health Records reports: the web view's figures and tables (ReceptionWorkbenchController), rows trimmed to the web's columns
+    Route::get('reports/filters', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'filters']);
+    Route::get('reports/statistics', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'statistics']);
+    Route::get('reports/chart-data', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'chartData']);
+    Route::get('reports/registrations', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'registrations']);
+    Route::get('reports/queue', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'queue']);
+    Route::get('reports/visits', [\App\Http\Controllers\API\MobileReceptionReportsController::class, 'visits']);
     Route::get('queue-counts', [ReceptionWorkbenchController::class, 'getQueueCounts']);
     Route::get('queue-list', [ReceptionWorkbenchController::class, 'getQueueList']);
     Route::get('search-patients', [ReceptionWorkbenchController::class, 'searchPatients']);
@@ -549,11 +556,11 @@ Route::prefix('mobile/reception')->middleware(['auth:sanctum', 'native.workspace
     // Checkout and cashier (web: payment modal + My Transactions); payment gated like the web page
     Route::post('process-payment', [MobileReceptionController::class, 'processPayment']);
     Route::get('my-activity', [ProcessedTransactionsController::class, 'activity']); // what I did, by stage
-    Route::get('my-transactions', [BillingWorkbenchController::class, 'getMyTransactions']);
+    Route::get('my-transactions', [BillingWorkbenchController::class, 'getMyTransactions'])->middleware('native.document');
     // The web transactions console's Manage tab and receipts, on the reception page too
     Route::get('manage-transactions', [BillingWorkbenchController::class, 'getManageTransactions']);
     Route::get('payment/{id}/details', [BillingWorkbenchController::class, 'getPaymentDetails']);
-    Route::post('print-receipt', [BillingWorkbenchController::class, 'printReceipt']);
+    Route::post('print-receipt', [BillingWorkbenchController::class, 'printReceipt'])->middleware('printable')->middleware('native.document');
     Route::post('void-transaction', [BillingWorkbenchController::class, 'voidTransaction']);
     Route::post('adjust-payment', [BillingWorkbenchController::class, 'adjustPaymentMethod']);
     Route::get('banks/active', [BankController::class, 'getActiveBanks']);
@@ -586,23 +593,23 @@ Route::prefix('mobile/billing')->middleware(['auth:sanctum', 'native.workspace:b
     Route::get('patient/{id}/transactions', [BillingWorkbenchController::class, 'getPatientTransactions']);
     Route::get('patient/{id}/account-summary', [BillingWorkbenchController::class, 'getPatientAccountSummary']);
     Route::get('patient/{id}/account-transactions', [BillingWorkbenchController::class, 'getAccountTransactions']);
-    Route::post('patient/{id}/generate-statement', [BillingWorkbenchController::class, 'generateStatement']);
+    Route::post('patient/{id}/generate-statement', [BillingWorkbenchController::class, 'generateStatement'])->middleware('printable')->middleware('native.document');
     Route::get('patient/{id}/admissions', [BillingWorkbenchController::class, 'getAdmissionHistory']);
     Route::get('admission/{id}/bill', [BillingWorkbenchController::class, 'getAdmissionBillDetail']);
 
     // Payments, receipts and account transactions
     Route::post('process-payment', [BillingWorkbenchController::class, 'processPayment']);
     Route::get('payment/{id}/details', [BillingWorkbenchController::class, 'getPaymentDetails']);
-    Route::post('print-receipt', [BillingWorkbenchController::class, 'printReceipt']);
-    Route::post('print-invoice', [BillingWorkbenchController::class, 'printInvoice']);
-    Route::get('print-deposit-receipt/{id}', [BillingWorkbenchController::class, 'printDepositReceipt']);
+    Route::post('print-receipt', [BillingWorkbenchController::class, 'printReceipt'])->middleware('printable')->middleware('native.document');
+    Route::post('print-invoice', [BillingWorkbenchController::class, 'printInvoice'])->middleware('printable')->middleware('native.document');
+    Route::get('print-deposit-receipt/{id}', [BillingWorkbenchController::class, 'printDepositReceipt'])->middleware('printable')->middleware('native.document');
     Route::post('create-account', [BillingWorkbenchController::class, 'createPatientAccount']);
     Route::post('make-deposit', [BillingWorkbenchController::class, 'makeAccountDeposit']);
     Route::post('account-transaction', [BillingWorkbenchController::class, 'processAccountTransaction']);
     Route::post('void-transaction', [BillingWorkbenchController::class, 'voidTransaction']);
     Route::post('adjust-payment', [BillingWorkbenchController::class, 'adjustPaymentMethod']);
     Route::get('my-activity', [ProcessedTransactionsController::class, 'activity']);
-    Route::get('my-transactions', [BillingWorkbenchController::class, 'getMyTransactions']);
+    Route::get('my-transactions', [BillingWorkbenchController::class, 'getMyTransactions'])->middleware('native.document');
     Route::get('manage-transactions', [BillingWorkbenchController::class, 'getManageTransactions']);
 
     // Lookups for checkout
@@ -653,7 +660,7 @@ Route::prefix('mobile/pharmacy')->middleware(['auth:sanctum', 'native.workspace:
     Route::post('apply-combo', [PharmacyWorkbenchController::class, 'pharmacyApplyCombo']);
     Route::post('remove-bundle', [PharmacyWorkbenchController::class, 'removeBundle']);
     Route::post('remove-bundle-item', [PharmacyWorkbenchController::class, 'removeBundleItem']);
-    Route::post('print-prescription-slip', [PharmacyWorkbenchController::class, 'printPrescriptionSlip']);
+    Route::post('print-prescription-slip', [PharmacyWorkbenchController::class, 'printPrescriptionSlip'])->middleware('native.document');
     Route::post('prescription/{id}/adjust-price', [PharmacyWorkbenchController::class, 'adjustPrice']);
     Route::post('prescription/{id}/adapt', [PharmacyWorkbenchController::class, 'adaptPrescription']);
     Route::post('prescription/{id}/adjust-quantity', [PharmacyWorkbenchController::class, 'adjustBilledQuantity']);
@@ -668,7 +675,7 @@ Route::prefix('mobile/pharmacy')->middleware(['auth:sanctum', 'native.workspace:
     // Pack sizes of a product, for quantities in packs (web pharmacy-till.js: /products/{id}/packagings)
     Route::get('products/{product}/packagings', [\App\Http\Controllers\ProductController::class, 'getPackagings'])->whereNumber('product');
     Route::post('dispense-free-form', [PharmacyWorkbenchController::class, 'dispenseFreeFormMedication']);
-    Route::get('my-transactions', [PharmacyWorkbenchController::class, 'getMyTransactions']);
+    Route::get('my-transactions', [PharmacyWorkbenchController::class, 'getMyTransactions'])->middleware('native.document');
     Route::get('my-activity', [ProcessedTransactionsController::class, 'activity']); // what I did, by stage
 
     // Returns
@@ -718,6 +725,11 @@ Route::prefix('mobile/pharmacy')->middleware(['auth:sanctum', 'native.workspace:
     Route::get('reports/top-products', [PharmacyWorkbenchController::class, 'getTopProducts']);
     Route::get('reports/payment-methods', [PharmacyWorkbenchController::class, 'getPaymentMethodsBreakdown']);
     Route::get('reports/executive-summary', [PharmacyWorkbenchController::class, 'getExecutiveSummary']);
+    // Aggregate tab (Dispense & Requisition summary): the Store report on the same InventoryReportController, with the web route's own roles
+    Route::get('reports/summary', [\App\Http\Controllers\InventoryReportController::class, 'getSummary'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS');
+    Route::get('reports/drill-down', [\App\Http\Controllers\InventoryReportController::class, 'getDrillDown'])->middleware('role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS');
+    // Physical stock audit tab: the CSV the web's CSV button downloads (the printable sheet is mobile/print/pharmacy-stock)
+    Route::get('reports/export-stock', [\App\Http\Controllers\PharmacyReportsController::class, 'exportStock']);
 
     // Pharmacy section's Stores, Products and Categories (the web's same pages): reads are adapters, writes the web controllers'
     $mm = \App\Http\Controllers\API\MobileStoreMastersController::class;
@@ -745,8 +757,8 @@ Route::prefix('mobile/pharmacy')->middleware(['auth:sanctum', 'native.workspace:
 Route::prefix('mobile/maternity')->middleware(['auth:sanctum', 'native.workspace:maternity'])->group(function () {
     Route::get('context', [\App\Http\Controllers\API\MobileNursingController::class, 'context']);
     // Reports, outreach and the printable cards (shown in the app as documents)
-    Route::get('enrollment/{id}/print-anc-card', [MaternityWorkbenchController::class, 'printAncCard'])->whereNumber('id');
-    Route::get('enrollment/{id}/print-road-health-card', [MaternityWorkbenchController::class, 'printRoadHealthCard'])->whereNumber('id');
+    Route::get('enrollment/{id}/print-anc-card', [MaternityWorkbenchController::class, 'printAncCard'])->whereNumber('id')->middleware('native.document');
+    Route::get('enrollment/{id}/print-road-health-card', [MaternityWorkbenchController::class, 'printRoadHealthCard'])->whereNumber('id')->middleware('native.document');
     Route::get('outreach-reports', [MaternityWorkbenchController::class, 'getOutreachSessionsReportMaternity']);
     Route::get('outreach-session-details/{sessionId}', [MaternityWorkbenchController::class, 'getOutreachSessionDetailsMaternity'])->whereNumber('sessionId');
     Route::get('outreach-session/{sessionId}', [MaternityWorkbenchController::class, 'getOutreachSessionDetailsMaternity'])->whereNumber('sessionId');
@@ -1976,7 +1988,7 @@ Route::prefix('mobile/hr/ess')->middleware(['auth:sanctum', 'native.workspace:st
     Route::post('my-leave/{leaveRequest}/cancel', [\App\Http\Controllers\HR\EssController::class, 'cancelLeaveRequest'])->whereNumber('leaveRequest')->middleware('permission:ess.access');
     Route::get('my-payslips', [\App\Http\Controllers\HR\EssController::class, 'myPayslips'])->middleware('permission:ess.access')->middleware('permission:ess.view-payslips');
     Route::get('my-payslips/{payrollItem}/download', [\App\Http\Controllers\HR\EssController::class, 'downloadPayslip'])->whereNumber('payrollItem')->middleware('permission:ess.access')->middleware('permission:ess.view-payslips');
-    Route::get('my-payslips/{payrollItem}/print', [\App\Http\Controllers\HR\EssController::class, 'printPayslip'])->whereNumber('payrollItem')->middleware('permission:ess.access')->middleware('permission:ess.view-payslips');
+    Route::get('my-payslips/{payrollItem}/print', [\App\Http\Controllers\HR\EssController::class, 'printPayslip'])->whereNumber('payrollItem')->middleware('permission:ess.access')->middleware('permission:ess.view-payslips')->middleware('native.document');
     Route::get('my-profile', [\App\Http\Controllers\HR\EssController::class, 'myProfile'])->middleware('permission:ess.access');
     Route::put('my-profile', [\App\Http\Controllers\HR\EssController::class, 'updateProfile'])->middleware('permission:ess.access');
     Route::post('my-profile/password', [\App\Http\Controllers\HR\EssController::class, 'updatePassword'])->middleware('permission:ess.access');
@@ -2071,7 +2083,7 @@ Route::prefix('mobile/hr')->middleware(['auth:sanctum', 'native.workspace:hr', '
     Route::get('payroll/{payrollBatch}/export', [\App\Http\Controllers\HR\PayrollBatchController::class, 'export'])->whereNumber('payrollBatch')->middleware('permission:payroll-batch.view');
     Route::post('payroll/{payrollBatch}/generate', [\App\Http\Controllers\HR\PayrollBatchController::class, 'generate'])->whereNumber('payrollBatch')->middleware('permission:payroll-batch.create');
     Route::post('payroll/{payrollBatch}/mark-paid', [\App\Http\Controllers\HR\PayrollBatchController::class, 'markPaid'])->whereNumber('payrollBatch')->middleware('permission:payroll-batch.approve');
-    Route::get('payroll/{payrollBatch}/payslip/{payrollItem}/print', [\App\Http\Controllers\HR\PayrollBatchController::class, 'printPayslip'])->whereNumber('payrollBatch')->whereNumber('payrollItem')->middleware('permission:payroll-batch.view');
+    Route::get('payroll/{payrollBatch}/payslip/{payrollItem}/print', [\App\Http\Controllers\HR\PayrollBatchController::class, 'printPayslip'])->whereNumber('payrollBatch')->whereNumber('payrollItem')->middleware('permission:payroll-batch.view')->middleware('native.document');
     Route::get('payroll/{payrollBatch}/payslips', [\App\Http\Controllers\HR\PayrollBatchController::class, 'payslips'])->whereNumber('payrollBatch')->middleware('permission:payroll-batch.view');
     Route::post('payroll/{payrollBatch}/reject', [\App\Http\Controllers\HR\PayrollBatchController::class, 'reject'])->whereNumber('payrollBatch')->middleware('permission:payroll-batch.reject');
     Route::post('payroll/{payrollBatch}/revert-draft', [\App\Http\Controllers\HR\PayrollBatchController::class, 'revertToDraft'])->whereNumber('payrollBatch')->middleware('permission:payroll-batch.edit');
@@ -2129,4 +2141,73 @@ Route::prefix('mobile/hr')->middleware(['auth:sanctum', 'native.workspace:hr', '
     Route::delete('units/{unit}', [\App\Http\Controllers\HR\UnitController::class, 'destroy'])->whereNumber('unit')->middleware('permission:hr-units.view')->middleware('permission:hr-units.delete');
     Route::get('workbench', [\App\Http\Controllers\HR\HrWorkbenchController::class, 'index'])->middleware('permission:hr-workbench.access');
     Route::get('workbench/stats', [\App\Http\Controllers\HR\HrWorkbenchController::class, 'stats'])->middleware('permission:hr-workbench.access');
+});
+
+// Health Records pages of the staff app: All Encounters and the NHMIS monthly report, on the web controllers.
+Route::prefix('mobile/encounters')->middleware(['auth:sanctum', 'native.workspace:reception', 'mobile.json'])->group(function () {
+    $c = \App\Http\Controllers\EncounterWorkbench\EncounterWorkbenchController::class;
+    Route::get('/', [$c, 'index']);
+    Route::get('list', [$c, 'listData']);
+    Route::get('kpi-strip', [$c, 'kpiStrip']);
+    Route::get('details/{id}', [$c, 'details'])->whereNumber('id');
+});
+Route::prefix('mobile/nhmis')->middleware(['auth:sanctum', 'native.workspace:reception', 'mobile.json'])->group(function () {
+    $c = \App\Http\Controllers\NhmisWorkbenchController::class;
+    // The controller keeps the web's own restriction: administrators and Health Records heads
+    Route::get('/', [$c, 'index'])->middleware('native.document');
+    Route::post('compile', [$c, 'compile']);
+    Route::post('save-values', [$c, 'saveValues']);
+    Route::post('update-status', [$c, 'updateStatus']);
+    Route::get('drill-down', [$c, 'drillDown']);
+    Route::get('audit-diagnosis', [$c, 'auditDiagnosis']);
+});
+
+// Print pages of the web that had no app route: the same controller method and guard, packaged for the device
+// to render (middleware native.document).
+// Clinical Reports (the web panel shared by Health Records and Nursing): ClinicalReportsController through a thin pager
+Route::prefix('mobile/clinical-reports')->middleware(['auth:sanctum', 'native.workspace:reception|nursing|maternity|doctor'])->group(function () {
+    $cr = \App\Http\Controllers\API\MobileClinicalReportsController::class;
+    Route::get('filters', [$cr, 'filters']);
+    Route::get('overview', [$cr, 'overview']);
+    Route::get('unit-visits', [$cr, 'unitVisits']);
+    Route::get('hmo-trends', [$cr, 'hmoTrends']);
+    Route::get('diagnosis', [$cr, 'diagnosis']);
+    Route::get('diagnosis-encounters', [$cr, 'diagnosisEncounters']);
+    Route::get('encounter/{id}', [$cr, 'encounter'])->whereNumber('id');
+    Route::get('maternity', [$cr, 'maternity']);
+    Route::get('mortality', [$cr, 'mortality']);
+    Route::get('surgeries', [$cr, 'surgeries']);
+    Route::get('vaccinations', [$cr, 'vaccinations']);
+    Route::get('referrals', [$cr, 'referrals']);
+    Route::get('occupancy', [$cr, 'occupancy']);
+    Route::get('dns', [$cr, 'dns']);
+    Route::get('dns-drill-down', [$cr, 'dnsDrillDown']);
+    // The web's Export button (CSV of the DNS report or the diagnosis search), same controller method
+    Route::get('export', [\App\Http\Controllers\ClinicalReportsController::class, 'export']);
+});
+
+Route::prefix('mobile/print')->middleware(['auth:sanctum', 'native.document'])->group(function () {
+    Route::get('cost-centers/export-pdf', [\App\Http\Controllers\Accounting\CostCenterController::class, 'exportPdf'])->middleware(['native.workspace:accounting', 'role:SUPERADMIN|ADMIN|ACCOUNTS']);
+    Route::get('credit-notes/{id}/print', [\App\Http\Controllers\Accounting\CreditNoteController::class, 'print'])->middleware(['native.workspace:accounting', 'permission:credit-notes.view']);
+    Route::get('kpi/export-pdf', [\App\Http\Controllers\Accounting\KpiController::class, 'exportPdf'])->middleware(['native.workspace:accounting', 'role:SUPERADMIN|ADMIN|ACCOUNTS|AUDIT']);
+    Route::get('patient-deposits/export', [\App\Http\Controllers\Accounting\PatientDepositController::class, 'export'])->middleware(['native.workspace:accounting', 'role:SUPERADMIN|ADMIN|ACCOUNTS|BILLER']);
+    Route::get('reports/bank-statement', [\App\Http\Controllers\Accounting\ReportController::class, 'bankStatement'])->middleware(['native.workspace:accounting', 'permission:reports.view']);
+    Route::get('clinical-reports/dns', [\App\Http\Controllers\ClinicalReportsController::class, 'printDnsReport'])->middleware(['native.workspace:doctor|lab|radiology|nursing|reception|maternity']);
+    Route::get('procedures/{procedure}/note', [\App\Http\Controllers\EncounterController::class, 'printProcedure'])->middleware(['native.workspace:doctor|surgery|nursing']);
+    Route::get('procedures/{procedure}', [\App\Http\Controllers\PatientProcedureController::class, 'print'])->middleware(['native.workspace:doctor|surgery|nursing']);
+    Route::get('referrals/{referral}/letter', [\App\Http\Controllers\SpecialistReferralController::class, 'printLetter'])->middleware(['native.workspace:reception|doctor']);
+    // The result sheet the web opens from the history lists' Print link (it records the print, as on the web)
+    Route::get('service-requests/{id}', [\App\Http\Controllers\LabServiceRequestController::class, 'show'])->middleware(['native.workspace:global'])->whereNumber('id');
+    Route::get('imaging-requests/{id}', [\App\Http\Controllers\ImagingServiceRequestController::class, 'show'])->middleware(['native.workspace:global'])->whereNumber('id');
+    // The patient's services-rendered report (A4); the slip layout is a DOM clone on the web, so the app prints this page at the facility's paper width
+    Route::get('patient-services-rendered/{patient_id}', [\App\Http\Controllers\PatientController::class, 'PatientServicesRendered'])->middleware(['native.workspace:global'])->whereNumber('patient_id');
+    Route::get('my-stock', [\App\Http\Controllers\StockUtilizationController::class, 'printStock'])->middleware(['native.workspace:store|pharmacy|nursing|lab|radiology|surgery|maternity|staff_workspace']);
+    Route::get('inventory-summary', [\App\Http\Controllers\InventoryReportController::class, 'printSummary'])->middleware(['native.workspace:store|pharmacy', 'role:SUPERADMIN|ADMIN|super-admin|STORE|ACCOUNTS']);
+    Route::get('locum-pass/{pass}', [\App\Http\Controllers\Admin\LocumManagementController::class, 'printPass'])->middleware(['native.workspace:admin']);
+    Route::get('medical-reports/{medical_report}', [\App\Http\Controllers\MedicalReportController::class, 'print'])->middleware(['native.workspace:doctor']);
+    Route::get('outreach-report', [\App\Http\Controllers\NursingWorkbenchController::class, 'printOutreachReport'])->middleware(['native.workspace:nursing|maternity']);
+    Route::get('pharmacy-executive-summary', [\App\Http\Controllers\PharmacyWorkbenchController::class, 'printExecutiveSummary'])->middleware(['native.workspace:pharmacy']);
+    Route::get('pharmacy-stock', [\App\Http\Controllers\PharmacyReportsController::class, 'printStock'])->middleware(['native.workspace:pharmacy']);
+    Route::get('admission-bill/{id}', [\App\Http\Controllers\BillingWorkbenchController::class, 'printAdmissionBill'])->middleware(['native.workspace:billing']);
+    Route::get('patient-deposit-receipt/{patientDeposit}', [\App\Http\Controllers\Accounting\PatientDepositController::class, 'printReceipt'])->middleware(['native.workspace:accounting|billing']);
 });

@@ -317,6 +317,16 @@ class NursingWorkbenchController extends Controller
             $query->where('admission_status', $request->status);
         }
 
+        // Opt-in paging (the staff app sends `per_page`): count, then read one page. The web gets the whole list.
+        $paged = $request->filled('per_page');
+        $total = null;
+        if ($paged) {
+            $total = (clone $query)->count();
+            $perPage = min(max((int) $request->get('per_page'), 1), 100);
+            $page = max((int) $request->get('page', 1), 1);
+            // id breaks ties so a row never repeats or goes missing between pages
+            $query->orderByDesc('id')->forPage($page, $perPage);
+        }
         $admissions = $query->get();
 
         // ── Performance: Batch-load medications & vitals for ALL patients ──
@@ -425,7 +435,7 @@ class NursingWorkbenchController extends Controller
             ];
         });
 
-        return response()->json($results);
+        return response()->json($paged ? ['rows' => $results->values(), 'total' => $total, 'page' => $page, 'per_page' => $perPage] : $results);
     }
 
     /**
@@ -6076,21 +6086,30 @@ class NursingWorkbenchController extends Controller
             'handovers' => $handoversQuery->count(),
         ];
 
-        // Activity trend (daily)
-        $trend = [];
+        // Activity trend (daily): one grouped query per table instead of four counts for every day of the range
         $currentDate = Carbon::parse($dateRange['from'])->startOfDay();
         $endDate = Carbon::parse($dateRange['to'])->endOfDay();
+        $trendFrom = $currentDate->copy();
+        $trendTo = $endDate->copy();
+        $perDay = fn ($query, string $column) => $query
+            ->whereBetween($column, [$trendFrom, $trendTo])
+            ->selectRaw("DATE({$column}) as day, COUNT(*) as total")
+            ->groupBy('day')
+            ->pluck('total', 'day');
+        $vitalsByDay = $perDay(VitalSign::query(), 'created_at');
+        $medsByDay = $perDay(MedicationAdministration::query()->whereNull('deleted_at'), 'administered_at');
+        $injectionsByDay = $perDay(InjectionAdministration::query(), 'administered_at');
+        $notesByDay = $perDay(NursingNote::query(), 'created_at');
 
+        $trend = [];
         while ($currentDate <= $endDate) {
-            $dayStart = $currentDate->copy()->startOfDay();
-            $dayEnd = $currentDate->copy()->endOfDay();
-
+            $day = $currentDate->format('Y-m-d');
             $trend[] = [
                 'date' => $currentDate->format('M d'),
-                'vitals' => VitalSign::whereBetween('created_at', [$dayStart, $dayEnd])->count(),
-                'medications' => MedicationAdministration::whereBetween('administered_at', [$dayStart, $dayEnd])->whereNull('deleted_at')->count(),
-                'injections' => InjectionAdministration::whereBetween('administered_at', [$dayStart, $dayEnd])->count(),
-                'notes' => NursingNote::whereBetween('created_at', [$dayStart, $dayEnd])->count(),
+                'vitals' => (int) ($vitalsByDay[$day] ?? 0),
+                'medications' => (int) ($medsByDay[$day] ?? 0),
+                'injections' => (int) ($injectionsByDay[$day] ?? 0),
+                'notes' => (int) ($notesByDay[$day] ?? 0),
             ];
 
             $currentDate->addDay();
@@ -6105,19 +6124,17 @@ class NursingWorkbenchController extends Controller
             ['label' => 'Notes', 'value' => $stats['notes_written'], 'color' => '#6c757d'],
         ];
 
-        // Peak hours
+        // Peak hours: two grouped queries (vitals and medications) instead of 48 counts
+        $vitalsByHour = VitalSign::whereBetween('created_at', [$dateRange['from'], $dateRange['to']])
+            ->selectRaw('HOUR(created_at) as hr, COUNT(*) as total')->groupBy('hr')->pluck('total', 'hr');
+        $medsByHour = MedicationAdministration::whereBetween('administered_at', [$dateRange['from'], $dateRange['to']])
+            ->whereNull('deleted_at')
+            ->selectRaw('HOUR(administered_at) as hr, COUNT(*) as total')->groupBy('hr')->pluck('total', 'hr');
         $peakHours = [];
         for ($hour = 0; $hour < 24; $hour++) {
-            $count = VitalSign::whereBetween('created_at', [$dateRange['from'], $dateRange['to']])
-                ->whereRaw('HOUR(created_at) = ?', [$hour])
-                ->count();
-            $count += MedicationAdministration::whereBetween('administered_at', [$dateRange['from'], $dateRange['to']])
-                ->whereNull('deleted_at')
-                ->whereRaw('HOUR(administered_at) = ?', [$hour])
-                ->count();
             $peakHours[] = [
                 'hour' => sprintf('%02d:00', $hour),
-                'count' => $count,
+                'count' => (int) ($vitalsByHour[$hour] ?? 0) + (int) ($medsByHour[$hour] ?? 0),
             ];
         }
 

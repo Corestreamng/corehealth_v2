@@ -34,9 +34,9 @@ jobs:
         uses: shivammathur/setup-php@v2
         with:
           php-version: '8.3'
-          extensions: mbstring, pdo_mysql, gd, zip, bcmath, xml, intl, curl
+          extensions: mbstring, pdo_mysql, gd, zip, bcmath, xml, intl, curl, sockets
           coverage: none
-          ini-values: memory_limit=512M
+          ini-values: memory_limit=2G
 
       - name: Cache Composer packages
         uses: actions/cache@v4
@@ -70,6 +70,9 @@ jobs:
           echo "Importing test database schema and data..."
           zcat database/dumps/_corehealth_db_v2_test.sql.gz | mysql -h 127.0.0.1 -P 3306 -u root -ppassword corehealth_test
           echo "Import complete."
+
+      - name: Apply migrations newer than the dump
+        run: php artisan migrate --force
 
       - name: Run PHPUnit test suite
         env:

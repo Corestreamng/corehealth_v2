@@ -1670,6 +1670,7 @@
 
     {{-- <script src="admin/assets/vendors/chart.js/Chart.min.js"></script> --}}
     @yield('scripts')
+    <script src="{{ versioned_asset('js/table-export.js') }}"></script>
     @stack('scripts')
     <!-- endinject -->
 
