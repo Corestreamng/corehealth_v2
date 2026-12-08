@@ -78,3 +78,5 @@ The staff app's Store tally card inspector loads `tally-card/transaction/{id}` (
 ## Regression walk
 
 `node tools/story/99_regression.js` (server on 127.0.0.1:8000, anonymised data, after the story scripts) opens every screen and window this flow uses without saving anything: tally line Details, Credit Batches and Pay, Aged Receivables tabs, Ops Audit tabs, organisation bills, dispensing history, the four checkout methods, the payroll estimate with and without staff bills, and payslips. Any page error, 5xx response or missing figure fails it.
+
+`node tools/story/98_staff_bill_e2e.js <patient_id> <staff_user_id>` saves for real: Bill to Staff at checkout, checks the bill waits for audit and its journal names the staff member, stamps it in Ops Audit, then checks the Create Payroll Batch estimate deducts exactly that amount. It stops before creating a batch.
