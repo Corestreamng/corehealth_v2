@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.75 — Store, Accounts & Payroll Playbook and the Ledger Fixes It Exposed](/releases/v2.6.0.75)**  
+  Tells one month of stock, billing, audit and payroll as a story with the figures, fixes pay-from-account, organisation settlement, PO return and payroll postings, recovers audited staff bills from salary, and corrects old narrations and checkouts on migrate.
+
 - **[v2.6.0.74 — Staff App Reports, Print & Export, Report Performance, Public Pages & Demo Mode](/releases/v2.6.0.74)**  
   Gives the staff app the web's documents and every Clinical Report tab, makes four slow reports fast with opt-in paging, adds the public pages and demo mode, moves prescribing to pack quantities, refreshes the CI seed, and syncs every component.
 
