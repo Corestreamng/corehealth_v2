@@ -7,6 +7,7 @@ use App\Models\LocumProfile;
 use App\Models\Staff;
 use App\Models\User;
 use App\Services\Locum\LocumManagementService;
+use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Spatie\Permission\Models\Role;
 use Tests\TestCase;
@@ -18,6 +19,12 @@ class LocumManagementTest extends TestCase
     protected function setUp(): void
     {
         parent::setUp();
+
+        // Shift windows depend on the hour (NIGHT runs 18:00 to 08:00), and the app switches to the hospital's
+        // timezone (Africa/Lagos, UTC+1) on the first web request. A pass created at 07:xx UTC was therefore
+        // already expired at 08:xx Lagos time when the test used it, so the suite failed whenever CI ran between
+        // 07:00 and 08:00 UTC. 22:00 UTC is inside a night shift in both timezones.
+        $this->travelTo(Carbon::parse('2026-12-08 22:00:00', 'UTC'));
 
         $this->adminUser = User::find(1)
             ?: User::role(['ADMIN', 'SUPERADMIN', 'super-admin'])->first()
