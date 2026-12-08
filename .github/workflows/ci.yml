@@ -82,6 +82,9 @@ jobs:
           DB_DATABASE: corehealth_test
           DB_USERNAME: root
           DB_PASSWORD: password
+          # Ubuntu 24.04 runners block Chrome's sandbox (AppArmor user namespaces), so the PDF tests start it
+          # without one. Only our own HTML is rendered, and the renderer blocks every network lookup.
+          CHROMIUM_NO_SANDBOX: "true"
         run: vendor/bin/phpunit --testdox
 
   assets:
