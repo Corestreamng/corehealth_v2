@@ -74,3 +74,7 @@ Migration `2026_12_07_120000_link_stock_utilization_movements_to_journals` point
 ## 6. Staff app
 
 The staff app's Store tally card inspector loads `tally-card/transaction/{id}` (`TallyLineDetails`). Payables has a "Credit batches (no PO)" view with Pay. The payroll sheet has the "Deduct staff bills" switch, and payslips show the recovery. See the parity table in [Native Client](/developer/native-client).
+
+## Regression walk
+
+`node tools/story/99_regression.js` (server on 127.0.0.1:8000, anonymised data, after the story scripts) opens every screen and window this flow uses without saving anything: tally line Details, Credit Batches and Pay, Aged Receivables tabs, Ops Audit tabs, organisation bills, dispensing history, the four checkout methods, the payroll estimate with and without staff bills, and payslips. Any page error, 5xx response or missing figure fails it.

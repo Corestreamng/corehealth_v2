@@ -1124,10 +1124,11 @@ $(function() {
         let staffCount = 0, totalGross = 0, totalDeductions = 0, totalNet = 0, recovery = 0;
 
         if (mode === 'all' && staffSummary) {
-            staffCount = staffSummary.total_count;
-            totalGross = staffSummary.total_gross;
-            totalDeductions = staffSummary.total_deductions || 0;
-            totalNet = staffSummary.total_net;
+            // MySQL sums arrive as strings ("73050.00"): convert, or "+" joins them as text
+            staffCount = parseInt(staffSummary.total_count) || 0;
+            totalGross = parseFloat(staffSummary.total_gross) || 0;
+            totalDeductions = parseFloat(staffSummary.total_deductions) || 0;
+            totalNet = parseFloat(staffSummary.total_net) || 0;
             recovery = parseFloat(staffSummary.staff_bill_recovery) || 0;
         } else if (mode === 'department') {
             $('.dept-checkbox:checked').each(function() {
