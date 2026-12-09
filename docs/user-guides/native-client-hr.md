@@ -178,6 +178,15 @@ The same pages use the wider screen: the workspace menu stays at the side and li
 
 ## Still on the web
 
-File attachments on qualifications, trainings and medical exams, and print layouts. Also on the web for now: **initialising leave balances** for a year, the **CSV exports** (payroll batch, staff register) and the qualification and training **import templates**, the leave **heat map and conflict check**, and linking a suspension or termination to a **disciplinary query**.
+File attachments on qualifications, trainings and medical exams, and print layouts. Also on the web for now: the payroll **estimate by department or staff**, picking a promotion's **new grade level**, a unit's **head**, and a pay head's **liability account**.
 
 For the whole people story told with figures (leave, discipline, exit and payroll), see [Act 6 of the playbook](/user-guides/playbook/hr-people-lifecycle).
+
+## New in this release of the staff app
+
+- **Leave balances → Initialise balances** gives everyone their yearly entitlement.
+- **Payroll → a batch → Batch (CSV)** and **Staff registry → Staff register (CSV)** save the spreadsheet.
+- **Qualifications** and **Trainings** have **Import** (use **Import template (CSV)** in the **Download** menu first).
+- **Leave calendar** shows days when too many people are away, the busiest days and totals by department.
+- **Create batch** asks what to do about staff who already have payroll that month (replace the Draft ones, skip the rest).
+- **Suspend staff** and **Terminate staff** can cite an open disciplinary query.

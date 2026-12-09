@@ -70,18 +70,28 @@ Files are sent as multipart with the web's field names: `document` (qualificatio
 
 ## Tests
 
-`tests/Feature/NativeClient/HrMobileTest.php`, `DataTablesRequestShapeTest.php`, `RateLimitTest.php`; in the app `test/workbenches_mobile_test.dart` and `test/facts_test.dart`.
+`tests/Feature/NativeClient/HrMobileTest.php`, `tests/Feature/HR/HrLifecycleGuardsTest.php`, `DataTablesRequestShapeTest.php`, `RateLimitTest.php`; in the app `test/workbenches_mobile_test.dart`, `test/payroll_staff_bills_test.dart` and `test/facts_test.dart`.
 
 ## Form fields and known gaps (compared with the web)
 
 The staff app's forms send the same keys as the web modals. Added after the HR end-to-end walk: leave request **Relief staff**; leave type **requests a year, months of service, carry forward allowed, gender, colour**; **Paid suspension**; pay head **Taxable**; promotion **effective date** and **next promotion due**; qualification **date obtained** and **notes**; training **notes**; **Mark paid** now asks for the **bank** when paying by transfer (`payroll/banks`), which the server requires.
 
+Also in the app, added after the walk (each calls the web's own endpoint):
+
+| Feature | In the app |
+|---|---|
+| Initialise leave balances | Leave balances → **Initialise balances** (`leave-balances/initialize`, year) |
+| CSV exports | Payroll batch → **Batch (CSV)** (`payroll/{id}/export`); Staff registry → **Staff register (CSV)** (`staff-registry/export`) |
+| Qualification and training imports | **Import** button (`qualifications/import`, `trainings/import`, `.csv`/`.xlsx`/`.xls`) and **Import template (CSV)** in the **Download** menu. `ModuleSpec.importPath` and `ModuleSpec.toolbarActions` are the generic hooks |
+| Leave calendar | Clashes (`leave-calendar/conflicts`), busiest days (`heatmap`) and by-department totals (`department-summary`) under the month's figures |
+| Duplicate staff in a payroll month | **Create batch** first calls `payroll/check-duplicates`; a dialog lists staff who already have payroll, only Draft ones can be ticked for replacement (`duplicate_action=selective`, `replace_staff_ids`) |
+| Suspension, termination | **Related disciplinary query** (open queries) |
+
 Still web only (the staff app opens the web page, nothing is hidden):
 
 | Area | Gap |
 |---|---|
-| Leave balances | **Initialise balances for a year** (`leave-balances/initialize`) |
-| Downloads | Payroll batch CSV export, staff registry CSV export, qualification and training import templates and uploads |
-| Calendar | Leave heat map, conflict check and department summary |
-| Payroll | Duplicate-staff handling when a month already has a batch; the estimate by department or staff (`staff-summary`, `staff-by-criteria`) |
-| Forms | Link a suspension or termination to a disciplinary query; promotion **new grade level**; unit **head**; **active** switches of cadre, grade level and unit; pay head **liability account** |
+| Payroll | The estimate by department or staff (`staff-summary`, `staff-by-criteria`) |
+| Forms | Promotion **new grade level**; unit **head**; **active** switches of cadre, grade level and unit; pay head **liability account** |
+
+Note: the web's Initialise balances dialog also shows *carry forward* and *reset existing* switches, but `LeaveBalanceController@initializeYear` only reads `year` (and optional `staff_ids`), so the app sends just the year.

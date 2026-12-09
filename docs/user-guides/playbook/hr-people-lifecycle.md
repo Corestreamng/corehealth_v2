@@ -110,6 +110,7 @@ What the system refuses:
 | Work period ending before it starts; a month not written as year-month | The field is flagged |
 | **Custom** selection with nobody chosen (or **By Department** with no department) | "The staff ids field is required when selection mode is custom." No batch is made |
 | A staff member without a salary profile | Left out: three chosen, two paid |
+| Staff who already have payroll for the month | The web and the app ask which Draft payrolls to replace; the rest are skipped |
 | Approving or paying a draft; submitting twice; deleting a submitted batch; reverting an approved one | Refused with the stage in the message (HTTP 422) |
 | **Reject** without a reason | "comments" is required |
 | **Mark as Paid** with no source, or a bank transfer with no bank | "Please select the payment source" / "Please select a bank for bank transfer payments." |
@@ -133,13 +134,17 @@ A user with **only the HR MANAGER role** (not an admin) opens every HR page and 
 
 ## 7. The same story in the staff app
 
-The staff app (Human Resources) runs the same rules, because it calls the same controllers: a refused action shows its message, a required field shows "Required", and every list loads. The forms carry the web's fields: **Relief staff** on a leave request, and the full set of limits on a leave type.
+The staff app (Human Resources) runs the same rules, because it calls the same controllers: a refused action shows its message, a required field shows "Required", and every list loads. The staff app also does the leave balance set-up, the CSV exports and imports, the leave-calendar clashes and the duplicate-payroll question. The forms carry the web's fields: **Relief staff** on a leave request, and the full set of limits on a leave type.
 
 ![New leave request in the staff app](/images/workbenches/playbook/hr-native-leave-new.jpg)
 
 ![New leave type in the staff app](/images/workbenches/playbook/hr-native-leave-type-new.jpg)
 
 ![Disciplinary queries in the staff app](/images/workbenches/playbook/hr-native-disciplinary.jpg)
+
+![Leave calendar in the staff app](/images/workbenches/playbook/hr-native-calendar.jpg)
+
+![Suspend staff with optional disciplinary query link in the staff app](/images/workbenches/playbook/hr-native-suspend.jpg)
 
 Compared with the web it still lacks the items listed in [Staff App: HR API](/developer/native-client-hr).
 

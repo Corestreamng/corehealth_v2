@@ -137,4 +137,26 @@ class HrLifecycleGuardsTest extends TestCase
         $this->postJson('/hr/grade-levels', $body)->assertOk();
         $this->postJson('/hr/grade-levels', ['name' => 'GL Test B'] + $body)->assertStatus(422)->assertJsonValidationErrors('step');
     }
+
+    public function test_check_duplicates_lists_staff_who_already_have_payroll_for_the_month(): void
+    {
+        $this->postJson('/hr/payroll/check-duplicates', [], ['X-Requested-With' => 'XMLHttpRequest'])->assertStatus(422)->assertJsonValidationErrors('pay_period');
+
+        $res = $this->postJson('/hr/payroll/check-duplicates', ['pay_period' => '2026-12'], ['X-Requested-With' => 'XMLHttpRequest'])
+            ->assertOk()->assertJsonStructure(['success', 'duplicates', 'has_duplicates', 'count']);
+        $this->assertSame(count($res->json('duplicates')), $res->json('count'));
+    }
+
+    public function test_initialising_leave_balances_for_a_year_answers_ok_and_a_missing_year_is_refused(): void
+    {
+        $this->postJson('/hr/leave-balances/initialize', [])->assertStatus(422)->assertJsonValidationErrors('year');
+        $this->postJson('/hr/leave-balances/initialize', ['year' => 2031, 'staff_ids' => []])->assertOk();
+    }
+
+    public function test_leave_calendar_views_the_app_shows_answer(): void
+    {
+        $this->getJson('/hr/leave-calendar/heatmap?year=2026&month=12')->assertOk();
+        $this->getJson('/hr/leave-calendar/department-summary?year=2026')->assertOk();
+        $this->getJson('/hr/leave-calendar/conflicts?start=2026-12-01&end=2026-12-31')->assertOk()->assertJsonStructure(['threshold', 'conflicts']);
+    }
 }
