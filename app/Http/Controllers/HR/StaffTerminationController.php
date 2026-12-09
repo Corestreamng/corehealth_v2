@@ -150,7 +150,7 @@ class StaffTerminationController extends Controller
             return response()->json(compact('staffList', 'selectedStaff', 'types', 'reasonCategories'));
         }
 
-        return view('admin.hr.terminations.create', compact('staffList', 'selectedStaff', 'types', 'reasonCategories'));
+        return redirect()->route('hr.terminations.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function store(Request $request)
@@ -286,7 +286,7 @@ class StaffTerminationController extends Controller
             return response()->json(compact('termination', 'types', 'reasonCategories'));
         }
 
-        return view('admin.hr.terminations.edit', compact('termination', 'types', 'reasonCategories'));
+        return redirect()->route('hr.terminations.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function update(Request $request, StaffTermination $termination)

@@ -327,7 +327,6 @@
 
 @section('scripts')
 
-<script src="{{ asset('/plugins/dataT/datatables.js') }}" defer></script>
 <script>
 $(document).ready(function() {
     var selectedLeaveType = null;

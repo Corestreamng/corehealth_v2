@@ -191,7 +191,7 @@ class EssController extends Controller
             return response()->json(compact('staff', 'leaveTypes', 'reliefStaff', 'balances'));
         }
 
-        return view('admin.hr.ess.request-leave', compact('staff', 'leaveTypes', 'reliefStaff', 'balances'));
+        return redirect()->route('hr.ess.my-leave')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     /**

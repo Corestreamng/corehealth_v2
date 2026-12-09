@@ -129,7 +129,7 @@ class SalaryProfileController extends Controller
             return response()->json(compact('staffList', 'selectedStaff', 'payHeads', 'payFrequencies'));
         }
 
-        return view('admin.hr.salary-profiles.create', compact('staffList', 'selectedStaff', 'payHeads', 'payFrequencies'));
+        return redirect()->route('hr.salary-profiles.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function store(Request $request)
@@ -331,7 +331,7 @@ class SalaryProfileController extends Controller
             return response()->json(compact('salaryProfile', 'payHeads', 'payFrequencies'));
         }
 
-        return view('admin.hr.salary-profiles.edit', compact('salaryProfile', 'payHeads', 'payFrequencies'));
+        return redirect()->route('hr.salary-profiles.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function update(Request $request, StaffSalaryProfile $salaryProfile)

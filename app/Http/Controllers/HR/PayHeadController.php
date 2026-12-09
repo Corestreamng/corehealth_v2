@@ -51,7 +51,7 @@ class PayHeadController extends Controller
             return response()->json(compact('types', 'calculationTypes', 'calculationBases'));
         }
 
-        return view('admin.hr.pay-heads.create', compact('types', 'calculationTypes', 'calculationBases'));
+        return redirect()->route('hr.pay-heads.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function store(Request $request)
@@ -127,7 +127,7 @@ class PayHeadController extends Controller
             return response()->json(compact('payHead', 'types', 'calculationTypes', 'calculationBases'));
         }
 
-        return view('admin.hr.pay-heads.edit', compact('payHead', 'types', 'calculationTypes', 'calculationBases'));
+        return redirect()->route('hr.pay-heads.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function update(Request $request, PayHead $payHead)

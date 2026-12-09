@@ -136,7 +136,7 @@ class DisciplinaryQueryController extends Controller
             return response()->json(compact('staffList', 'selectedStaff', 'severities'));
         }
 
-        return view('admin.hr.disciplinary.create', compact('staffList', 'selectedStaff', 'severities'));
+        return redirect()->route('hr.disciplinary.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function store(Request $request)
@@ -245,7 +245,7 @@ class DisciplinaryQueryController extends Controller
             return response()->json(compact('disciplinaryQuery', 'severities'));
         }
 
-        return view('admin.hr.disciplinary.edit', compact('disciplinaryQuery', 'severities'));
+        return redirect()->route('hr.disciplinary.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function update(Request $request, DisciplinaryQuery $disciplinaryQuery)

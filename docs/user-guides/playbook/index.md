@@ -38,6 +38,7 @@ flowchart LR
   B --> C[Act 3<br/>Pharmacy dispenses;<br/>Billing collects four ways]
   C --> D[Act 4<br/>Ops Audit releases credit bills;<br/>aged receivables; organisation pays part]
   D --> E[Act 5<br/>Payroll deducts the staff bill;<br/>payroll expense approved]
+  E --> H[Act 6<br/>Leave, discipline, exit<br/>and the payroll books]
 ```
 
 | Act | Page | What happens |
@@ -47,6 +48,7 @@ flowchart LR
 | 3 | [Pharmacy and the four ways to pay](./pharmacy-and-billing) | Cash, bill to organisation, bill to staff, pay from account (overdraft). |
 | 4 | [Ops Audit and receivables](./audit-and-receivables) | Credit bills wait for audit, then become receivables. The organisation pays part. |
 | 5 | [Payroll recovers the staff bill](./payroll-recovery) | The staff bill comes off the payslip and is settled when payroll is paid. |
+| 6 | [People, from leave to exit and payroll](./hr-people-lifecycle) | Leave rules and approvals, discipline to suspension and exit, the payroll books (6040 / 2050 / 1010), imports, and who may do what. |
 
 ## Where the money ends up
 

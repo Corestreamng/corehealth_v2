@@ -186,6 +186,7 @@ export default defineConfig({
                 { text: 'Act 3: Pharmacy & Four Ways to Pay', link: '/user-guides/playbook/pharmacy-and-billing' },
                 { text: 'Act 4: Ops Audit & Receivables', link: '/user-guides/playbook/audit-and-receivables' },
                 { text: 'Act 5: Payroll Recovers the Staff Bill', link: '/user-guides/playbook/payroll-recovery' },
+                { text: 'Act 6: People, from Leave to Exit and Payroll', link: '/user-guides/playbook/hr-people-lifecycle' },
               ]
             },
             {

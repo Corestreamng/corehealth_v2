@@ -63,7 +63,7 @@ class LeaveTypeController extends Controller
 
     public function create()
     {
-        return view('admin.hr.leave-types.create');
+        return redirect()->route('hr.leave-types.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function store(Request $request)
@@ -143,7 +143,7 @@ class LeaveTypeController extends Controller
             return response()->json(compact('leaveType'));
         }
 
-        return view('admin.hr.leave-types.edit', compact('leaveType'));
+        return redirect()->route('hr.leave-types.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function update(Request $request, LeaveType $leaveType)

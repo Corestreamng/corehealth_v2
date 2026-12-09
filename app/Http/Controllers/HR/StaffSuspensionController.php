@@ -126,7 +126,7 @@ class StaffSuspensionController extends Controller
             return response()->json(compact('staffList', 'selectedStaff', 'queries'));
         }
 
-        return view('admin.hr.suspensions.create', compact('staffList', 'selectedStaff', 'queries'));
+        return redirect()->route('hr.suspensions.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function store(Request $request)
@@ -268,7 +268,7 @@ class StaffSuspensionController extends Controller
                 ->with('success', 'Suspension has been lifted. Staff member can now log in.');
         } catch (\Exception $e) {
             if ($request->ajax()) {
-                return response()->json(['success' => false, 'message' => $e->getMessage()], 500);
+                return response()->json(['success' => false, 'message' => $e->getMessage()], $e instanceof \RuntimeException ? 422 : 500);
             }
 
             return back()->with('error', $e->getMessage());

@@ -25,7 +25,7 @@ class GradeLevelController extends Controller
         $request->validate([
             'name' => 'required|string|max:255|unique:grade_levels,name',
             'level' => 'required|integer|min:1',
-            'step' => 'required|integer|min:1',
+            'step' => ['required', 'integer', 'min:1', \Illuminate\Validation\Rule::unique('grade_levels', 'step')->where('level', $request->input('level'))],
             'min_years_to_next' => 'nullable|integer|min:1',
             'retirement_age' => 'nullable|integer|min:40|max:75',
             'max_years_of_service' => 'nullable|integer|min:10|max:45',
@@ -49,7 +49,7 @@ class GradeLevelController extends Controller
         $request->validate([
             'name' => 'required|string|max:255|unique:grade_levels,name,' . $gradeLevel->id,
             'level' => 'required|integer|min:1',
-            'step' => 'required|integer|min:1',
+            'step' => ['required', 'integer', 'min:1', \Illuminate\Validation\Rule::unique('grade_levels', 'step')->where('level', $request->input('level'))->ignore($gradeLevel->id)],
             'min_years_to_next' => 'nullable|integer|min:1',
             'retirement_age' => 'nullable|integer|min:40|max:75',
             'max_years_of_service' => 'nullable|integer|min:10|max:45',

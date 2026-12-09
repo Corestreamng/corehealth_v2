@@ -98,8 +98,10 @@ class PayrollBatch extends Model implements Auditable
     {
         $prefix = 'PAY';
         $yearMonth = date('Ym');
-        $lastBatch = self::where('batch_number', 'like', $prefix . $yearMonth . '%')
-            ->orderBy('id', 'desc')
+        // Deleted drafts keep their number (the column is unique), so count them too: otherwise a batch created after
+        // deleting the last draft of the month reuses its number and the insert fails.
+        $lastBatch = self::withTrashed()->where('batch_number', 'like', $prefix . $yearMonth . '%')
+            ->orderBy('batch_number', 'desc')
             ->first();
 
         $sequence = $lastBatch ? (int) substr($lastBatch->batch_number, -4) + 1 : 1;

@@ -1359,7 +1359,7 @@ $(function() {
             }
             postData.departments = depts;
             postData.employment_types = empTypes;
-            totalSelectedCount = parseInt($('#selectedCount').text()) || 0;
+            totalSelectedCount = parseInt($('#selectedStaffCount').text(), 10) || 0;
         } else if (mode === 'custom') {
             if (customSelectedIds.length === 0) {
                 toastr.warning('Please select at least one staff member');
@@ -1368,6 +1368,11 @@ $(function() {
             postData.staff_ids = customSelectedIds;
             staffIds = customSelectedIds;
             totalSelectedCount = customSelectedIds.length;
+        }
+
+        if (mode === 'all') {
+            // every active staff member: the same figure the Selected Staff tile shows
+            totalSelectedCount = parseInt($('#selectedStaffCount').text(), 10) || 0;
         }
 
         $('#createBatchSubmitBtn').prop('disabled', true)
@@ -1401,7 +1406,7 @@ $(function() {
     function showDuplicateWarning(duplicates, postData, totalSelectedCount) {
         duplicateStaffData = duplicates;
         pendingBatchData = postData;
-        newStaffCountForBatch = totalSelectedCount - duplicates.length;
+        newStaffCountForBatch = Math.max(0, totalSelectedCount - duplicates.length);
 
         // Populate the duplicate staff table
         renderDuplicateStaffTable();
@@ -1481,7 +1486,8 @@ $(function() {
 
     function getInitials(name) {
         if (!name) return '?';
-        const parts = name.split(' ');
+        // an empty other-name leaves a trailing space: ignore empty parts
+        const parts = name.split(' ').filter(Boolean);
         if (parts.length>= 2) {
             return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
         }

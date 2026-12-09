@@ -62,7 +62,12 @@ class StaffMasterImportController extends Controller
     public function import(Request $request)
     {
         $request->validate([
-            'file' => 'required|file|mimes:xlsx,xls,csv|max:10240',
+            'file' => ['required', 'file', 'max:10240', function ($attribute, $value, $fail) {
+                // by extension: a plain CSV is sniffed as text/plain, which `mimes:csv` refuses (the downloaded template included)
+                if (!in_array(strtolower($value->getClientOriginalExtension()), ['xlsx', 'xls', 'csv'], true)) {
+                    $fail('The file must be of type: xlsx, xls, csv.');
+                }
+            }],
             'mode' => 'required|in:create,update,both',
         ]);
 

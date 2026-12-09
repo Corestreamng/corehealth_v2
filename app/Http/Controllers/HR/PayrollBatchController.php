@@ -31,6 +31,16 @@ class PayrollBatchController extends Controller
     }
 
     /**
+     * Banks with a ledger account: the sources a batch can be paid from besides cash.
+     */
+    public function banks()
+    {
+        return response()->json([
+            'banks' => Bank::whereNotNull('account_id')->orderBy('name')->get(['id', 'name']),
+        ]);
+    }
+
+    /**
      * Performance-optimized staff summary for batch creation
      * Returns aggregated data by department/employment type instead of individual records
      */
@@ -422,7 +432,7 @@ class PayrollBatchController extends Controller
                 ->with('info', 'You have an existing draft payroll batch. Complete or delete it before creating a new one.');
         }
 
-        return view('admin.hr.payroll.create');
+        return redirect()->route('hr.payroll.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function store(Request $request)
@@ -435,9 +445,10 @@ class PayrollBatchController extends Controller
                 'work_period_end' => 'required|date|after_or_equal:work_period_start',
                 'description' => 'nullable|string|max:255',
                 'selection_mode' => 'required|in:all,department,custom',
-                'staff_ids' => 'nullable|array',
+                // a custom or department selection must name who is paid; without this the batch silently took everyone
+                'staff_ids' => 'required_if:selection_mode,custom|nullable|array',
                 'staff_ids.*' => 'exists:staff,id',
-                'departments' => 'nullable|array',
+                'departments' => 'required_if:selection_mode,department|nullable|array',
                 'employment_types' => 'nullable|array',
                 'duplicate_action' => 'nullable|in:skip,overwrite,selective',
                 'skip_staff_ids' => 'nullable|array',
@@ -829,7 +840,7 @@ class PayrollBatchController extends Controller
             return response()->json(compact('payrollBatch', 'availableStaff'));
         }
 
-        return view('admin.hr.payroll.edit', compact('payrollBatch', 'availableStaff'));
+        return redirect()->route('hr.payroll.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function update(Request $request, PayrollBatch $payrollBatch)
@@ -930,7 +941,7 @@ class PayrollBatchController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => $e->getMessage(),
-                ], 500);
+                ], 422); // a refused stage change is a business rule, not a server fault
             }
 
             return back()->with('error', $e->getMessage());
@@ -960,7 +971,7 @@ class PayrollBatchController extends Controller
                 return response()->json([
                     'success' => false,
                     'message' => $e->getMessage(),
-                ], 500);
+                ], 422); // a refused stage change is a business rule, not a server fault
             }
 
             return back()->with('error', $e->getMessage());

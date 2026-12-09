@@ -31,7 +31,9 @@ use App\Http\Controllers\HR\TrackingCalendarController;
 use App\Http\Controllers\HR\UnitController;
 use Illuminate\Support\Facades\Route;
 
-Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
+// mobile.json: an AJAX form post that the controller answers with a redirect and a flash message gets that message as JSON,
+// so a refused approval shows its error instead of a false "success" (same middleware the staff app uses).
+Route::middleware(['auth', 'mobile.json'])->prefix('hr')->name('hr.')->group(function () {
 
     // ===========================================
     // HR WORKBENCH (Dashboard for HR Manager)
@@ -267,6 +269,10 @@ Route::middleware(['auth'])->prefix('hr')->name('hr.')->group(function () {
         Route::get('/staff-summary', [PayrollBatchController::class, 'staffSummary'])
             ->middleware('permission:payroll-batch.create')
             ->name('staff-summary');
+        // Banks a batch can be paid from (the Mark paid form and the staff app)
+        Route::get('/banks', [PayrollBatchController::class, 'banks'])
+            ->middleware('permission:payroll-batch.approve')
+            ->name('banks');
         Route::get('/staff-by-criteria', [PayrollBatchController::class, 'staffByCriteria'])
             ->middleware('permission:payroll-batch.create')
             ->name('staff-by-criteria');

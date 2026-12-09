@@ -90,8 +90,9 @@ class StaffSuspension extends Model implements Auditable
         // When suspension is lifted, automatically restore staff and user status to active
         static::updated(function ($model) {
             if ($model->wasChanged('status') && $model->status === self::STATUS_LIFTED) {
-                $staff = $model->staff;
-                if ($staff) {
+                // only someone still suspended returns to work: terminated, resigned or retired since stays so
+                $staff = $model->staff()->first();
+                if ($staff && $staff->employment_status === Staff::STATUS_SUSPENDED) {
                     $staff->update([
                         'employment_status' => Staff::STATUS_ACTIVE,
                         'status' => 1,
@@ -187,6 +188,12 @@ class StaffSuspension extends Model implements Auditable
      */
     public function lift(int $liftedBy, string $reason): void
     {
+        // A suspension that is already lifted or expired has nothing left to lift. Without this check a stale lift
+        // reactivated staff who had been terminated since.
+        if ($this->status !== self::STATUS_ACTIVE) {
+            throw new \RuntimeException('This suspension is already ' . $this->status . '.');
+        }
+
         $this->update([
             'status' => self::STATUS_LIFTED,
             'lifted_by' => $liftedBy,
@@ -194,19 +201,7 @@ class StaffSuspension extends Model implements Auditable
             'lift_reason' => $reason,
         ]);
 
-        // Update staff status
-        $this->staff->update([
-            'employment_status' => Staff::STATUS_ACTIVE,
-            'status' => 1,
-            'suspended_at' => null,
-            'suspended_by' => null,
-            'suspension_reason' => null,
-            'suspension_end_date' => null,
-        ]);
-
-        if ($this->staff->user) {
-            $this->staff->user->update(['status' => 1]);
-        }
+        // staff and login are restored by the updated() hook above, and only if still suspended
     }
 
     /**

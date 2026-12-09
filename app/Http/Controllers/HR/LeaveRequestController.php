@@ -193,7 +193,7 @@ class LeaveRequestController extends Controller
             return response()->json(compact('staff', 'leaveTypes', 'staffList', 'reliefStaff', 'balances'));
         }
 
-        return view('admin.hr.leave-requests.create', compact('staff', 'leaveTypes', 'staffList', 'reliefStaff', 'balances'));
+        return redirect()->route('hr.leave-requests.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function store(Request $request)
@@ -352,7 +352,7 @@ class LeaveRequestController extends Controller
             return response()->json(compact('leaveRequest', 'leaveTypes', 'reliefStaff'));
         }
 
-        return view('admin.hr.leave-requests.edit', compact('leaveRequest', 'leaveTypes', 'reliefStaff'));
+        return redirect()->route('hr.leave-requests.index')->with('info', 'Use the buttons on this page to add or change records.');
     }
 
     public function update(Request $request, LeaveRequest $leaveRequest)

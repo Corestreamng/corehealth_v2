@@ -116,7 +116,7 @@ Payroll batches, Salary profiles and Pay heads share one row of tabs.
 
 1. **Salary profile:** staff member, basic salary and effective date; add a line for each allowance or deduction, fixed or as a percentage.
 2. **New batch:** pick the pay month and the days worked, then everyone with a salary profile or chosen staff.
-3. Open the batch: **Generate payslips**, **Submit for approval**, **Approve** or **Reject**, then **Mark paid**. The payslips are listed under the batch.
+3. Open the batch: **Generate payslips**, **Submit for approval**, **Approve** or **Reject**, then **Mark paid**: choose **Cash** or **Bank transfer**, and for a transfer the **bank** (without it the server refuses the payment). The payslips are listed under the batch.
 
 ![Payroll batches](/images/workbenches/native-phone-hr-payroll.png)
 
@@ -178,4 +178,6 @@ The same pages use the wider screen: the workspace menu stays at the side and li
 
 ## Still on the web
 
-File attachments on qualifications, trainings and medical exams, and print layouts.
+File attachments on qualifications, trainings and medical exams, and print layouts. Also on the web for now: **initialising leave balances** for a year, the **CSV exports** (payroll batch, staff register) and the qualification and training **import templates**, the leave **heat map and conflict check**, and linking a suspension or termination to a **disciplinary query**.
+
+For the whole people story told with figures (leave, discipline, exit and payroll), see [Act 6 of the playbook](/user-guides/playbook/hr-people-lifecycle).

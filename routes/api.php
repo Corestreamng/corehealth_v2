@@ -2074,6 +2074,7 @@ Route::prefix('mobile/hr')->middleware(['auth:sanctum', 'native.workspace:hr', '
     Route::post('payroll/check-duplicates', [\App\Http\Controllers\HR\PayrollBatchController::class, 'checkDuplicates'])->middleware('permission:payroll-batch.create');
     Route::get('payroll/create', [\App\Http\Controllers\HR\PayrollBatchController::class, 'create'])->middleware('permission:payroll-batch.create');
     Route::get('payroll/staff-by-criteria', [\App\Http\Controllers\HR\PayrollBatchController::class, 'staffByCriteria'])->middleware('permission:payroll-batch.create');
+    Route::get('payroll/banks', [\App\Http\Controllers\HR\PayrollBatchController::class, 'banks'])->middleware('permission:payroll-batch.approve');
     Route::get('payroll/staff-summary', [\App\Http\Controllers\HR\PayrollBatchController::class, 'staffSummary'])->middleware('permission:payroll-batch.create');
     Route::get('payroll/{payrollBatch}', [\App\Http\Controllers\HR\PayrollBatchController::class, 'show'])->whereNumber('payrollBatch')->middleware('permission:payroll-batch.view');
     Route::put('payroll/{payrollBatch}', [\App\Http\Controllers\HR\PayrollBatchController::class, 'update'])->whereNumber('payrollBatch')->middleware('permission:payroll-batch.edit');

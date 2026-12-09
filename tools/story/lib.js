@@ -26,15 +26,15 @@ function save(patch) {
   return s;
 }
 
-async function start({ width = 1440, height = 900 } = {}) {
+async function start({ width = 1440, height = 900, email = process.env.STORY_EMAIL || 'sysadmin@mail.com', password = process.env.STORY_PASSWORD || '123456' } = {}) {
   fs.mkdirSync(OUT, { recursive: true });
   const browser = await puppeteer.launch({ executablePath: CHROME, headless: 'new', args: ['--no-sandbox', '--disable-dev-shm-usage', `--window-size=${width},${height}`] });
   const page = await browser.newPage();
   await page.setViewport({ width, height });
   page.on('dialog', (d) => d.accept());
   await page.goto(`${BASE}/login`, { waitUntil: 'domcontentloaded' });
-  await page.type('#email', 'sysadmin@mail.com');
-  await page.type('#password', '123456');
+  await page.type('#email', email);
+  await page.type('#password', password);
   await Promise.all([page.waitForNavigation({ waitUntil: 'domcontentloaded' }), page.keyboard.press('Enter')]);
   return { browser, page };
 }

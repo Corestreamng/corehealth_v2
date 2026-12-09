@@ -29,7 +29,7 @@ if (request()->expectsJson()) {
 | Leave | `leave-requests[/{id}[/supervisor-approve\|hr-approve\|reject\|cancel\|recall]]`, `leave-balances`, `leave-balances/adjust`, `leave-types` |
 | Calendars | `leave-calendar/events\|stats\|on-leave-today`, `tracking/calendar/events` |
 | Discipline | `disciplinary[/{id}[/decide]]`, `suspensions[/{id}/lift]`, `terminations[/{id}/complete]` |
-| Payroll | `payroll`, `payroll/create`, `payroll/{id}[/payslips\|generate\|submit\|approve\|reject\|mark-paid\|revert-draft]`, `salary-profiles[/create\|/{id}[/edit]]`, `pay-heads` |
+| Payroll | `payroll`, `payroll/create`, `payroll/banks`, `payroll/{id}[/payslips\|generate\|submit\|approve\|reject\|mark-paid\|revert-draft]`, `salary-profiles[/create\|/{id}[/edit]]`, `pay-heads` |
 | Staff | `staff-registry/data`, `staff-registry/staff/{id}/detail`, `promotions`, `qualifications[/{id}/verify]`, `trainings`, `medical-exams`, `follow-ups[/{id}/start\|resolve]` |
 | Structure | `units`, `cadres`, `grade-levels` |
 | Import | `master-import`, `master-import/template`, `master-import/import` (multipart `file`, `mode`) |
@@ -71,3 +71,17 @@ Files are sent as multipart with the web's field names: `document` (qualificatio
 ## Tests
 
 `tests/Feature/NativeClient/HrMobileTest.php`, `DataTablesRequestShapeTest.php`, `RateLimitTest.php`; in the app `test/workbenches_mobile_test.dart` and `test/facts_test.dart`.
+
+## Form fields and known gaps (compared with the web)
+
+The staff app's forms send the same keys as the web modals. Added after the HR end-to-end walk: leave request **Relief staff**; leave type **requests a year, months of service, carry forward allowed, gender, colour**; **Paid suspension**; pay head **Taxable**; promotion **effective date** and **next promotion due**; qualification **date obtained** and **notes**; training **notes**; **Mark paid** now asks for the **bank** when paying by transfer (`payroll/banks`), which the server requires.
+
+Still web only (the staff app opens the web page, nothing is hidden):
+
+| Area | Gap |
+|---|---|
+| Leave balances | **Initialise balances for a year** (`leave-balances/initialize`) |
+| Downloads | Payroll batch CSV export, staff registry CSV export, qualification and training import templates and uploads |
+| Calendar | Leave heat map, conflict check and department summary |
+| Payroll | Duplicate-staff handling when a month already has a batch; the estimate by department or staff (`staff-summary`, `staff-by-criteria`) |
+| Forms | Link a suspension or termination to a disciplinary query; promotion **new grade level**; unit **head**; **active** switches of cadre, grade level and unit; pay head **liability account** |

@@ -2,6 +2,8 @@
 
 ::: tip Store, Accounts & Payroll Playbook
 See the whole cycle on real screens with the figures worked out: stock bought four ways, requisitions to a ward, nurse and pharmacy use, the four ways to pay, Ops Audit, aged receivables and payroll recovery of staff bills. **[Open the playbook →](/user-guides/playbook/)**
+
+The people side, with every rule and refusal: leave requests, discipline, suspension, exit and payroll. **[Act 6: People, from Leave to Exit and Payroll →](/user-guides/playbook/hr-people-lifecycle)**
 :::
 
 <span class="badge-role">ROLE GUARD: SUPERADMIN | ADMIN | HR MANAGER</span>
