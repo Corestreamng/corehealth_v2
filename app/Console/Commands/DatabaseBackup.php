@@ -16,7 +16,7 @@ class DatabaseBackup extends Command
     protected $signature = 'backup:database
                             {--no-prune : Skip pruning old backups}
                             {--no-replicate : Skip replicating to external drives}
-                            {--retention=7 : Number of days to retain backups}';
+                            {--retention= : Number of days to retain backups (defaults to Hospital Config)}';
 
     /**
      * The console command description.
@@ -52,9 +52,14 @@ class DatabaseBackup extends Command
 
         $this->info('✓ ' . $result['message']);
 
+        $settings = function_exists('appsettings') ? appsettings() : null;
+        $shouldPrune = !$this->option('no-prune') && ($settings->backup_auto_prune ?? true);
+        $retention = $this->option('retention') !== null
+            ? (int) $this->option('retention')
+            : (int) ($settings->backup_retention_days ?? 7);
+
         // Step 2: Prune old backups
-        if (!$this->option('no-prune')) {
-            $retention = (int) $this->option('retention');
+        if ($shouldPrune && $retention > 0) {
             $this->newLine();
             $this->info("🗑  Pruning backups older than {$retention} days...");
             $pruneResult = $service->pruneOldBackups($retention);
@@ -68,7 +73,8 @@ class DatabaseBackup extends Command
         }
 
         // Step 3: Replicate to external drives
-        if (!$this->option('no-replicate')) {
+        $shouldReplicate = !$this->option('no-replicate') && ($settings->backup_replicate_external ?? true);
+        if ($shouldReplicate) {
             $this->newLine();
             $this->info('💾 Replicating to mounted drives...');
             $replicateResult = $service->replicateToExternalDrives($result['filename']);

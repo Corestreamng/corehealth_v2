@@ -31,7 +31,7 @@ Staff and patient pages tell search engines "do not list" on every visit. That i
 
 ## 2. Set up your facility (one time)
 
-**Where:** sidebar **Administration → Hospital Config** → **System Configuration** tab.
+**Where:** sidebar **Administration → Hospital Config** → **Hospital & Branding** category.
 
 1. **General Settings → Site Name:** the facility's full public name, as patients search for it (e.g. *Our Lady of Apostles Hospital, Jos*).
 2. **General Settings → Description:** two or three sentences on what the facility does and where. This becomes the summary Google and AI assistants show. If it is left empty or just repeats the name, CoreHealth writes one from your services.
@@ -54,7 +54,7 @@ Staff and patient pages tell search engines "do not list" on every visit. That i
 | **Google Search Console Code** | Optional | Paste the code (or the whole `<meta …>` tag) Google gives you when you add the site to Search Console. |
 | **Bing Webmaster Code** | Optional | The same for Bing Webmaster Tools. |
 
-Press **Save Configuration**.
+Press **Save Hospital & Branding**.
 
 ---
 

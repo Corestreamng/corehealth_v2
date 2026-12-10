@@ -100,7 +100,13 @@ function initSdkConfigTab(hasNewSecret) {
     if (window.$) {
         window.$(document).ready(function() {
             if (window.location.hash === '#sdk-settings' || hasNewSecret) {
-                window.$('#configTabs a[href="#sdk-settings"]').tab('show');
+                if (window.HospitalConfigUI && typeof window.HospitalConfigUI.activateCategory === 'function') {
+                    window.HospitalConfigUI.activateCategory('integrations', false);
+                }
+                const el = document.getElementById('sdk-settings');
+                if (el) {
+                    el.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                }
             }
         });
     }

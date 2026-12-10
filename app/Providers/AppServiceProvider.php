@@ -3,7 +3,6 @@
 namespace App\Providers;
 
 use App\Database\CommenterMySqlGrammar;
-use App\Helpers\HmoHelper;
 use App\Models\Accounting\CashFlowForecastPeriod;
 use App\Models\Accounting\CreditNote;
 use App\Models\Accounting\FixedAsset;
@@ -17,7 +16,6 @@ use App\Models\Accounting\PatientDeposit;
 use App\Models\Accounting\PettyCashReconciliation;
 use App\Models\Accounting\PettyCashTransaction;
 use App\Models\Accounting\StatutoryRemittance;
-use App\Models\AdmissionRequest;
 use App\Models\Bank;
 use App\Models\Bed;
 use App\Models\CapexProjectExpense;
@@ -41,7 +39,6 @@ use App\Models\ServicePrice;
 use App\Models\StockBatch;
 use App\Models\StoreDamage;
 use App\Models\StoreRequisitionReturn;
-use App\Models\User;
 use App\Observers\Accounting\BankObserver;
 use App\Observers\Accounting\CapexExpenseObserver;
 use App\Observers\Accounting\CashFlowForecastPeriodObserver;
@@ -84,7 +81,6 @@ use Carbon\Carbon;
 use Illuminate\Database\Eloquent\Relations\Relation;
 use Illuminate\Support\Facades\App;
 use Illuminate\Support\Facades\Artisan;
-use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Queue;
@@ -321,202 +317,21 @@ class AppServiceProvider extends ServiceProvider
     }
 
     /**
-     * Process daily bed billing for all occupied beds
-     * Uses DATABASE-BACKED tracking (not cache) for reliability on shared hosting.
-     *
-     * How it works:
-     * - Runs on every web request but checks if billing already done for today
-     * - Uses application_status table to track last billing date (reliable across restarts)
-     * - Creates one bed bill per active admission per day
-     * - Uses file lock to prevent race conditions from concurrent requests
+     * Process daily bed billing for all occupied beds.
+     * Uses DATABASE-BACKED tracking + file lock for reliability on shared hosting
+     * (no system cron required; delegates to DailyBedBillingService).
      */
     protected function processDailyBedBills()
     {
+        if (App::runningUnitTests()) {
+            return;
+        }
+
         try {
-            $today = Carbon::today()->format('Y-m-d');
-
-            // Quick check: Has billing already run today? (DB-backed, reliable on shared hosting)
-            $lastBillingDate = $this->getLastBedBillingDate();
-            if ($lastBillingDate === $today) {
-                return; // Already processed today
-            }
-
-            // Use file lock to prevent concurrent execution (works on shared hosting)
-            $lockFile = storage_path('framework/bed_billing.lock');
-            $lockHandle = fopen($lockFile, 'c+');
-
-            if (!flock($lockHandle, LOCK_EX | LOCK_NB)) {
-                // Another process is already running billing
-                fclose($lockHandle);
-
-                return;
-            }
-
-            try {
-                // Double-check after acquiring lock (another request might have completed)
-                $lastBillingDate = $this->getLastBedBillingDate();
-                if ($lastBillingDate === $today) {
-                    return;
-                }
-
-                // Get all active admissions with assigned beds
-                $admissions = AdmissionRequest::with(['patient.user', 'patient.hmo'])
-                    ->where('discharged', 0)
-                    ->where('status', 1)
-                    ->whereNotNull('bed_id')
-                    ->whereNotNull('bed_assign_date')
-                    ->whereNotNull('service_id')
-                    ->get();
-
-                $billsCreated = 0;
-                $errors = [];
-
-                foreach ($admissions as $admission) {
-                    try {
-                        // Skip if patient/user doesn't exist
-                        if (!$admission->patient || !$admission->patient->user) {
-                            continue;
-                        }
-
-                        // Check if a bill has already been created for today (individual check)
-                        $existingBill = ProductOrServiceRequest::where('user_id', $admission->patient->user->id)
-                            ->where('service_id', $admission->service_id)
-                            ->whereDate('created_at', $today)
-                            ->exists();
-
-                        if ($existingBill) {
-                            continue; // Skip if bill already exists for today
-                        }
-
-                        // Create daily bed bill
-                        $bill_req = new ProductOrServiceRequest();
-                        $bill_req->user_id = $admission->patient->user->id;
-                        $bill_req->staff_user_id = 1; // System user
-                        $bill_req->service_id = $admission->service_id;
-                        $bill_req->qty = 1; // One day
-                        $bill_req->created_at = Carbon::now();
-
-                        // Get bed for pricing
-                        $bed = Bed::find($admission->bed_id);
-
-                        // Determine price
-                        $price = $this->determineBedBillPrice($admission, $bed);
-                        $bill_req->payable_amount = $price['payable_amount'];
-
-                        if (isset($price['claims_amount'])) {
-                            $bill_req->claims_amount = $price['claims_amount'];
-                            $bill_req->coverage_mode = $price['coverage_mode'] ?? null;
-                            $bill_req->validation_status = $price['validation_status'] ?? null;
-                        }
-
-                        $bill_req->save();
-                        $billsCreated++;
-
-                    } catch (\Exception $e) {
-                        $errors[] = "Admission {$admission->id}: " . $e->getMessage();
-                        Log::error("Error creating bed bill for admission {$admission->id}: " . $e->getMessage());
-                    }
-                }
-
-                // Update last billing date in database (reliable tracking)
-                $this->setLastBedBillingDate($today);
-
-                // Log summary
-                if ($billsCreated > 0 || !empty($errors)) {
-                    Log::info("Bed billing completed", [
-                        'date' => $today,
-                        'bills_created' => $billsCreated,
-                        'errors' => count($errors),
-                    ]);
-                }
-
-            } finally {
-                // Release lock
-                flock($lockHandle, LOCK_UN);
-                fclose($lockHandle);
-            }
-
+            app(\App\Services\DailyBedBillingService::class)->runDailySweepIfDue();
         } catch (\Exception $e) {
-            Log::error("Fatal error in processDailyBedBills: " . $e->getMessage());
+            Log::error('Fatal error in processDailyBedBills: ' . $e->getMessage());
         }
-    }
-
-    /**
-     * Get the last date bed billing was processed (from database)
-     */
-    protected function getLastBedBillingDate(): ?string
-    {
-        try {
-            $result = DB::table('application_status')
-                ->where('id', 1)
-                ->value('last_bed_billing_date');
-
-            return $result;
-        } catch (\Exception $e) {
-            // Column might not exist yet - return null to trigger billing
-            return null;
-        }
-    }
-
-    /**
-     * Set the last date bed billing was processed (in database)
-     */
-    protected function setLastBedBillingDate(string $date): void
-    {
-        try {
-            DB::table('application_status')
-                ->where('id', 1)
-                ->update(['last_bed_billing_date' => $date]);
-        } catch (\Exception $e) {
-            // Column might not exist - try to add it
-            try {
-                DB::statement('ALTER TABLE application_status ADD COLUMN last_bed_billing_date DATE NULL');
-                DB::table('application_status')
-                    ->where('id', 1)
-                    ->update(['last_bed_billing_date' => $date]);
-            } catch (\Exception $e2) {
-                Log::warning("Could not update last_bed_billing_date: " . $e2->getMessage());
-            }
-        }
-    }
-
-    /**
-     * Determine the price for a bed bill (HMO or direct)
-     */
-    protected function determineBedBillPrice(AdmissionRequest $admission, ?Bed $bed): array
-    {
-        $basePrice = $bed->price ?? 0;
-
-        // Fallback: service price if bed price is 0
-        if (!$basePrice && $bed && $bed->service_id) {
-            $servicePrice = ServicePrice::where('service_id', $bed->service_id)->value('sale_price');
-            $basePrice = $servicePrice ?? 0;
-        }
-
-        // Apply HMO tariff if patient has HMO
-        if (!\App\Helpers\HmoHelper::isPrivateHmo($admission->patient->hmo_id)) {
-            try {
-                $hmoData = HmoHelper::applyHmoTariff(
-                    $admission->patient_id,
-                    null,
-                    $admission->service_id
-                );
-
-                if ($hmoData && isset($hmoData['payable_amount'])) {
-                    return [
-                        'payable_amount' => $hmoData['payable_amount'],
-                        'claims_amount' => $hmoData['claims_amount'] ?? 0,
-                        'coverage_mode' => $hmoData['coverage_mode'] ?? null,
-                        'validation_status' => $hmoData['validation_status'] ?? null,
-                    ];
-                }
-            } catch (\Exception $e) {
-                Log::warning("HMO tariff error for patient {$admission->patient_id}: " . $e->getMessage());
-            }
-        }
-
-        // Cash patient or HMO failed - use bed price
-        return ['payable_amount' => $basePrice];
     }
 
     /**
@@ -534,10 +349,15 @@ class AppServiceProvider extends ServiceProvider
     protected function processDailyBackups()
     {
         try {
+            $backupConfig = $this->getBackupSettings();
+            if (!$backupConfig['enabled']) {
+                return;
+            }
+
             $today = Carbon::today()->format('Y-m-d');
 
             // Quick check: Has backup already run today?
-            $lastBackupDate = $this->getLastDatabaseBackupDate();
+            $lastBackupDate = $backupConfig['last_date'];
             if ($lastBackupDate === $today) {
                 return; // Already processed today
             }
@@ -560,16 +380,29 @@ class AppServiceProvider extends ServiceProvider
                     return;
                 }
 
+                $params = [];
+                if (!$backupConfig['auto_prune'] || $backupConfig['retention_days'] <= 0) {
+                    $params['--no-prune'] = true;
+                } else {
+                    $params['--retention'] = $backupConfig['retention_days'];
+                }
+                if (!$backupConfig['replicate_external']) {
+                    $params['--no-replicate'] = true;
+                }
+
                 // Execute the backup command silently
                 // This blocks the current request for a few seconds, which is an accepted tradeoff
                 // on shared hosting environments where background queues might not be available.
-                Artisan::call('backup:database');
+                Artisan::call('backup:database', $params);
 
                 // Update last backup date in database
                 $this->setLastDatabaseBackupDate($today);
 
                 Log::info("Daily automated database backup triggered by AppServiceProvider", [
                     'date' => $today,
+                    'retention_days' => $backupConfig['retention_days'],
+                    'auto_prune' => $backupConfig['auto_prune'],
+                    'replicate_external' => $backupConfig['replicate_external'],
                 ]);
 
             } finally {
@@ -580,6 +413,34 @@ class AppServiceProvider extends ServiceProvider
 
         } catch (\Exception $e) {
             Log::error("Fatal error in processDailyBackups: " . $e->getMessage());
+        }
+    }
+
+    /**
+     * Read automated backup settings safely from application_status.
+     */
+    protected function getBackupSettings(): array
+    {
+        try {
+            $row = DB::table('application_status')->where('id', 1)->first();
+
+            return [
+                'enabled' => $row && property_exists($row, 'auto_backup_enabled') ? (bool) $row->auto_backup_enabled : true,
+                'retention_days' => $row && property_exists($row, 'backup_retention_days') && $row->backup_retention_days !== null
+                    ? (int) $row->backup_retention_days
+                    : 7,
+                'auto_prune' => $row && property_exists($row, 'backup_auto_prune') ? (bool) $row->backup_auto_prune : true,
+                'replicate_external' => $row && property_exists($row, 'backup_replicate_external') ? (bool) $row->backup_replicate_external : true,
+                'last_date' => $row && property_exists($row, 'last_database_backup_date') ? $row->last_database_backup_date : null,
+            ];
+        } catch (\Exception $e) {
+            return [
+                'enabled' => true,
+                'retention_days' => 7,
+                'auto_prune' => true,
+                'replicate_external' => true,
+                'last_date' => null,
+            ];
         }
     }
 

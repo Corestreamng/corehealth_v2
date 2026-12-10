@@ -113,6 +113,8 @@ class ApplicationStatu extends Model implements Auditable
         'thermal_printer_width',
         'doctor_full_admission',
         'doctor_full_discharge',
+        'nurse_can_admit',
+        'nurse_can_discharge',
         'enable_ei_reception',
         'enable_ei_imaging',
         'enable_ei_hmo',
@@ -126,6 +128,10 @@ class ApplicationStatu extends Model implements Auditable
         'lab_requires_billing',
         'imaging_requires_billing',
         'pharmacy_requires_billing',
+        'nursing_billing_mode',
+        'auto_bed_billing_enabled',
+        'last_bed_billing_date',
+        'last_bed_billing_at',
         'credit_bills_require_audit',
 
         // WeCare247 Integration
@@ -145,6 +151,13 @@ class ApplicationStatu extends Model implements Auditable
         'walkin_products_enabled',
         'walkin_free_form_enabled',
         'walkin_procedures_enabled',
+
+        // Automated Backup Settings
+        'auto_backup_enabled',
+        'backup_retention_days',
+        'backup_auto_prune',
+        'backup_replicate_external',
+        'last_database_backup_date',
     ];
 
     protected $casts = [
@@ -157,6 +170,10 @@ class ApplicationStatu extends Model implements Auditable
         'lab_requires_billing' => 'boolean',
         'imaging_requires_billing' => 'boolean',
         'pharmacy_requires_billing' => 'boolean',
+        'auto_bed_billing_enabled' => 'boolean',
+        'nurse_can_admit' => 'boolean',
+        'nurse_can_discharge' => 'boolean',
+        'last_bed_billing_at' => 'datetime',
         'credit_bills_require_audit' => 'boolean',
         'wecare_enabled' => 'boolean',
         'wecare_auto_sync_encounters' => 'boolean',
@@ -169,6 +186,10 @@ class ApplicationStatu extends Model implements Auditable
         'walkin_products_enabled' => 'boolean',
         'walkin_free_form_enabled' => 'boolean',
         'walkin_procedures_enabled' => 'boolean',
+        'auto_backup_enabled' => 'boolean',
+        'backup_retention_days' => 'integer',
+        'backup_auto_prune' => 'boolean',
+        'backup_replicate_external' => 'boolean',
     ];
 
     /**

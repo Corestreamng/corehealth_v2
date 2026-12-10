@@ -471,6 +471,7 @@ Route::prefix('mobile/doctor')->middleware(['auth:sanctum', 'native.workspace:do
     Route::get('patients/{patient}/clinical-story/timeline', [EncounterController::class, 'getPatientClinicalStoryTimeline'])->whereNumber('patient');
     Route::post('vitals', [VitalSignController::class, 'store']);
     Route::get('patient/{patientId}/vitals', [NursingWorkbenchController::class, 'getPatientVitals']);
+    Route::get('products/{product}/packagings', [\App\Http\Controllers\ProductController::class, 'getPackagings'])->whereNumber('product');
     Route::get('patient/{patientId}/nursing-notes', [MobileEncounterController::class, 'getNursingNotes']);
     Route::get('nursing-note-types', [MobileEncounterController::class, 'getNoteTypes']);
     Route::get('patient/{patient}/medication-chart', [MedicationChartController::class, 'getPatientPrescribedDrugs']);
@@ -492,6 +493,18 @@ Route::prefix('mobile/doctor')->middleware(['auth:sanctum', 'native.workspace:do
     Route::post('intake-output/end', [\App\Http\Controllers\IntakeOutputChartController::class, 'endPeriod']);
     Route::delete('intake-output/record/{record}', [\App\Http\Controllers\IntakeOutputChartController::class, 'deleteRecord']);
     Route::get('patient/{patient}/intake-output', [\App\Http\Controllers\IntakeOutputChartController::class, 'index']);
+
+    // Doctor full admission & discharge checklist / bed release endpoints (when doctor_full_admission or doctor_full_discharge is enabled)
+    Route::get('ward-dashboard/available-beds', [NursingWorkbenchController::class, 'getAvailableBeds']);
+    Route::get('admission/{admissionId}/checklist', [NursingWorkbenchController::class, 'getAdmissionChecklist'])->whereNumber('admissionId');
+    Route::post('admission-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeAdmissionChecklistItem'])->whereNumber('itemId');
+    Route::post('admission-checklist/item/{itemId}/waive', [NursingWorkbenchController::class, 'waiveAdmissionChecklistItem'])->whereNumber('itemId');
+    Route::post('admission/{admissionId}/assign-bed', [NursingWorkbenchController::class, 'assignBed'])->whereNumber('admissionId');
+    Route::get('admission/{admissionId}/discharge-preview', [NursingWorkbenchController::class, 'getDischargePreview'])->whereNumber('admissionId');
+    Route::get('admission/{admissionId}/discharge-checklist', [NursingWorkbenchController::class, 'getDischargeChecklist'])->whereNumber('admissionId');
+    Route::post('discharge-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeDischargeChecklistItem'])->whereNumber('itemId');
+    Route::post('discharge-checklist/item/{itemId}/waive', [NursingWorkbenchController::class, 'waiveDischargeChecklistItem'])->whereNumber('itemId');
+    Route::post('admission/{admissionId}/complete-discharge', [NursingWorkbenchController::class, 'completeDischarge'])->whereNumber('admissionId');
 });
 
 Route::prefix('mobile/reception')->middleware(['auth:sanctum', 'native.workspace:reception'])->group(function () {
@@ -776,6 +789,25 @@ Route::prefix('mobile/maternity')->middleware(['auth:sanctum', 'native.workspace
     Route::get('search-products', [ProductController::class, 'liveSearchProducts']);
 
     // Billing tab: the web maternity page shares billing-shared.js and calls the nursing billing routes
+    Route::get('patient/{patientId}/billing-sheet', [NursingWorkbenchController::class, 'getBillingSheet'])->whereNumber('patientId');
+    Route::get('patient/{patientId}/bed-billing-status', [NursingWorkbenchController::class, 'getBedBillingStatus'])->whereNumber('patientId');
+    Route::post('admission/{admissionId}/bed-billing/toggle-pause', [NursingWorkbenchController::class, 'toggleBedBillingPause'])->whereNumber('admissionId');
+    Route::post('admission/{admissionId}/bed-billing/bill-today', [NursingWorkbenchController::class, 'billBedToday'])->whereNumber('admissionId');
+    Route::post('admit-patient', [NursingWorkbenchController::class, 'admitPatient']);
+    Route::get('ward-dashboard/available-beds', [NursingWorkbenchController::class, 'getAvailableBeds']);
+    Route::get('admission/{admissionId}/discharge-preview', [NursingWorkbenchController::class, 'getDischargePreview'])->whereNumber('admissionId');
+    Route::post('admission/{admissionId}/assign-bed', [NursingWorkbenchController::class, 'assignBed'])->whereNumber('admissionId');
+    Route::post('admission/{admissionId}/transfer-ward', [NursingWorkbenchController::class, 'transferWard'])->whereNumber('admissionId');
+    Route::post('admission/{admissionId}/complete-discharge', [NursingWorkbenchController::class, 'completeDischarge'])->whereNumber('admissionId');
+    Route::get('admission/{admissionId}/checklist', [NursingWorkbenchController::class, 'getAdmissionChecklist'])->whereNumber('admissionId');
+    Route::get('admission/{admissionId}/discharge-checklist', [NursingWorkbenchController::class, 'getDischargeChecklist'])->whereNumber('admissionId');
+    Route::post('admission-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeAdmissionChecklistItem'])->whereNumber('itemId');
+    Route::post('admission-checklist/item/{itemId}/waive', [NursingWorkbenchController::class, 'waiveAdmissionChecklistItem'])->whereNumber('itemId');
+    Route::post('discharge-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeDischargeChecklistItem'])->whereNumber('itemId');
+    Route::post('discharge-checklist/item/{itemId}/waive', [NursingWorkbenchController::class, 'waiveDischargeChecklistItem'])->whereNumber('itemId');
+    Route::post('billing/sign-sheet', [NursingWorkbenchController::class, 'signBillingSheet']);
+    Route::post('billing/sheet-items', [NursingWorkbenchController::class, 'pinSheetItem']);
+    Route::delete('billing/sheet-items/{id}', [NursingWorkbenchController::class, 'unpinSheetItem'])->whereNumber('id');
     Route::get('patient/{patientId}/pending-bills', [NursingWorkbenchController::class, 'getPendingBills'])->whereNumber('patientId');
     Route::get('patient/{patientId}/service-requests', [NursingWorkbenchController::class, 'getServiceRequests'])->whereNumber('patientId');
     Route::get('patient/{patientId}/service-requests-stats', [NursingWorkbenchController::class, 'getServiceRequestsStats'])->whereNumber('patientId');
@@ -1057,6 +1089,10 @@ Route::prefix('mobile/surgery')->middleware(['auth:sanctum', 'native.workspace:s
     Route::get('product-batches', [\App\Http\Controllers\NursingWorkbenchController::class, 'getProductBatches']);
     Route::get('batch-fulfillment', [\App\Http\Controllers\NursingWorkbenchController::class, 'getBatchFulfillmentSuggestion']);
     Route::get('product-stock/{productId}/store/{storeId}', [\App\Http\Controllers\NursingWorkbenchController::class, 'getProductStockByStore'])->whereNumber('productId')->whereNumber('storeId');
+    Route::get('patient/{patientId}/billing-sheet', [\App\Http\Controllers\NursingWorkbenchController::class, 'getBillingSheet'])->whereNumber('patientId');
+    Route::post('billing/sign-sheet', [\App\Http\Controllers\NursingWorkbenchController::class, 'signBillingSheet']);
+    Route::post('billing/sheet-items', [\App\Http\Controllers\NursingWorkbenchController::class, 'pinSheetItem']);
+    Route::delete('billing/sheet-items/{id}', [\App\Http\Controllers\NursingWorkbenchController::class, 'unpinSheetItem'])->whereNumber('id');
     Route::get('patient/{patientId}/pending-bills', [\App\Http\Controllers\NursingWorkbenchController::class, 'getPendingBills'])->whereNumber('patientId');
     Route::get('patient/{patientId}/service-requests', [\App\Http\Controllers\NursingWorkbenchController::class, 'getServiceRequests'])->whereNumber('patientId');
     Route::get('patient/{patientId}/service-requests-stats', [\App\Http\Controllers\NursingWorkbenchController::class, 'getServiceRequestsStats'])->whereNumber('patientId');
@@ -1101,9 +1137,11 @@ Route::prefix('mobile/nursing')->middleware(['auth:sanctum', 'native.workspace:n
     Route::post('admission-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeAdmissionChecklistItem'])->whereNumber('itemId');
     Route::post('admission-checklist/item/{itemId}/waive', [NursingWorkbenchController::class, 'waiveAdmissionChecklistItem'])->whereNumber('itemId');
     Route::post('admission/{admissionId}/assign-bed', [NursingWorkbenchController::class, 'assignBed'])->whereNumber('admissionId');
+    Route::post('admit-patient', [NursingWorkbenchController::class, 'admitPatient']);
     Route::get('admission/{admissionId}/checklist', [NursingWorkbenchController::class, 'getAdmissionChecklist'])->whereNumber('admissionId');
     Route::post('admission/{admissionId}/complete-discharge', [NursingWorkbenchController::class, 'completeDischarge'])->whereNumber('admissionId');
     Route::get('admission/{admissionId}/details', [NursingWorkbenchController::class, 'getAdmissionDetails'])->whereNumber('admissionId');
+    Route::get('admission/{admissionId}/discharge-preview', [NursingWorkbenchController::class, 'getDischargePreview'])->whereNumber('admissionId');
     Route::get('admission/{admissionId}/discharge-checklist', [NursingWorkbenchController::class, 'getDischargeChecklist'])->whereNumber('admissionId');
     Route::post('admission/{admissionId}/transfer-ward', [NursingWorkbenchController::class, 'transferWard'])->whereNumber('admissionId');
     Route::get('admitted-patients', [NursingWorkbenchController::class, 'getAdmittedPatients']);
@@ -1164,6 +1202,25 @@ Route::prefix('mobile/nursing')->middleware(['auth:sanctum', 'native.workspace:n
     Route::get('patient/{patientId}/injections', [NursingWorkbenchController::class, 'getInjections'])->whereNumber('patientId');
     Route::get('patient/{patientId}/nursing-notes', [NursingWorkbenchController::class, 'getNursingNotes'])->whereNumber('patientId');
     Route::get('patient/{patientId}/orders', [NursingWorkbenchController::class, 'getPatientOrders'])->whereNumber('patientId');
+    Route::get('patient/{patientId}/billing-sheet', [NursingWorkbenchController::class, 'getBillingSheet'])->whereNumber('patientId');
+    Route::get('patient/{patientId}/bed-billing-status', [NursingWorkbenchController::class, 'getBedBillingStatus'])->whereNumber('patientId');
+    Route::post('admission/{admissionId}/bed-billing/toggle-pause', [NursingWorkbenchController::class, 'toggleBedBillingPause'])->whereNumber('admissionId');
+    Route::post('admission/{admissionId}/bed-billing/bill-today', [NursingWorkbenchController::class, 'billBedToday'])->whereNumber('admissionId');
+    Route::post('admit-patient', [NursingWorkbenchController::class, 'admitPatient']);
+    Route::get('ward-dashboard/available-beds', [NursingWorkbenchController::class, 'getAvailableBeds']);
+    Route::get('admission/{admissionId}/discharge-preview', [NursingWorkbenchController::class, 'getDischargePreview'])->whereNumber('admissionId');
+    Route::post('admission/{admissionId}/assign-bed', [NursingWorkbenchController::class, 'assignBed'])->whereNumber('admissionId');
+    Route::post('admission/{admissionId}/transfer-ward', [NursingWorkbenchController::class, 'transferWard'])->whereNumber('admissionId');
+    Route::post('admission/{admissionId}/complete-discharge', [NursingWorkbenchController::class, 'completeDischarge'])->whereNumber('admissionId');
+    Route::get('admission/{admissionId}/checklist', [NursingWorkbenchController::class, 'getAdmissionChecklist'])->whereNumber('admissionId');
+    Route::get('admission/{admissionId}/discharge-checklist', [NursingWorkbenchController::class, 'getDischargeChecklist'])->whereNumber('admissionId');
+    Route::post('admission-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeAdmissionChecklistItem'])->whereNumber('itemId');
+    Route::post('admission-checklist/item/{itemId}/waive', [NursingWorkbenchController::class, 'waiveAdmissionChecklistItem'])->whereNumber('itemId');
+    Route::post('discharge-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeDischargeChecklistItem'])->whereNumber('itemId');
+    Route::post('discharge-checklist/item/{itemId}/waive', [NursingWorkbenchController::class, 'waiveDischargeChecklistItem'])->whereNumber('itemId');
+    Route::post('billing/sign-sheet', [NursingWorkbenchController::class, 'signBillingSheet']);
+    Route::post('billing/sheet-items', [NursingWorkbenchController::class, 'pinSheetItem']);
+    Route::delete('billing/sheet-items/{id}', [NursingWorkbenchController::class, 'unpinSheetItem'])->whereNumber('id');
     Route::get('patient/{patientId}/pending-bills', [NursingWorkbenchController::class, 'getPendingBills'])->whereNumber('patientId');
     Route::get('patient/{patientId}/schedule', [NursingWorkbenchController::class, 'getPatientSchedule'])->whereNumber('patientId');
     Route::get('patient/{patientId}/service-requests', [NursingWorkbenchController::class, 'getServiceRequests'])->whereNumber('patientId');
@@ -1293,6 +1350,7 @@ Route::prefix('mobile/shared')->middleware(['auth:sanctum', 'native.workspace:re
 
     // Admissions module (reception Admissions tab; doctor header admission status)
     Route::get('patient/{id}/admissions', [AdmissionModuleController::class, 'getPatientAdmissions']);
+    Route::get('patient/{patientId}/admission-overview', [NursingWorkbenchController::class, 'getBedBillingStatus'])->whereNumber('patientId');
     Route::get('admission/{id}/detail', [AdmissionModuleController::class, 'getAdmissionDetail']);
     Route::post('admission-requests', [AdmissionRequestController::class, 'store']);
 });
@@ -1406,6 +1464,10 @@ Route::prefix('mobile/stock')->middleware(['auth:sanctum', 'native.workspace:sta
     Route::get('my-stock/tariff-preview', [$su, 'getTariffPreview']);
     Route::post('my-stock/utilize', [$su, 'utilize']);
     Route::get('my-stock/history', [$su, 'history']);
+
+    // Per-store product selling prices (My Stock & Requisition Fulfillment)
+    Route::get('store-product-prices/product/{product}', [\App\Http\Controllers\StoreProductPriceController::class, 'indexForProduct'])->whereNumber('product');
+    Route::post('store-product-prices/upsert', [\App\Http\Controllers\StoreProductPriceController::class, 'upsert']);
 });
 
 /*
@@ -1523,6 +1585,8 @@ Route::prefix('mobile/store')->middleware(['auth:sanctum', 'native.workspace:sto
     Route::post('masters/products', [$pc, 'store']);
     Route::put('masters/products/{id}', [$pc, 'update'])->whereNumber('id');
     Route::post('masters/products/{id}/toggle-status', [$pc, 'toggleStatus'])->whereNumber('id');
+    Route::get('store-product-prices/product/{product}', [\App\Http\Controllers\StoreProductPriceController::class, 'indexForProduct'])->whereNumber('product');
+    Route::post('store-product-prices/upsert', [\App\Http\Controllers\StoreProductPriceController::class, 'upsert']);
     Route::post('masters/categories', [$cc, 'store']);
     Route::put('masters/categories/{id}', [$cc, 'update'])->whereNumber('id');
     Route::delete('masters/categories/{id}', [$cc, 'destroy'])->whereNumber('id');
@@ -2211,4 +2275,16 @@ Route::prefix('mobile/print')->middleware(['auth:sanctum', 'native.document'])->
     Route::get('pharmacy-stock', [\App\Http\Controllers\PharmacyReportsController::class, 'printStock'])->middleware(['native.workspace:pharmacy']);
     Route::get('admission-bill/{id}', [\App\Http\Controllers\BillingWorkbenchController::class, 'printAdmissionBill'])->middleware(['native.workspace:billing']);
     Route::get('patient-deposit-receipt/{patientDeposit}', [\App\Http\Controllers\Accounting\PatientDepositController::class, 'printReceipt'])->middleware(['native.workspace:accounting|billing']);
+});
+
+Route::prefix('mobile/admin/hospital-config')->middleware(['auth:sanctum', 'native.workspace:admin.hospital_config', 'mobile.json'])->group(function () {
+    $hc = \App\Http\Controllers\API\MobileHospitalConfigController::class;
+    Route::get('/', [$hc, 'index']);
+    Route::put('category/{category}', [$hc, 'updateCategory']);
+    Route::post('test-wecare', [$hc, 'testWeCare']);
+    Route::post('sdk-clients', [$hc, 'storeSdkClient']);
+    Route::post('sdk-clients/{id}/toggle', [$hc, 'toggleSdkClient'])->whereNumber('id');
+    Route::post('sdk-clients/{id}/rotate', [$hc, 'rotateSdkClientSecret'])->whereNumber('id');
+    Route::delete('sdk-clients/{id}', [$hc, 'deleteSdkClient'])->whereNumber('id');
+    Route::post('sdk-tokens/{jti}/revoke', [$hc, 'revokeSdkToken']);
 });

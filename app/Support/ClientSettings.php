@@ -42,6 +42,8 @@ class ClientSettings
             'lab_requires_billing' => \App\Services\ClinicalOrderBillingService::requiresBilling('lab'),
             'imaging_requires_billing' => \App\Services\ClinicalOrderBillingService::requiresBilling('imaging'),
             'pharmacy_requires_billing' => \App\Services\ClinicalOrderBillingService::requiresBilling('pharmacy'),
+            'nursing_billing_mode' => in_array(appsettings('nursing_billing_mode'), ['sheet', 'tabbed'], true) ? appsettings('nursing_billing_mode') : 'sheet',
+            'auto_bed_billing_enabled' => (bool) (appsettings('auto_bed_billing_enabled') ?? true),
             'procedure_category_id' => (int) (appsettings('procedure_category_id', 8) ?: 8),
             'investigation_category_id' => (int) (appsettings('investigation_category_id', 2) ?: 2),
             'imaging_category_id' => (int) (appsettings('imaging_category_id', 6) ?: 6),
@@ -63,6 +65,8 @@ class ClientSettings
             // Admission / discharge and emergency intake
             'doctor_full_admission' => (bool) appsettings('doctor_full_admission'),
             'doctor_full_discharge' => (bool) appsettings('doctor_full_discharge'),
+            'nurse_can_admit' => (bool) (appsettings('nurse_can_admit') ?? true),
+            'nurse_can_discharge' => (bool) (appsettings('nurse_can_discharge') ?? true),
             'enable_ei_reception' => (bool) appsettings('enable_ei_reception'),
             'enable_ei_doctor' => (bool) appsettings('enable_ei_doctor'),
 
