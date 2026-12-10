@@ -477,13 +477,15 @@ class PharmacyDamagesController extends Controller
             return response()->json([]);
         }
 
-        $products = Product::select(
-            'products.id',
-            'products.product_name',
-            'products.product_code',
-            'store_stocks.current_quantity',
-            'prices.pr_buy_price as unit_cost'
-        )
+        $products = Product::with(['packagings' => fn ($q) => $q->orderBy('level')])
+            ->select(
+                'products.id',
+                'products.product_name',
+                'products.product_code',
+                'products.base_unit_name',
+                'store_stocks.current_quantity',
+                'prices.pr_buy_price as unit_cost'
+            )
             ->join('store_stocks', 'products.id', '=', 'store_stocks.product_id')
             ->leftJoin('prices', 'products.id', '=', 'prices.product_id')
             ->where('store_stocks.store_id', $storeId)
@@ -499,9 +501,16 @@ class PharmacyDamagesController extends Controller
         return response()->json($products->map(function ($product) {
             return [
                 'id' => $product->id,
-                'text' => $product->product_name . ($product->product_code ? ' (' . $product->product_code . ')' : '') . ' - Stock: ' . $product->current_quantity,
+                'text' => $product->product_name . ($product->product_code ? ' (' . $product->product_code . ')' : '') . ' - Stock: ' . $product->current_quantity . ' ' . ($product->base_unit_name ?: 'unit'),
                 'product_name' => $product->product_name,
                 'product_code' => $product->product_code,
+                'base_unit_name' => $product->base_unit_name ?: 'unit',
+                'packagings' => $product->packagings->map(fn ($p) => [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'base_unit_qty' => (float) $p->base_unit_qty,
+                    'level' => (int) $p->level,
+                ])->values(),
                 'current_quantity' => $product->current_quantity,
                 'unit_cost' => $product->unit_cost,
             ];

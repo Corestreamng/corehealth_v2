@@ -182,7 +182,7 @@ function hideAllViews() {
     $('#pharmacy-damages-view').removeClass('active').hide();
     $('#pharmacy-damage-create-view').removeClass('active').hide();
     $('#pharmacy-stock-reports-view').removeClass('active').hide();
-    $('#patient-header').removeClass('active');
+    $('#patient-header').removeClass('active').hide().css('display', '');
     $('#workspace-content').removeClass('active').hide();
 }
 
@@ -230,8 +230,8 @@ function hideQueue() {
 
     if (currentPatient) {
         // If patient was selected, show their workspace
-        $('#patient-header').addClass('active').show();
-        $('#workspace-content').addClass('active').show();
+        $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
+        $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
         $('#empty-state').hide();
     } else {
         // Otherwise show empty state
@@ -304,10 +304,9 @@ function initializeQueueDataTable(filter) {
         }
     });
 
-    // Click handler for patient selection from queue
-    $('#queue-datatable').on('click', '.queue-patient-item', function() {
+    // Click handler for patient selection from queue (debounced/deduped)
+    $('#queue-datatable').off('click', '.queue-patient-item').on('click', '.queue-patient-item', function() {
         const patientId = $(this).data('patient-id');
-        hideQueue();
         loadPatient(patientId);
     });
 }

@@ -6,7 +6,7 @@
         <h4><i class="mdi mdi-undo-variant"></i> Process Returns</h4>
         <div class="reports-header-actions">
             @hasanyrole('SUPERADMIN|ADMIN|PHARMACIST|STORE_MANAGER')
-            <button class="btn btn-sm btn-outline-light" id="btn-create-return">
+            <button class="btn btn-sm btn-primary" id="btn-create-return">
                 <i class="mdi mdi-plus"></i> New Return
             </button>
             @endhasanyrole

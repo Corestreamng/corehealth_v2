@@ -119,7 +119,7 @@ class MobileStoreMastersController extends Controller
             'stores' => Store::findOrFail($id),
             'categories' => ProductCategory::findOrFail($id),
             'suppliers' => Supplier::findOrFail($id),
-            default => Product::withoutGlobalScopes()->with(['price', 'packagings' => fn ($q) => $q->orderBy('level')])->findOrFail($id),
+            default => Product::withoutGlobalScopes()->with(['price', 'storePrices.store:id,store_name', 'packagings' => fn ($q) => $q->orderBy('level')])->findOrFail($id),
         };
 
         return response()->json(['data' => $row]);

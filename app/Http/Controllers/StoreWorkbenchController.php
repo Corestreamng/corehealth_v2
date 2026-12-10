@@ -1440,13 +1440,17 @@ class StoreWorkbenchController extends Controller
             ];
         })->values();
 
-        // Current live balance from store_stocks
+        // Current live balance and effective store selling price for product axis
         $currentStoreStock = null;
+        $storePriceDetails = null;
         if ($axis === 'product' && $request->filled('product_id')) {
             $ss = \App\Models\StoreStock::where('product_id', $request->product_id)
                 ->where('store_id', $storeId)
                 ->value('current_quantity');
             $currentStoreStock = $ss ?? 0;
+
+            $prodObj = Product::withoutGlobalScope('active')->with(['price', 'storePrices', 'packagings'])->find((int) $request->product_id);
+            $storePriceDetails = $prodObj ? $prodObj->resolvePriceDetails($storeId) : null;
         }
 
         return response()->json([
@@ -1461,6 +1465,7 @@ class StoreWorkbenchController extends Controller
                 'opening_balances' => $openingBalances, // keyed by product_id → qty at period start
                 'closing_balance' => $singleBalance,
                 'current_store_stock' => $currentStoreStock,
+                'store_price' => $storePriceDetails,
                 'products_touched' => count($balances),
                 'by_product' => $byProduct,
             ],
@@ -1608,8 +1613,11 @@ class StoreWorkbenchController extends Controller
         $opening = $axis === 'product' ? ($openingBy[(int) $request->product_id] ?? 0) : null;
         $net = (int) $totals->tin - (int) $totals->tout;
         $currentStock = null;
+        $storePriceDetails = null;
         if ($axis === 'product') {
             $currentStock = (int) (StoreStock::where('product_id', $request->product_id)->where('store_id', $storeId)->value('current_quantity') ?? 0);
+            $prodObj = Product::withoutGlobalScope('active')->with(['price', 'storePrices', 'packagings'])->find((int) $request->product_id);
+            $storePriceDetails = $prodObj ? $prodObj->resolvePriceDetails($storeId) : null;
         }
 
         return response()->json([
@@ -1629,6 +1637,7 @@ class StoreWorkbenchController extends Controller
                 'opening_balance' => $opening,
                 'closing_balance' => $axis === 'product' ? ($opening ?? 0) + $net : null,
                 'current_store_stock' => $currentStock,
+                'store_price' => $storePriceDetails,
                 'products_touched' => (int) $totals->products,
                 'by_product' => $byProduct,
             ],

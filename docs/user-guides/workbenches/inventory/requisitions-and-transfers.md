@@ -116,14 +116,18 @@ Select the optimum physical stock batches based on **First-Expired-First-Out (FE
 - Navigate to **Pending Fulfillment** queue (`/inventory/requisitions/queue/pending-fulfillment`).
 - Open **`REQ2026090551`** and click **`Fulfill Requisition`** (`#btn-fulfill-req`).
 
-### 3. FEFO Batch Selection
-The system automatically suggests batches with the earliest expiry dates:
+### 3. FEFO Batch Selection & Destination Store Selling Price
+The system automatically suggests batches with the earliest expiry dates (or click **`Auto-Fill All (FIFO)`** / per-item **`Auto-Fill FIFO`** in either the classic fulfillment page or the **Tally Card → Fulfil Requisition** modal):
 - **Laparoscopic Trocar 10mm**:
   - Suggests Batch: `LOT-TRC-901` (Expiry: `31 May 2029`, Available: `10`).
-  - Allocated Qty: `2 units`.
-- **Vicryl 2-0 Sutures Box**:
-  - Suggests Batch: `LOT-VIC-442` (Expiry: `31 Oct 2028`, Available: `15`).
-  - Allocated Qty: `4 boxes`.
+  - Packaging Unit selector converts selected packs into base units (displaying `= X base_units` below each input).
+- **Destination Store Selling Price (Store Price Override)**:
+  - Each item row shows the product's **Global Sale Price** alongside an editable **Destination Store Selling Price** input for the receiving store (defaulting to the global product price when unset).
+  - If the receiving unit (e.g., Theatre Store, ICU Store, or ER Store) bills this item at its own department rate when used as a consumable, enter the destination store price right before processing the transfer, or click **`Default`** to keep/revert to the global product price.
+
+![Tally Card Requisition Fulfillment Modal](/images/workbenches/store-tally-fulfill-modal.jpg)
+
+![Classic Requisition Fulfillment with Destination Store Price](/images/workbenches/store-requisition-fulfill-price.jpg)
 
 ### 4. Downstream Handover & Physical Reception
 1. **Central Store Deduction**: Clicking **`Confirm Dispatch`** immediately deducts 2 trocars and 4 suture boxes from `Central Medical Store`.

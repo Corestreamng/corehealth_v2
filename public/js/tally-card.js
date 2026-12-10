@@ -325,6 +325,17 @@ if (typeof window.wbRoute !== 'function') {
                     $('#sum-balance').html((sum.closing_balance !== null ? sum.closing_balance : '—') + pkgHint);
                     $('#sum-balance-chip').show();
                     $('#sum-products-chip').hide();
+                    if (sum.store_price) {
+                        var sp = sum.store_price;
+                        var spTag = sp.has_store_price
+                            ? '<span class="badge badge-info ml-1" style="font-size:0.65rem;">Override</span>'
+                            : '<span class="badge badge-light border text-muted ml-1" style="font-size:0.65rem;">Global</span>';
+                        $('#sum-sale-price').html('₦' + Number(sp.sale_price || 0).toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 }) + ' ' + spTag +
+                            ' <button type="button" class="btn btn-xs btn-outline-primary ml-1" id="btn-tally-edit-price" title="Edit selling price for this store"><i class="mdi mdi-pencil"></i></button>');
+                        $('#sum-sale-price-chip').data('store-price', sp).show();
+                    } else {
+                        $('#sum-sale-price-chip').hide();
+                    }
                 } else {
                     $('#sum-opening-chip').hide();
                     $('#sum-in').text(sum.total_in);
@@ -332,6 +343,7 @@ if (typeof window.wbRoute !== 'function') {
                     $('#sum-products').text(sum.products_touched);
                     $('#sum-balance-chip').hide();
                     $('#sum-products-chip').show();
+                    $('#sum-sale-price-chip').hide();
                 }
 
                 if (rows.length === 0) {
@@ -725,6 +737,10 @@ if (typeof window.wbRoute !== 'function') {
                 var reqNum = $(this).data('req-number');
                 $('#fulfill-req-id').val(reqId);
                 $('#fulfill-req-number').text('#' + reqNum);
+                $('#fulfill-req-route-sub').text('');
+                $('#tally-fulfill-grand-total').text('0');
+                $('#btn-tally-auto-all-fifo').addClass('d-none');
+                $('#fulfill-full-page-link').attr('href', wbUrl('inventory/requisitions/' + reqId) + '#fulfill-panel').removeClass('d-none');
                 $('#modal-fulfill-req').modal('show');
                 loadFulfillDetails(reqId);
             });
@@ -750,75 +766,335 @@ if (typeof window.wbRoute !== 'function') {
                     });
             }
 
+            function tallyFulfillUpdateTotals() {
+                var grandTotal = 0;
+                $('#fulfill-modal-body .tally-item-transfer-total').each(function() {
+                    var itemId = $(this).data('item-id');
+                    var itemTotal = 0;
+                    $('#fulfill-modal-body .tally-batch-qty-input[data-item-id="' + itemId + '"]').each(function() {
+                        itemTotal += parseInt($(this).val(), 10) || 0;
+                    });
+                    $(this).text(itemTotal);
+                    grandTotal += itemTotal;
+                });
+                $('#tally-fulfill-grand-total').text(grandTotal);
+            }
+
             function renderFulfillForm(res) {
                 var items = res.items || [];
+                var reqMeta = res.requisition || {};
+                var toStoreName = reqMeta.to_store_name || 'Destination Store';
+                var fromStoreName = reqMeta.from_store_name || 'Source Store';
                 var html = '';
+
+                if (reqMeta.from_store_name || reqMeta.to_store_name) {
+                    $('#fulfill-req-route-sub').html(
+                        escHtml(fromStoreName) + ' &rarr; <strong>' + escHtml(toStoreName) + '</strong>' +
+                        (reqMeta.requester_name ? (' · Requested by ' + escHtml(reqMeta.requester_name)) : '')
+                    );
+                }
 
                 if (items.length === 0) {
                     $('#fulfill-modal-body').html(
-                        '<div class="alert alert-warning">No items found for this requisition.</div>');
+                        '<div class="alert alert-warning mb-0">No pending items found to fulfill in this requisition.</div>');
                     return;
                 }
 
+                $('#btn-tally-auto-all-fifo').removeClass('d-none');
+
+                html += `<div id="tally-fifo-override-banner" class="alert alert-warning alert-dismissible fade show mb-3" style="display:none; border-left: 4px solid #d97706;">
+                    <div class="d-flex align-items-center">
+                        <i class="mdi mdi-alert mr-2" style="font-size:1.3rem; color:#d97706;"></i>
+                        <div class="flex-grow-1 small">
+                            <strong>FIFO/FEFO Order Overridden</strong> — <span id="tally-fifo-override-detail"></span>
+                        </div>
+                        <button type="button" class="btn btn-sm btn-outline-warning py-0 px-2" id="tally-dismiss-fifo">Dismiss</button>
+                    </div>
+                </div>`;
+
                 $.each(items, function(i, item) {
+                    var baseUnit = item.base_unit_name || 'units';
+                    var approvedQty = parseInt(item.approved_qty ?? item.requested_qty, 10) || 0;
+                    var fulfilledQty = parseInt(item.fulfilled_qty || 0, 10) || 0;
+                    var pendingQty = Math.max(0, parseInt(item.remaining_qty ?? (approvedQty - fulfilledQty), 10) || 0);
+                    var pct = approvedQty > 0 ? Math.min(100, Math.round((fulfilledQty / approvedQty) * 100)) : 0;
+                    var pctCls = pct >= 100 ? 'success' : (pct > 0 ? 'warning' : 'secondary');
                     var pkgHint = '';
-                    if (item.packaging && item.packaging.length > 0) {
-                        var p = item.packaging[0];
-                        var packs = (item.requested_qty / p.base_unit_qty).toFixed(1);
-                        pkgHint = ` <small class="text-muted">(${packs} ${p.name})</small>`;
+                    if (item.packaging && item.packaging.length > 0 && item.packaging[0].base_unit_qty > 0) {
+                        var p0 = item.packaging[0];
+                        var packs = (pendingQty / p0.base_unit_qty).toFixed(1);
+                        pkgHint = ` <small class="text-muted">(≈ ${packs} ${escHtml(p0.name)})</small>`;
                     }
 
-                    html += `<div class="card-modern mb-3 fulfill-item-row" style="border-left:3px solid '';" data-index="${i}">
-                <div class="card-body">
-                    <div class="d-flex justify-content-between align-items-center mb-2">
-                        <strong>${escHtml(item.product_name)}</strong>
-                        <span class="badge badge-info">Requested: ${item.requested_qty}${pkgHint} | Fulfilled: ${item.fulfilled_qty || 0}</span>
-                    </div>
-                    <input type="hidden" name="items[${i}][requisition_item_id]" value="${item.id}">
-                    <input type="hidden" name="items[${i}][product_id]" value="${item.product_id}">`;
+                    var globalPrice = parseFloat(item.global_sale_price || 0);
+                    var destPrice = parseFloat(item.dest_sale_price ?? globalPrice);
+                    var hasOv = !!item.has_dest_store_price;
+                    var gFmt = globalPrice.toLocaleString('en-US', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+
+                    html += `<div class="card mb-3 border shadow-sm fulfill-item-row" data-item-id="${item.id}" data-pending="${pendingQty}">
+                        <div class="card-body p-3">
+                            <div class="d-flex flex-wrap justify-content-between align-items-start mb-2" style="gap: 8px;">
+                                <div>
+                                    <h6 class="mb-0 font-weight-bold text-dark">${i + 1}. ${escHtml(item.product_name)}</h6>
+                                    <small class="text-muted">${escHtml(item.product_code || 'No code')} · Base Unit: ${escHtml(baseUnit)}</small>
+                                </div>
+                                <div class="d-flex align-items-center" style="gap: 6px;">
+                                    <span class="badge badge-light border">Req: ${item.requested_qty}</span>
+                                    <span class="badge badge-info">Appr: ${approvedQty}</span>
+                                    <span class="badge badge-warning">Pending: ${pendingQty}${pkgHint}</span>
+                                    <span class="badge badge-${parseInt(item.available_stock || 0, 10) >= pendingQty ? 'success' : 'danger'}">Avail: ${item.available_stock || 0}</span>
+                                </div>
+                            </div>
+
+                            <div class="progress mb-2" style="height: 6px;">
+                                <div class="progress-bar bg-${pctCls}" style="width: ${pct}%"></div>
+                            </div>
+
+                            <div class="d-flex flex-wrap align-items-center justify-content-between bg-light border rounded px-3 py-2 mb-2" style="gap: 8px;">
+                                <div class="small">
+                                    <span class="text-muted">Global Sale Price:</span>
+                                    <strong>₦${gFmt}</strong> / ${escHtml(baseUnit)}
+                                    <span class="badge ${hasOv ? 'badge-info' : 'badge-light border text-muted'} ml-1">
+                                        ${hasOv ? 'Store Override Active' : 'Using Global Default'}
+                                    </span>
+                                </div>
+                                <div class="d-flex flex-wrap align-items-start" style="gap: 6px;">
+                                    <label class="small font-weight-bold mb-0 text-nowrap mt-1" for="tally-dest-price-${item.product_id}">
+                                        ${escHtml(toStoreName)} Price (₦):
+                                    </label>
+                                    <select class="form-control form-control-sm tally-dest-price-unit"
+                                            data-target="#tally-dest-price-${item.product_id}"
+                                            style="width: 155px;">
+                                        <option value="1" data-factor="1" data-pkg-name="${escHtml(baseUnit)}">${escHtml(baseUnit)} (Base Unit, 1)</option>
+                                        ${(item.packaging || []).map(p => {
+                                            var pf = parseFloat(p.base_unit_qty || 1) || 1;
+                                            return pf > 1 ? `<option value="${pf}" data-factor="${pf}" data-pkg-name="${escHtml(p.name)}">${escHtml(p.name)} (${pf} ${escHtml(baseUnit)})</option>` : '';
+                                        }).join('')}
+                                    </select>
+                                    <div style="min-width: 135px;">
+                                        <input type="number" step="0.01" min="0"
+                                               id="tally-dest-price-${item.product_id}"
+                                               name="store_sale_prices[${item.product_id}]"
+                                               class="form-control form-control-sm tally-dest-price-input"
+                                               data-base-unit="${escHtml(baseUnit)}"
+                                               data-packagings='${JSON.stringify(item.packaging || []).replace(/'/g, "&#39;")}'
+                                               style="width: 125px; font-weight: 600;"
+                                               value="${destPrice.toFixed(2)}">
+                                    </div>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary tally-reset-dest-price-btn mt-1"
+                                            data-target="#tally-dest-price-${item.product_id}"
+                                            data-global="${globalPrice.toFixed(2)}"
+                                            title="Reset to product global default">Default</button>
+                                </div>
+                            </div>
+
+                            <input type="hidden" name="items[${i}][requisition_item_id]" value="${item.id}">
+                            <input type="hidden" name="items[${i}][product_id]" value="${item.product_id}">`;
 
                     if (item.available_batches && item.available_batches.length > 0) {
-                        html += `<div class="table-responsive"><table class="table table-sm mb-0">
-                    <thead><tr><th>Batch</th><th>Available</th><th>Expiry</th><th>Cost (₦)</th><th>Fulfil Qty</th></tr></thead><tbody>`;
-                        $.each(item.available_batches, function(_, batch) {
-                            var batchPkgHint = '';
-                            if (item.packaging && item.packaging.length > 0) {
-                                var p = item.packaging[0];
-                                if (batch.current_qty >= p.base_unit_qty) {
-                                    var bPacks = (batch.current_qty / p.base_unit_qty).toFixed(1);
-                                    batchPkgHint = `<div class="small text-muted">≈ ${bPacks} ${p.name}</div>`;
-                                }
-                            }
+                        var pkgOpts = `<option value="" data-factor="1">${escHtml(baseUnit)} (base)</option>`;
+                        $.each(item.packaging || [], function(_, p) {
+                            var pf = parseFloat(p.base_unit_qty || 1) || 1;
+                            pkgOpts += `<option value="${p.id}" data-factor="${pf}">${escHtml(p.name)} (${pf} ${escHtml(baseUnit)})</option>`;
+                        });
 
-                            var costFmt = parseFloat(batch.cost_price || 0).toLocaleString(undefined, {minimumFractionDigits: 2, maximumFractionDigits: 2});
-                            var costCell = (parseFloat(batch.cost_price || 0) === 0)
-                                ? `<span class="text-muted small">Donation</span>`
-                                : `<span style="color:#059669; font-weight:600;">₦${costFmt}</span>`;
+                        html += `<div class="d-flex justify-content-end mb-2">
+                            <button type="button" class="btn btn-xs btn-outline-primary tally-auto-fifo-item-btn" data-item-id="${item.id}" data-pending="${pendingQty}">
+                                <i class="mdi mdi-auto-fix mr-1"></i>Auto-Fill FIFO (${pendingQty})
+                            </button>
+                        </div>
+                        <div class="table-responsive"><table class="table table-sm table-hover mb-0 bg-white border">
+                        <thead class="thead-light">
+                            <tr>
+                                <th>Batch</th>
+                                <th class="text-center">Available</th>
+                                <th class="text-center">Expiry</th>
+                                <th class="text-center">Cost (₦)</th>
+                                <th class="text-center" style="width: 165px;">Unit</th>
+                                <th class="text-center" style="width: 120px;">Transfer Qty</th>
+                            </tr>
+                        </thead><tbody>`;
+
+                        $.each(item.available_batches, function(_, batch) {
+                            var costVal = parseFloat(batch.cost_price || 0);
+                            var costFmt = costVal.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+                            var costCell = costVal === 0 ? '<span class="text-muted small">Donation</span>' : `<span class="text-success font-weight-bold">₦${costFmt}</span>`;
 
                             html += `<tr>
-                        <td><code>${escHtml(batch.batch_number)}</code></td>
-                        <td>${batch.current_qty}${batchPkgHint}</td>
-                        <td>${batch.expiry_date || '—'}</td>
-                        <td>${costCell}</td>
-                        <td><input type="number" name="items[${i}][batches][${batch.id}]" class="form-control form-control-sm" min="0" max="${batch.current_qty}" value="0" style="width:80px;"></td>
-                    </tr>`;
+                                <td>
+                                    <strong>${escHtml(batch.batch_name || ('Batch #' + batch.id))}</strong>
+                                    ${batch.batch_number ? ('<br><small class="text-muted"><code>' + escHtml(batch.batch_number) + '</code></small>') : ''}
+                                </td>
+                                <td class="text-center">
+                                    <span class="badge badge-${batch.current_qty > 10 ? 'success' : (batch.current_qty > 0 ? 'warning' : 'danger')}">${batch.current_qty} ${escHtml(baseUnit)}</span>
+                                </td>
+                                <td class="text-center">${escHtml(batch.expiry_date || 'N/A')}</td>
+                                <td class="text-center">${costCell}</td>
+                                <td class="text-center">
+                                    <select class="form-control form-control-sm tally-batch-unit-select"
+                                            data-batch-id="${batch.id}" data-item-id="${item.id}" data-base-unit="${escHtml(baseUnit)}">
+                                        ${pkgOpts}
+                                    </select>
+                                </td>
+                                <td class="text-center">
+                                    <input type="number" class="form-control form-control-sm tally-batch-display-qty"
+                                           value="0" min="0" step="any"
+                                           data-batch-id="${batch.id}" data-item-id="${item.id}" style="font-weight: 600;">
+                                    <input type="hidden" name="items[${i}][batches][${batch.id}]"
+                                           class="tally-batch-qty-input" value="0"
+                                           data-batch-id="${batch.id}" data-item-id="${item.id}"
+                                           data-available="${batch.current_qty}" data-pending="${pendingQty}">
+                                    <small class="text-muted tally-batch-base-hint" style="display:none; font-size:0.7rem;"></small>
+                                </td>
+                            </tr>`;
                         });
-                        html += '</tbody></table></div>';
+
+                        html += `</tbody>
+                        <tfoot>
+                            <tr class="bg-light">
+                                <td colspan="5" class="text-right"><strong>Total to Transfer:</strong></td>
+                                <td class="text-center">
+                                    <strong class="tally-item-transfer-total text-primary" data-item-id="${item.id}">0</strong>
+                                    <span class="text-muted small">/ ${pendingQty} ${escHtml(baseUnit)}</span>
+                                </td>
+                            </tr>
+                        </tfoot></table></div>`;
                     } else {
-                        html +=
-                            '<div class="alert alert-warning py-2 mb-0">No stock available in source store</div>';
+                        html += '<div class="alert alert-warning py-2 mb-0"><i class="mdi mdi-alert mr-1"></i>No stock available in source store</div>';
                     }
 
                     html += '</div></div>';
                 });
 
                 $('#fulfill-modal-body').html(html);
+                if (window.PackagingPriceHelper) {
+                    $('#fulfill-modal-body .tally-dest-price-input').each(function() {
+                        var pkgs = [];
+                        try { pkgs = JSON.parse($(this).attr('data-packagings') || '[]'); } catch (e) {}
+                        window.PackagingPriceHelper.attachMirrorConverter(this, {
+                            baseUnit: $(this).attr('data-base-unit') || 'Unit',
+                            packagings: pkgs,
+                        });
+                    });
+                }
+                tallyFulfillUpdateTotals();
             }
+
+            $(document).on('change', '.tally-dest-price-unit', function() {
+                var target = document.querySelector($(this).data('target'));
+                if (!target || !target._pkgConverter || !window.PackagingPriceHelper) return;
+                var meta = window.PackagingPriceHelper.selectedUnitMeta(this);
+                target._pkgConverter.setUnit(meta.factor, meta.pkgName);
+            });
+
+            $(document).on('click', '.tally-reset-dest-price-btn', function() {
+                var target = document.querySelector($(this).data('target'));
+                if (!target) return;
+                target.value = $(this).data('global');
+                target.dispatchEvent(new Event('pkg:sync'));
+            });
+
+            $(document).on('click', '#tally-dismiss-fifo', function() {
+                $('#tally-fifo-override-banner').slideUp(150);
+            });
+
+            function syncTallyBatchRow($row) {
+                var $display = $row.find('.tally-batch-display-qty');
+                var $hidden = $row.find('.tally-batch-qty-input');
+                var $unit = $row.find('.tally-batch-unit-select');
+                var $hint = $row.find('.tally-batch-base-hint');
+                var itemId = $hidden.data('item-id');
+                var available = parseInt($hidden.data('available'), 10) || 0;
+                var pending = parseInt($hidden.data('pending'), 10) || 0;
+                var factor = parseFloat($unit.find('option:selected').data('factor')) || 1;
+                var displayVal = parseFloat($display.val()) || 0;
+                if (displayVal < 0) { displayVal = 0; $display.val(0); }
+
+                var baseVal = Math.round(displayVal * factor);
+                var otherBatchesTotal = 0;
+                $('#fulfill-modal-body .tally-batch-qty-input[data-item-id="' + itemId + '"]').not($hidden).each(function() {
+                    otherBatchesTotal += parseInt($(this).val(), 10) || 0;
+                });
+                var maxAllowed = Math.min(available, Math.max(0, pending - otherBatchesTotal));
+                if (baseVal > maxAllowed) {
+                    baseVal = maxAllowed;
+                    var adjDisplay = factor > 1 ? Math.floor((baseVal / factor) * 100) / 100 : baseVal;
+                    $display.val(adjDisplay);
+                    baseVal = Math.round(adjDisplay * factor);
+                }
+
+                $hidden.val(baseVal);
+                if (factor > 1 && baseVal > 0) {
+                    $hint.text('= ' + baseVal + ' ' + ($unit.data('base-unit') || 'units')).show();
+                } else {
+                    $hint.hide();
+                }
+
+                if (baseVal > 0) {
+                    var $all = $('#fulfill-modal-body .tally-batch-qty-input[data-item-id="' + itemId + '"]');
+                    var idx = $all.index($hidden);
+                    var fifoBroken = false;
+                    var firstBatchLabel = '';
+                    $all.each(function(k) {
+                        if (k < idx) {
+                            var used = parseInt($(this).val(), 10) || 0;
+                            var avail = parseInt($(this).data('available'), 10) || 0;
+                            if (used < avail) {
+                                fifoBroken = true;
+                                firstBatchLabel = $(this).closest('tr').find('td:first strong').text() || ('Batch #' + (k + 1));
+                                return false;
+                            }
+                        }
+                    });
+                    if (fifoBroken) {
+                        $('#tally-fifo-override-detail').html('Transferring from a newer batch while <strong>' + escHtml(firstBatchLabel) + '</strong> still has stock.');
+                        $('#tally-fifo-override-banner').slideDown(150);
+                    }
+                }
+                tallyFulfillUpdateTotals();
+            }
+
+            $(document).on('change', '.tally-batch-unit-select', function() {
+                syncTallyBatchRow($(this).closest('tr'));
+            });
+            $(document).on('input', '.tally-batch-display-qty', function() {
+                syncTallyBatchRow($(this).closest('tr'));
+            });
+
+            function autoFillItemFifo($card) {
+                var remaining = parseInt($card.data('pending'), 10) || 0;
+                $card.find('.tally-batch-unit-select').val('');
+                $card.find('tr').each(function() {
+                    var $hidden = $(this).find('.tally-batch-qty-input');
+                    if (!$hidden.length) return;
+                    var avail = parseInt($hidden.data('available'), 10) || 0;
+                    var take = remaining > 0 ? Math.min(avail, remaining) : 0;
+                    $(this).find('.tally-batch-display-qty').val(take);
+                    $hidden.val(take);
+                    $(this).find('.tally-batch-base-hint').hide();
+                    remaining -= take;
+                });
+                tallyFulfillUpdateTotals();
+            }
+
+            $(document).on('click', '.tally-auto-fifo-item-btn', function() {
+                autoFillItemFifo($(this).closest('.fulfill-item-row'));
+            });
+            $(document).on('click', '#btn-tally-auto-all-fifo', function() {
+                $('#fulfill-modal-body .fulfill-item-row').each(function() {
+                    autoFillItemFifo($(this));
+                });
+            });
 
             $('#form-fulfill-req').on('submit', function(e) {
                 e.preventDefault();
                 var reqId = $('#fulfill-req-id').val();
                 if (!reqId) return;
+                var totalTransfer = parseInt($('#tally-fulfill-grand-total').text(), 10) || 0;
+                if (totalTransfer <= 0) {
+                    toast('Please enter quantities to transfer', 'error');
+                    return;
+                }
                 var btn = $('#btn-submit-fulfill').prop('disabled', true).html(
                     '<span class="spinner-border spinner-border-sm"></span> Fulfilling…');
 
@@ -830,7 +1106,7 @@ if (typeof window.wbRoute !== 'function') {
                     })
                     .done(function(res) {
                         if (res.success) {
-                            toast('Requisition fulfilled successfully');
+                            toast(res.message || 'Requisition fulfilled successfully');
                             $('#modal-fulfill-req').modal('hide');
                             loadTally();
                             location.reload(); // refresh pending panels
@@ -845,7 +1121,7 @@ if (typeof window.wbRoute !== 'function') {
                     })
                     .always(function() {
                         $('#btn-submit-fulfill').prop('disabled', false).html(
-                            '<i class="mdi mdi-check mr-1"></i>Submit Fulfillment');
+                            '<i class="mdi mdi-truck-delivery mr-1"></i>Process Transfer');
                     });
             });
 
@@ -3111,6 +3387,106 @@ if (typeof window.wbRoute !== 'function') {
         }).fail(function () {
             $body.html('<div class="alert alert-danger mb-0">Could not load this line. Try again.</div>');
         });
+    });
+
+    $(document).on('click', '#btn-tally-edit-price', function () {
+        var sp = $('#sum-sale-price-chip').data('store-price') || {};
+        var storeId = $('#filter-store').val();
+        var productId = $('#filter-product').val();
+        if (!storeId || !productId) return;
+        var upsertUrl = (window.WORKBENCH_CONFIG && window.WORKBENCH_CONFIG.routes && window.WORKBENCH_CONFIG.routes['inventory.store-prices.upsert'])
+            ? window.WORKBENCH_CONFIG.routes['inventory.store-prices.upsert']
+            : '/inventory/store-product-prices/upsert';
+        var csrf = (window.WORKBENCH_CONFIG && window.WORKBENCH_CONFIG.csrf) ? window.WORKBENCH_CONFIG.csrf : $('meta[name="csrf-token"]').attr('content');
+
+        function submitStorePrice(val, reset) {
+            $.ajax({
+                url: upsertUrl,
+                method: 'POST',
+                headers: { 'X-CSRF-TOKEN': csrf },
+                data: {
+                    store_id: storeId,
+                    product_id: productId,
+                    sale_price: reset ? '' : val,
+                    reset_to_global: reset ? 1 : 0
+                },
+                success: function (res) {
+                    if (res && res.success) {
+                        if (typeof toastr !== 'undefined') toastr.success(res.message || 'Store selling price updated');
+                        $('#btn-apply-filter').trigger('click');
+                    }
+                },
+                error: function (xhr) {
+                    var msg = (xhr.responseJSON && xhr.responseJSON.message) || 'Could not update store price';
+                    if (typeof toastr !== 'undefined') toastr.error(msg);
+                    else alert(msg);
+                }
+            });
+        }
+
+        if (typeof Swal !== 'undefined') {
+            var baseUnit = sp.base_unit_name || 'Piece';
+            var pkgs = Array.isArray(sp.packagings) ? sp.packagings : [];
+            var helper = window.PackagingPriceHelper;
+            var unitOptionsHtml = '<option value="1" data-factor="1" data-pkg-name="' + esc(baseUnit) + '">' + esc(baseUnit) + ' (Base Unit, 1)</option>';
+            pkgs.forEach(function (p) {
+                var f = parseFloat(p.base_unit_qty || 1) || 1;
+                if (f > 1) {
+                    unitOptionsHtml += '<option value="' + f + '" data-factor="' + f + '" data-pkg-name="' + esc(p.name) + '">' + esc(p.name) + ' (' + f + ' ' + esc(baseUnit) + ')</option>';
+                }
+            });
+            var levelsHtml = helper ? helper.buildLevelsSummaryHtml(baseUnit, pkgs) : ('<span class="badge badge-primary">Base: ' + esc(baseUnit) + '</span>');
+
+            Swal.fire({
+                title: 'Store Selling Price',
+                html: '<div class="text-left small text-muted mb-2">Global default: <strong>₦' + Number(sp.global_price || 0).toLocaleString('en-US', { minimumFractionDigits: 2 }) + '</strong> / ' + esc(baseUnit) + '</div>' +
+                      '<div class="text-left mb-2">' + levelsHtml + '</div>' +
+                      '<div class="text-left mb-2"><label class="small font-weight-bold mb-1">Pricing Unit</label><select id="swal-store-price-unit" class="form-control form-control-sm">' + unitOptionsHtml + '</select></div>' +
+                      '<div class="text-left mb-1"><label class="small font-weight-bold mb-1" id="swal-store-price-label">Selling Price (per ' + esc(baseUnit) + ')</label><input id="swal-store-sale-price" type="number" step="0.01" min="0" class="form-control" value="' + Number(sp.sale_price || 0).toFixed(2) + '"></div>' +
+                      '<div id="swal-store-price-preview" class="text-left small mt-2 p-2 rounded border bg-light"></div>',
+                showCancelButton: true,
+                showDenyButton: !!sp.has_store_price,
+                confirmButtonText: 'Save Store Price',
+                denyButtonText: 'Reset to Global',
+                didOpen: function () {
+                    var unitSel = document.getElementById('swal-store-price-unit');
+                    var inp = document.getElementById('swal-store-sale-price');
+                    var lbl = document.getElementById('swal-store-price-label');
+                    var prev = document.getElementById('swal-store-price-preview');
+                    var levels = helper ? helper.normalize(baseUnit, pkgs) : [];
+                    var prevFactor = 1;
+                    function refreshSwalPreview() {
+                        var meta = helper ? helper.selectedUnitMeta(unitSel) : { factor: parseFloat(unitSel.value) || 1, pkgName: baseUnit };
+                        lbl.textContent = 'Selling Price (per ' + meta.pkgName + ')';
+                        prev.innerHTML = helper ? helper.buildConversionHtml(inp.value, meta.factor, meta.pkgName, baseUnit, levels) : '';
+                    }
+                    unitSel.addEventListener('change', function () {
+                        var meta = helper ? helper.selectedUnitMeta(unitSel) : { factor: parseFloat(unitSel.value) || 1, pkgName: baseUnit };
+                        var cur = parseFloat(inp.value);
+                        if (Number.isFinite(cur) && prevFactor > 0) {
+                            inp.value = ((cur / prevFactor) * meta.factor).toFixed(2);
+                        }
+                        prevFactor = meta.factor;
+                        refreshSwalPreview();
+                    });
+                    inp.addEventListener('input', refreshSwalPreview);
+                    refreshSwalPreview();
+                },
+                preConfirm: function () {
+                    var unitSel = document.getElementById('swal-store-price-unit');
+                    var meta = helper ? helper.selectedUnitMeta(unitSel) : { factor: parseFloat(unitSel.value) || 1 };
+                    var raw = parseFloat(document.getElementById('swal-store-sale-price').value);
+                    if (!Number.isFinite(raw) || raw < 0) return '';
+                    return (raw / (meta.factor || 1)).toFixed(2);
+                }
+            }).then(function (r) {
+                if (r.isConfirmed) submitStorePrice(r.value, false);
+                else if (r.isDenied) submitStorePrice('', true);
+            });
+        } else {
+            var next = prompt('Enter selling price for this store (leave empty to reset to global ₦' + Number(sp.global_price || 0).toFixed(2) + '):', Number(sp.sale_price || 0).toFixed(2));
+            if (next !== null) submitStorePrice(next, next.trim() === '');
+        }
     });
 })();
 

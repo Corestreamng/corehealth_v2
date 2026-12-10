@@ -9,6 +9,7 @@ use App\Models\Product;
 use App\Models\PurchaseOrder;
 use App\Models\StockBatch;
 use App\Models\Store;
+use App\Models\StoreProductPrice;
 use App\Models\StoreRequisition;
 use App\Models\StoreStock;
 use App\Services\RequisitionService;
@@ -206,12 +207,15 @@ class MobileStoreController extends Controller
     public function requisition(Request $request, StoreRequisition $requisition)
     {
         $user = $request->user();
-        $requisition->load(['fromStore', 'toStore', 'requester', 'approver', 'fulfiller', 'items.product.packagings', 'items.packaging', 'items.sourceBatch', 'items.destinationBatch']);
+        $requisition->load(['fromStore', 'toStore', 'requester', 'approver', 'fulfiller', 'items.product.price', 'items.product.packagings', 'items.packaging', 'items.sourceBatch', 'items.destinationBatch']);
         $canAct = Gate::forUser($user)->allows('can-approve-requisition-for-store', $requisition->fromStore);
+        $productIds = $requisition->items->pluck('product_id')->unique()->filter()->values()->all();
+        $destStorePriceMap = StoreProductPrice::priceMapForStore($requisition->to_store_id, $productIds);
 
         return response()->json([
             'success' => true,
             'requisition' => $requisition,
+            'dest_store_price_map' => $destStorePriceMap,
             'available_stock' => $requisition->canFulfill() ? $this->requisitions->getAvailableStockForRequisition($requisition) : null,
             'can' => [
                 'approve' => $requisition->canApprove() && $canAct,
@@ -302,6 +306,7 @@ class MobileStoreController extends Controller
             'stores' => Store::active()->orderBy('store_name')->get()->map($pick)->values(),
             'categories' => \App\Models\ProductCategory::orderBy('category_name')->get(['id', 'category_name']),
             'can_view_all' => $user->hasPermissionTo('stores.candidate-all'),
+            'can_edit_store_price' => $user->isUnitOrDeptHead(),
         ]);
     }
 }

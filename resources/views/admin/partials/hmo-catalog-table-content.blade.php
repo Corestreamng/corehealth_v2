@@ -14,6 +14,8 @@
         @php
             $isProd = $type === 'product';
             $id = $item->id;
+            $pkgs = $isProd && isset($productPackagingsMap) ? $productPackagingsMap->get($id, collect()) : collect();
+            $baseUnit = $isProd ? ($item->base_unit ?: 'Unit') : null;
             $tariff = $isProd ? ($productTariffs->get($id)) : ($serviceTariffs->get($id));
             $basePrice = (float)$item->price;
             $payable = $tariff ? (float)$tariff->payable_amount : $basePrice;
@@ -25,6 +27,8 @@
             data-id="{{ $id }}" 
             data-name="{{ strtolower($item->name) }}"
             data-base-price="{{ $basePrice }}"
+            data-base-unit="{{ $baseUnit ?? '' }}"
+            data-packagings='@json($pkgs->map(fn ($p) => ["id" => $p->id, "name" => $p->name, "base_unit_qty" => (float) $p->base_unit_qty])->values())'
             data-orig-payable="{{ $payable }}" 
             data-orig-claims="{{ $claims }}"
             data-orig-coverage="{{ $mode }}">
@@ -33,7 +37,19 @@
                 <div class="divergence-indicator small mt-1"></div>
             </td>
             <td class="text-right text-muted font-weight-bold small">
-                &#8358;{{ number_format($basePrice, 2) }}
+                &#8358;{{ number_format($basePrice, 2) }}@if($baseUnit) <span class="text-muted font-weight-normal">/ {{ $baseUnit }}</span>@endif
+                @if($pkgs->where('base_unit_qty', '>', 1)->isNotEmpty())
+                    <select class="form-control form-control-sm mt-1 catalog-row-unit ml-auto" style="max-width:155px; font-size:0.72rem; height:24px; padding:1px 6px;">
+                        <option value="1" data-factor="1" data-pkg-name="{{ $baseUnit }}">{{ $baseUnit }} (Base, 1)</option>
+                        @foreach($pkgs as $pk)
+                            @if((float) $pk->base_unit_qty > 1)
+                                <option value="{{ (float) $pk->base_unit_qty }}" data-factor="{{ (float) $pk->base_unit_qty }}" data-pkg-name="{{ $pk->name }}">
+                                    {{ $pk->name }} ({{ (float) $pk->base_unit_qty }})
+                                </option>
+                            @endif
+                        @endforeach
+                    </select>
+                @endif
             </td>
             <td class="text-right">
                 <div class="input-wrapper-refined">

@@ -4,6 +4,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Product;
 use App\Models\Store;
+use App\Models\StoreProductPrice;
 use App\Models\StoreRequisition;
 use App\Models\StoreRequisitionItem;
 use App\Models\User;
@@ -390,7 +391,9 @@ class StoreRequisitionController extends Controller
             'requester',
             'approver',
             'fulfiller',
-            'items.product',
+            'items.product.price',
+            'items.product.storePrices',
+            'items.product.packagings',
             'items.packaging',
             'items.sourceBatch',
             'items.destinationBatch',
@@ -402,7 +405,12 @@ class StoreRequisitionController extends Controller
             $availableStock = $this->requisitionService->getAvailableStockForRequisition($requisition);
         }
 
-        return view('admin.inventory.requisitions.show', compact('requisition', 'availableStock'));
+        $destStorePriceMap = StoreProductPrice::priceMapForStore(
+            $requisition->to_store_id,
+            $requisition->items->pluck('product_id')->all()
+        );
+
+        return view('admin.inventory.requisitions.show', compact('requisition', 'availableStock', 'destStorePriceMap'));
     }
 
     /**
@@ -515,6 +523,8 @@ class StoreRequisitionController extends Controller
             'items.*.product_id' => 'required|exists:products,id',
             'items.*.batches' => 'nullable|array',
             'items.*.batches.*' => 'nullable|integer|min:0',
+            'store_sale_prices' => 'nullable|array',
+            'store_sale_prices.*' => 'nullable|numeric|min:0',
         ]);
 
         try {
@@ -613,6 +623,44 @@ class StoreRequisitionController extends Controller
 
             $batches = $this->requisitionService->fulfill($requisition, $fulfillments);
 
+            // Apply any destination-store selling price overrides set during fulfillment
+            $submittedPrices = $request->input('store_sale_prices', []);
+            if ($requisition->to_store_id && is_array($submittedPrices) && !empty($submittedPrices)) {
+                $allowedProductIds = $requisition->items()->pluck('product_id')->map(fn ($id) => (int) $id)->all();
+                foreach ($submittedPrices as $pidKey => $rawPrice) {
+                    $pid = (int) $pidKey;
+                    if (!in_array($pid, $allowedProductIds, true)) {
+                        continue;
+                    }
+                    if ($rawPrice === null || $rawPrice === '') {
+                        StoreProductPrice::clearOverride($pid, (int) $requisition->to_store_id);
+
+                        continue;
+                    }
+                    $prod = Product::withoutGlobalScope('active')->with('price')->find($pid);
+                    $globalPrice = round((float) ($prod?->price?->current_sale_price ?? 0), 2);
+                    $newPrice = round((float) $rawPrice, 2);
+                    $existingOverride = StoreProductPrice::where('product_id', $pid)
+                        ->where('store_id', (int) $requisition->to_store_id)
+                        ->where('is_active', true)
+                        ->first();
+                    if (abs($newPrice - $globalPrice) < 0.005) {
+                        if ($existingOverride) {
+                            StoreProductPrice::clearOverride($pid, (int) $requisition->to_store_id);
+                        }
+                    } else {
+                        StoreProductPrice::upsertOverride(
+                            $pid,
+                            (int) $requisition->to_store_id,
+                            $newPrice,
+                            null,
+                            "Set during Req #{$requisition->requisition_number} fulfillment",
+                            auth()->id()
+                        );
+                    }
+                }
+            }
+
             $requisition->refresh();
 
             return response()->json([
@@ -656,31 +704,69 @@ class StoreRequisitionController extends Controller
         }
 
         // Otherwise return all fulfillable items with their available batches (fulfillment modal use)
+        $requisition->loadMissing(['fromStore', 'toStore', 'requester']);
         $items = $this->requisitionService->getAvailableStockForRequisition($requisition);
+        $products = new \Illuminate\Database\Eloquent\Collection($items->pluck('product')->filter()->all());
+        if ($products->isNotEmpty()) {
+            $products->loadMissing(['price', 'packagings']);
+        }
+        $destStorePriceMap = StoreProductPrice::priceMapForStore(
+            $requisition->to_store_id,
+            $products->pluck('id')->all()
+        );
 
         return response()->json([
             'success' => true,
-            'items' => $items->map(fn ($i) => [
-                'id' => $i['item_id'],
-                'product_id' => $i['product']->id,
-                'product_name' => $i['product']->product_name,
-                'requested_qty' => $i['requested_qty'],
-                'approved_qty' => $i['approved_qty'],
-                'fulfilled_qty' => $i['fulfilled_qty'],
-                'remaining_qty' => $i['remaining_qty'],
-                'available_batches' => collect($i['batches'])->map(fn ($b) => [
-                    'id' => $b['id'],
-                    'batch_number' => $b['batch_number'],
-                    'current_qty' => $b['current_qty'],
-                    'expiry_date' => $b['expiry_date'],
-                    'cost_price' => $b['cost_price'] ?? null,
-                ]),
-                'packaging' => $i['product']->packagings->map(fn ($p) => [
-                    'id' => $p->id,
-                    'name' => $p->name,
-                    'base_unit_qty' => $p->base_unit_qty,
-                ]),
-            ]),
+            'requisition' => [
+                'id' => $requisition->id,
+                'requisition_number' => $requisition->requisition_number,
+                'from_store_id' => $requisition->from_store_id,
+                'from_store_name' => optional($requisition->fromStore)->store_name,
+                'to_store_id' => $requisition->to_store_id,
+                'to_store_name' => optional($requisition->toStore)->store_name,
+                'requester_name' => $requisition->requester
+                    ? trim($requisition->requester->surname . ' ' . $requisition->requester->firstname . ($requisition->requester->othername ? ' ' . $requisition->requester->othername : ''))
+                    : null,
+                'status' => $requisition->status,
+                'request_notes' => $requisition->request_notes,
+            ],
+            'items' => $items->map(function ($i) use ($destStorePriceMap) {
+                $pid = $i['product']->id;
+                $globalPrice = round((float) ($i['product']->price?->current_sale_price ?? 0), 2);
+                $hasDestOverride = array_key_exists($pid, $destStorePriceMap);
+                $destPrice = $hasDestOverride ? round((float) $destStorePriceMap[$pid], 2) : $globalPrice;
+
+                return [
+                    'id' => $i['item_id'],
+                    'product_id' => $pid,
+                    'product_name' => $i['product']->product_name,
+                    'product_code' => $i['product']->product_code,
+                    'base_unit_name' => $i['product']->base_unit_name ?? 'units',
+                    'allow_decimal_qty' => (bool) $i['product']->allow_decimal_qty,
+                    'global_sale_price' => $globalPrice,
+                    'dest_sale_price' => $destPrice,
+                    'has_dest_store_price' => $hasDestOverride,
+                    'requested_qty' => $i['requested_qty'],
+                    'approved_qty' => $i['approved_qty'],
+                    'fulfilled_qty' => $i['fulfilled_qty'],
+                    'remaining_qty' => $i['remaining_qty'],
+                    'available_stock' => $i['available_stock'],
+                    'available_batches' => collect($i['batches'])->map(fn ($b) => [
+                        'id' => $b['id'],
+                        'batch_name' => $b['batch_name'] ?? null,
+                        'batch_number' => $b['batch_number'],
+                        'current_qty' => $b['current_qty'],
+                        'expiry_date' => $b['expiry_date'],
+                        'cost_price' => $b['cost_price'] ?? null,
+                    ]),
+                    'packaging' => $i['product']->packagings->map(fn ($p) => [
+                        'id' => $p->id,
+                        'name' => $p->name,
+                        'base_unit_qty' => $p->base_unit_qty,
+                        'is_default_dispense' => (bool) $p->is_default_dispense,
+                    ]),
+                ];
+            }),
         ]);
     }
 

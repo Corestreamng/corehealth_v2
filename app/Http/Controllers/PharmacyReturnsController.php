@@ -56,7 +56,7 @@ class PharmacyReturnsController extends Controller
     public function searchDispensedItems(Request $request)
     {
         $query = ProductRequest::with([
-            'product',
+            'product.packagings',
             'patient.user',
             'patient.hmo',
             'productOrServiceRequest.staff',
@@ -144,6 +144,14 @@ class PharmacyReturnsController extends Controller
                 $storeId = $item->dispensed_from_store_id ?? '';
 
                 $dateStr = $item->dispense_date ? (is_string($item->dispense_date) ? Carbon::parse($item->dispense_date)->format('Y-m-d H:i:s') : $item->dispense_date->format('Y-m-d H:i:s')) : '';
+                $baseUnit = htmlspecialchars(optional($item->product)->base_unit_name ?: 'unit', ENT_QUOTES);
+                $pkgsJson = htmlspecialchars(json_encode(
+                    optional($item->product)->packagings?->sortBy('level')->map(fn ($p) => [
+                        'id' => $p->id,
+                        'name' => $p->name,
+                        'base_unit_qty' => (float) $p->base_unit_qty,
+                    ])->values() ?? []
+                ), ENT_QUOTES);
 
                 return "<input type='checkbox' class='dispensed-item-checkbox form-check-input position-static m-0' 
                     value='{$item->id}' 
@@ -153,6 +161,8 @@ class PharmacyReturnsController extends Controller
                     data-qty='{$remainingQty}' 
                     data-dispensed-qty='{$dispensedQty}' 
                     data-already-returned='{$alreadyReturned}' 
+                    data-base-unit='{$baseUnit}' 
+                    data-packagings='{$pkgsJson}' 
                     data-amount='{$remainingAmount}' 
                     data-store='{$store}' 
                     data-store-id='{$storeId}' 
@@ -293,6 +303,14 @@ class PharmacyReturnsController extends Controller
                 $html .= "<span class='fw-bold text-success' style='font-size: 0.95rem;'>₦{$fmtRemainingAmount}</span>";
                 $html .= "</div>";
                 $html .= "<div class='text-muted mb-2' style='font-size: 0.74rem;'>{$splitText}</div>";
+                $baseUnit = htmlspecialchars(optional($item->product)->base_unit_name ?: 'unit', ENT_QUOTES);
+                $pkgsJson = htmlspecialchars(json_encode(
+                    optional($item->product)->packagings?->sortBy('level')->map(fn ($p) => [
+                        'id' => $p->id,
+                        'name' => $p->name,
+                        'base_unit_qty' => (float) $p->base_unit_qty,
+                    ])->values() ?? []
+                ), ENT_QUOTES);
                 $html .= "<button class='btn btn-xs btn-outline-primary return-item-select w-100 py-1' 
                     data-id='{$item->id}' 
                     data-product='{$prod}' 
@@ -300,6 +318,8 @@ class PharmacyReturnsController extends Controller
                     data-qty='{$remainingQty}' 
                     data-dispensed-qty='{$dispensedQty}' 
                     data-already-returned='{$alreadyReturned}' 
+                    data-base-unit='{$baseUnit}' 
+                    data-packagings='{$pkgsJson}' 
                     data-amount='{$remainingAmount}' 
                     data-store='{$store}' 
                     data-store-id='{$storeId}' 

@@ -1518,9 +1518,10 @@ body.has-workbench .patient-header[style*="display:none"] {
 body.is-workbench .patient-header-top,
 body.has-workbench .patient-header-top {
     display: flex !important;
+    flex-wrap: wrap !important;
     align-items: center !important;
     justify-content: space-between !important;
-    gap: 12px !important;
+    gap: 8px 12px !important;
 }
 
 body.is-workbench .patient-avatar-circle,
@@ -1877,6 +1878,21 @@ body.has-workbench .queue-view-header h4 {
     display: flex !important;
     align-items: center !important;
     gap: 6px !important;
+}
+
+/* Defensive contrast for any light-styled buttons inside light queue-view-headers */
+body.is-workbench .queue-view-header .btn-outline-light,
+body.has-workbench .queue-view-header .btn-outline-light {
+    color: #1e293b !important;
+    background-color: #ffffff !important;
+    border-color: #cbd5e1 !important;
+}
+
+body.is-workbench .queue-view-header .btn-outline-light:hover,
+body.has-workbench .queue-view-header .btn-outline-light:hover {
+    color: #0f172a !important;
+    background-color: #e2e8f0 !important;
+    border-color: #94a3b8 !important;
 }
 
 /* Universal High-Visibility Close Button for All Queue & Reports Panes */

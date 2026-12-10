@@ -520,6 +520,11 @@ $(document).on('change', '.dispensed-item-checkbox', function() {
 
 // Helper to extract item metadata from checkbox or select button data attributes
 function extractItemDataFromElement($el) {
+    var pkgs = [];
+    try {
+        var rawPkgs = $el.attr('data-packagings');
+        if (rawPkgs) pkgs = JSON.parse(rawPkgs);
+    } catch (e) {}
     return {
         id: $el.data('id'),
         product: $el.data('product') || 'Unknown Product',
@@ -527,6 +532,8 @@ function extractItemDataFromElement($el) {
         qty: parseFloat($el.data('qty')) || 1,
         dispensed_qty: parseFloat($el.data('dispensed-qty')) || parseFloat($el.data('qty')) || 1,
         already_returned: parseFloat($el.data('already-returned')) || 0,
+        base_unit: $el.attr('data-base-unit') || 'unit',
+        packagings: Array.isArray(pkgs) ? pkgs : [],
         amount: parseFloat($el.data('amount')) || 0,
         store: $el.data('store') || 'Unknown Store',
         store_id: $el.data('store-id') || null,
@@ -536,6 +543,22 @@ function extractItemDataFromElement($el) {
         claims: parseFloat($el.data('claims')) || 0,
         date: $el.data('date') || ''
     };
+}
+
+function formatQtyWithPackagings(qty, baseUnit, packagings) {
+    var q = parseFloat(qty) || 0;
+    var bu = baseUnit || 'unit';
+    var baseStr = q + ' ' + bu + (q === 1 ? '' : 's');
+    if (!Array.isArray(packagings) || !packagings.length) return baseStr;
+    var parts = [];
+    packagings.slice().sort(function(a, b) { return (b.base_unit_qty || 1) - (a.base_unit_qty || 1); }).forEach(function(p) {
+        var f = parseFloat(p.base_unit_qty) || 1;
+        if (f > 1 && q >= f) {
+            var whole = Math.floor((q / f) * 100) / 100;
+            parts.push(whole + ' ' + p.name);
+        }
+    });
+    return parts.length ? (baseStr + ' (' + parts[0] + ')') : baseStr;
 }
 
 // Single Item Select Action Button (Add to selection and open configuration)
@@ -648,14 +671,28 @@ function renderMultiReturnTable() {
             ? `<span class="badge badge-info ms-1">HMO Split</span>` 
             : '';
 
+        var bu = item.base_unit || 'unit';
+        var remFormatted = formatQtyWithPackagings(item.qty, bu, item.packagings);
+        var dispFormatted = formatQtyWithPackagings(item.dispensed_qty, bu, item.packagings);
         var qtySubtitle = item.already_returned > 0
-            ? `Remaining Returnable: <strong class="text-primary">${item.qty}</strong> of ${item.dispensed_qty} units <span class="badge badge-soft-warning ms-1">${item.already_returned} returned</span>`
-            : `Dispensed: <strong class="text-primary">${item.qty}</strong> units`;
+            ? `Remaining Returnable: <strong class="text-primary">${remFormatted}</strong> of ${dispFormatted} <span class="badge badge-soft-warning ms-1">${item.already_returned} returned</span>`
+            : `Dispensed: <strong class="text-primary">${remFormatted}</strong>`;
+
+        var unitOpts = `<option value="1" data-name="${bu}">${bu} (base)</option>`;
+        if (Array.isArray(item.packagings)) {
+            item.packagings.forEach(function(p) {
+                var f = parseFloat(p.base_unit_qty) || 1;
+                if (f > 1) {
+                    unitOpts += `<option value="${f}" data-name="${p.name}">${p.name} (${f} ${bu})</option>`;
+                }
+            });
+        }
 
         html += `
         <tr class="return-item-row" data-id="${id}" 
             data-amount="${item.amount}" 
             data-original-qty="${item.qty}" 
+            data-base-unit="${bu}"
             data-payable="${item.payable}" 
             data-claims="${item.claims}">
             <td>
@@ -670,14 +707,12 @@ function renderMultiReturnTable() {
             </td>
             <td>
                 <div class="input-group input-group-sm">
-                    <input type="number" class="form-control item-return-qty" 
-                        name="items[${id}][qty_returned]" 
-                        value="${item.qty}" 
-                        min="0.01" 
-                        max="${item.qty}" 
-                        step="0.01" required>
+                    <input type="number" class="form-control item-return-pkg-qty" 
+                        value="${item.qty}" min="0.01" max="${item.qty}" step="0.01">
+                    <select class="form-control item-return-unit" style="max-width: 110px;">${unitOpts}</select>
                 </div>
-                <small class="text-muted d-block mt-1">Max: <strong>${item.qty}</strong></small>
+                <input type="hidden" class="item-return-qty" name="items[${id}][qty_returned]" value="${item.qty}">
+                <small class="text-primary d-block mt-1 item-return-base-hint">= <strong>${item.qty} ${bu}</strong> (Max: ${item.qty})</small>
             </td>
             <td>
                 <select class="form-control form-control-sm item-return-condition" name="items[${id}][return_condition]" required>
@@ -713,7 +748,7 @@ function renderMultiReturnTable() {
 }
 
 // Update Single Row and Overall Multi-Return Financial Calculations
-$(document).on('input change', '.item-return-qty, .item-return-condition', function() {
+$(document).on('input change', '.item-return-pkg-qty, .item-return-unit, .item-return-qty, .item-return-condition', function() {
     var $row = $(this).closest('.return-item-row');
     updateItemRowCalculation($row);
     updateMultiReturnSummary();
@@ -721,15 +756,23 @@ $(document).on('input change', '.item-return-qty, .item-return-condition', funct
 
 function updateItemRowCalculation($row) {
     var originalQty = parseFloat($row.data('original-qty')) || 1;
+    var bu = $row.data('base-unit') || 'unit';
     var totalAmount = parseFloat($row.data('amount')) || 0;
     var payable = parseFloat($row.data('payable')) || 0;
     var claims = parseFloat($row.data('claims')) || 0;
 
-    var returnQty = parseFloat($row.find('.item-return-qty').val()) || 0;
+    var factor = parseFloat($row.find('.item-return-unit').val()) || 1;
+    var maxPkg = Math.round((originalQty / factor) * 100) / 100;
+    $row.find('.item-return-pkg-qty').attr('max', maxPkg);
+
+    var enteredPkg = parseFloat($row.find('.item-return-pkg-qty').val()) || 0;
+    var returnQty = Math.round(enteredPkg * factor * 100) / 100;
     if (returnQty > originalQty) {
         returnQty = originalQty;
-        $row.find('.item-return-qty').val(originalQty);
+        $row.find('.item-return-pkg-qty').val(maxPkg);
     }
+    $row.find('.item-return-qty').val(returnQty);
+    $row.find('.item-return-base-hint').html('= <strong>' + returnQty + ' ' + bu + '</strong> (Max: ' + originalQty + ')');
 
     var refundAmt = (totalAmount / originalQty) * returnQty;
     $row.find('.item-refund-preview').text('₦' + formatMoneyPharmacy(refundAmt));
@@ -1367,20 +1410,55 @@ $('#damage_store_id').on('change', function() {
     }
 });
 
-// Damages: Product selection → auto-fill cost, load batches
+// Damages: Product selection → auto-fill cost, packagings, load batches
+var damagePkgState = { baseUnit: 'unit', packagings: [] };
+
+function syncDamagePkgQty() {
+    var entered = parseFloat($('#damage_pkg_qty_input').val()) || 0;
+    var $opt = $('#damage_pkg_unit option:selected');
+    var factor = parseFloat($opt.data('factor') || $opt.attr('data-factor')) || 1;
+    var baseQty = Math.round(entered * factor * 100) / 100;
+    $('#damage_qty').val(baseQty > 0 ? baseQty : '');
+    if (entered > 0) {
+        $('#damage_pkg_hint').html('= <strong>' + baseQty + ' ' + damagePkgState.baseUnit + '</strong>' + (factor > 1 ? ' (' + entered + ' × ' + factor + ')' : ''));
+    } else {
+        $('#damage_pkg_hint').text('');
+    }
+    recalcDamageTotal();
+}
+
+$('#damage_pkg_qty_input, #damage_pkg_unit').on('input change', syncDamagePkgQty);
+
 $('#damage_product_id').on('select2:select', function(e) {
     var data = e.params.data;
     var productId = data.id;
     var storeId = $('#damage_store_id').val();
     var productCost = parseFloat(data.unit_cost) || 0;
     var productQty = parseFloat(data.current_quantity) || 0;
+    damagePkgState.baseUnit = data.base_unit_name || 'unit';
+    damagePkgState.packagings = Array.isArray(data.packagings) ? data.packagings : [];
+
+    var unitSel = document.getElementById('damage_pkg_unit');
+    if (unitSel) {
+        var optsHtml = '<option value="" data-factor="1">' + damagePkgState.baseUnit + ' (base)</option>';
+        damagePkgState.packagings.forEach(function(p) {
+            var f = parseFloat(p.base_unit_qty) || 1;
+            if (f > 1) {
+                optsHtml += '<option value="' + p.id + '" data-factor="' + f + '">' + p.name + ' (' + f + ' ' + damagePkgState.baseUnit + ')</option>';
+            }
+        });
+        unitSel.innerHTML = optsHtml;
+    }
+    if (window.PackagingPriceHelper) {
+        $('#damage_pkg_levels').html(window.PackagingPriceHelper.buildLevelsSummaryHtml(damagePkgState.baseUnit, damagePkgState.packagings));
+    }
 
     // Set product-level cost as default (batch will override if selected)
     if (productCost> 0) {
         $('#damage_unit_cost').val(productCost.toFixed(2));
-        recalcDamageTotal();
+        syncDamagePkgQty();
     }
-    $('#damage_available_stock').val(productQty || '-');
+    $('#damage_available_stock').val(productQty ? formatQtyWithPackagings(productQty, damagePkgState.baseUnit, damagePkgState.packagings) : '-');
 
     // Load batches for this product
     $('#damage_batch_id').html('<option value="">-- Loading... --</option>').prop('disabled', true);
@@ -1403,6 +1481,11 @@ $('#damage_product_id').on('select2:select', function(e) {
 $('#damage_product_id').on('select2:clear', function() {
     $('#damage_batch_id').html('<option value="">-- Select product first --</option>').prop('disabled', true).trigger('change.select2');
     $('#damage_available_stock').val('-');
+    $('#damage_pkg_levels').empty();
+    $('#damage_pkg_unit').html('<option value="" data-factor="1">unit</option>');
+    $('#damage_pkg_qty_input').val('');
+    $('#damage_qty').val('');
+    $('#damage_pkg_hint').text('');
     $('#damage_unit_cost').val('');
     $('#damage_total_display').val('₦0.00');
     $('#damage-je-preview').hide();
@@ -1414,7 +1497,7 @@ $('#damage_batch_id').on('change', function() {
     var cost = parseFloat($opt.data('cost')) || 0;
     var qty = parseFloat($opt.data('qty')) || 0;
     if (cost> 0) $('#damage_unit_cost').val(cost.toFixed(2));
-    if (qty> 0) $('#damage_available_stock').val(qty);
+    if (qty> 0) $('#damage_available_stock').val(formatQtyWithPackagings(qty, damagePkgState.baseUnit, damagePkgState.packagings));
     recalcDamageTotal();
     updateDamageJEPreview();
 });

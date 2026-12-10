@@ -1227,6 +1227,68 @@
                                 </div>
                                 <input type="hidden" name="items[{{ $item->id }}][requisition_item_id]" value="{{ $item->id }}">
                                 <input type="hidden" name="items[{{ $item->id }}][product_id]" value="{{ $item->product_id }}">
+                                @php
+                                    $itemGlobalPrice = (float) ($item->product?->price?->current_sale_price ?? 0);
+                                    $itemHasDestOverride = isset($destStorePriceMap) && array_key_exists($item->product_id, $destStorePriceMap);
+                                    $itemDestPrice = $itemHasDestOverride ? (float) $destStorePriceMap[$item->product_id] : $itemGlobalPrice;
+                                @endphp
+                                <div class="d-flex flex-wrap align-items-center justify-content-between bg-white border rounded px-3 py-2 mb-2" style="gap: 8px;">
+                                    <div class="small">
+                                        <span class="text-muted">Global Sale Price:</span>
+                                        <strong>&#8358;{{ number_format($itemGlobalPrice, 2) }}</strong>
+                                        <span class="text-muted mx-1">/ {{ $item->product->base_unit_name ?? 'unit' }}</span>
+                                        <span class="badge {{ $itemHasDestOverride ? 'badge-info' : 'badge-light border text-muted' }} ml-1">
+                                            {{ $itemHasDestOverride ? 'Store Override Active' : 'Using Global Default' }}
+                                        </span>
+                                    </div>
+                                    <div class="d-flex flex-wrap align-items-start" style="gap: 6px;">
+                                        <label class="small font-weight-bold mb-0 text-nowrap mt-1" for="dest-price-{{ $item->product_id }}">
+                                            {{ $requisition->toStore->store_name ?? 'Destination' }} Price (&#8358;):
+                                        </label>
+                                        @php
+                                            $baseUnit = $item->product->base_unit_name ?? 'unit';
+                                            $destPkgs = ($item->product?->packagings ?? collect())->sortBy('level')->values()->map(fn ($p) => [
+                                                'id' => $p->id,
+                                                'name' => $p->name,
+                                                'base_unit_qty' => (float) $p->base_unit_qty,
+                                            ])->values();
+                                        @endphp
+                                        <select class="form-control form-control-sm dest-price-unit-select"
+                                                data-target="#dest-price-{{ $item->product_id }}"
+                                                style="width: 155px;">
+                                            <option value="1" data-factor="1" data-pkg-name="{{ $baseUnit }}">{{ $baseUnit }} (Base Unit, 1)</option>
+                                            @foreach($item->product?->packagings?->sortBy('level') ?? [] as $dp)
+                                                @if((float) $dp->base_unit_qty > 1)
+                                                    <option value="{{ (float) $dp->base_unit_qty }}"
+                                                            data-factor="{{ (float) $dp->base_unit_qty }}"
+                                                            data-pkg-name="{{ $dp->name }}">
+                                                        {{ $dp->name }} ({{ (float) $dp->base_unit_qty }} {{ $baseUnit }})
+                                                    </option>
+                                                @endif
+                                            @endforeach
+                                        </select>
+                                        <div style="min-width: 135px;">
+                                            <input type="number"
+                                                   step="0.01"
+                                                   min="0"
+                                                   id="dest-price-{{ $item->product_id }}"
+                                                   name="store_sale_prices[{{ $item->product_id }}]"
+                                                   class="form-control form-control-sm dest-price-canonical-input"
+                                                   data-base-unit="{{ $baseUnit }}"
+                                                   data-packagings='@json($destPkgs)'
+                                                   style="width: 125px; font-weight: 600;"
+                                                   placeholder="{{ number_format($itemGlobalPrice, 2, '.', '') }}"
+                                                   value="{{ number_format($itemDestPrice, 2, '.', '') }}">
+                                        </div>
+                                        <button type="button"
+                                                class="btn btn-xs btn-outline-secondary reset-dest-price-btn mt-1"
+                                                data-target="#dest-price-{{ $item->product_id }}"
+                                                data-global="{{ number_format($itemGlobalPrice, 2, '.', '') }}"
+                                                title="Reset to product's global sale price">
+                                            Default
+                                        </button>
+                                    </div>
+                                </div>
 
                                 @if($availableBatches->isEmpty())
                                 <div class="alert alert-warning mb-0">
@@ -1608,6 +1670,33 @@ $(function() {
         });
         $('#total-transfer-qty').text(grandTotal);
     }
+
+    // Initialize packaging-level conversion for destination store selling prices
+    if (window.PackagingPriceHelper) {
+        $('.dest-price-canonical-input').each(function() {
+            var pkgs = [];
+            try { pkgs = JSON.parse($(this).attr('data-packagings') || '[]'); } catch (e) {}
+            window.PackagingPriceHelper.attachMirrorConverter(this, {
+                baseUnit: $(this).attr('data-base-unit') || 'Unit',
+                packagings: pkgs,
+            });
+        });
+    }
+
+    $(document).on('change', '.dest-price-unit-select', function() {
+        var target = document.querySelector($(this).data('target'));
+        if (!target || !target._pkgConverter || !window.PackagingPriceHelper) return;
+        var meta = window.PackagingPriceHelper.selectedUnitMeta(this);
+        target._pkgConverter.setUnit(meta.factor, meta.pkgName);
+    });
+
+    // Reset destination store selling price back to product global price
+    $(document).on('click', '.reset-dest-price-btn', function() {
+        var target = document.querySelector($(this).data('target'));
+        if (!target) return;
+        target.value = $(this).data('global');
+        target.dispatchEvent(new Event('pkg:sync'));
+    });
 
     // Form submission validation
     $('#fulfill-form').on('submit', function(e) {

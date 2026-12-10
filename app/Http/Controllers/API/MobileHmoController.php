@@ -86,9 +86,24 @@ class MobileHmoController extends HmoWorkbenchController
         $term = trim((string) $request->input('term', $request->input('q', '')));
         $like = '%' . addcslashes($term, '%_\\') . '%';
         if ($request->input('type') === 'product') {
-            $rows = \App\Models\Product::where('status', 1)->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('product_name', 'LIKE', $like)->orWhere('product_code', 'LIKE', $like)))->orderBy('product_name')->limit(25)->get(['id', 'product_name', 'product_code']);
+            $rows = \App\Models\Product::with(['packagings' => fn ($q) => $q->orderBy('level')])
+                ->where('status', 1)
+                ->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('product_name', 'LIKE', $like)->orWhere('product_code', 'LIKE', $like)))
+                ->orderBy('product_name')
+                ->limit(25)
+                ->get(['id', 'product_name', 'product_code', 'base_unit_name']);
 
-            return response()->json($rows->map(fn ($p) => ['id' => $p->id, 'name' => $p->product_name, 'code' => $p->product_code]));
+            return response()->json($rows->map(fn ($p) => [
+                'id' => $p->id,
+                'name' => $p->product_name,
+                'code' => $p->product_code,
+                'base_unit_name' => $p->base_unit_name ?? 'Unit',
+                'packagings' => $p->packagings->map(fn ($k) => [
+                    'id' => $k->id,
+                    'name' => $k->name,
+                    'base_unit_qty' => (float) $k->base_unit_qty,
+                ])->values(),
+            ]));
         }
         $rows = \App\Models\Service::where('status', 1)->when($term !== '', fn ($q) => $q->where(fn ($w) => $w->where('service_name', 'LIKE', $like)->orWhere('service_code', 'LIKE', $like)))->orderBy('service_name')->limit(25)->get(['id', 'service_name', 'service_code']);
 

@@ -61,17 +61,25 @@ class TariffManagementController extends Controller
                 $tariffsQuery = HmoTariff::query();
 
                 if ($type === 'product') {
-                    $product = Product::withoutGlobalScopes()->findOrFail($id);
+                    $product = Product::withoutGlobalScopes()->with('packagings')->findOrFail($id);
                     $itemName = $product->product_name;
                     $price = Price::where('product_id', $id)->first();
                     $salePrice = $price ? (float) $price->current_sale_price : 0;
                     $tariffsQuery->where('product_id', $id)->whereNull('service_id');
+                    $baseUnit = $product->base_unit_name ?? 'Unit';
+                    $packagings = $product->packagings->sortBy('level')->values()->map(fn ($p) => [
+                        'id' => $p->id,
+                        'name' => $p->name,
+                        'base_unit_qty' => (float) $p->base_unit_qty,
+                    ])->all();
                 } else {
                     $service = Service::withoutGlobalScopes()->findOrFail($id);
                     $itemName = $service->service_name;
                     $price = DB::table('service_prices')->where('service_id', $id)->first();
                     $salePrice = $price ? (float) $price->sale_price : 0;
                     $tariffsQuery->where('service_id', $id)->whereNull('product_id');
+                    $baseUnit = null;
+                    $packagings = [];
                 }
 
                 $schemes = HmoScheme::with(['hmos' => fn ($q) => $q->where('status', 1)])->where(fn ($q) => $q->whereNull('code')->orWhere('code', '!=', \App\Helpers\HmoHelper::SELF_PAY_SCHEME_CODE))->get();
@@ -134,6 +142,8 @@ class TariffManagementController extends Controller
                     'itemType' => $type,
                     'itemId' => $id,
                     'salePrice' => $salePrice,
+                    'baseUnit' => $baseUnit ?? null,
+                    'packagings' => $packagings ?? [],
                     'schemeSummary' => $schemeSummary,
                     'standaloneData' => $standaloneData,
                     'totalCount' => Hmo::where('status', 1)->count(),
@@ -176,10 +186,15 @@ class TariffManagementController extends Controller
                     ->leftJoin('prices', 'products.id', '=', 'prices.product_id')
                     ->leftJoin('product_categories', 'products.category_id', '=', 'product_categories.id')
                     ->where('products.status', 1)
-                    ->select('products.id', 'products.product_name as name', 'prices.current_sale_price as price', 'product_categories.category_name as category', 'product_categories.id as category_id')
+                    ->select('products.id', 'products.product_name as name', 'products.base_unit_name as base_unit', 'prices.current_sale_price as price', 'product_categories.category_name as category', 'product_categories.id as category_id')
                     ->orderBy('product_categories.category_name')
                     ->orderBy('products.product_name')
                     ->get();
+
+                $productPackagingsMap = \App\Models\ProductPackaging::whereIn('product_id', $products->pluck('id'))
+                    ->orderBy('level')
+                    ->get()
+                    ->groupBy('product_id');
 
                 // Get all active services with prices
                 $services = DB::table('services')
@@ -203,6 +218,7 @@ class TariffManagementController extends Controller
                     'hmoIds' => $hmoIds,
                     'products' => $products,
                     'services' => $services,
+                    'productPackagingsMap' => $productPackagingsMap,
                     'productTariffs' => $productTariffs,
                     'serviceTariffs' => $serviceTariffs,
                     'backUrl' => route('hmo-tariffs.index'),
@@ -255,7 +271,10 @@ class TariffManagementController extends Controller
         $query = HmoTariff::select([
             'id', 'hmo_id', 'product_id', 'service_id',
             'claims_amount', 'payable_amount', 'coverage_mode', 'created_at',
-        ])->with('hmo'); // Only load HMO relationship
+        ])->with([
+            'hmo',
+            'product' => fn ($q) => $q->withoutGlobalScopes()->with(['packagings' => fn ($p) => $p->orderBy('level')]),
+        ]);
 
         // Apply filters
         if ($request->filled('hmo_id')) {
@@ -332,6 +351,20 @@ class TariffManagementController extends Controller
             })
             ->addColumn('payable_amount_formatted', function ($tariff) {
                 return '₦' . number_format($tariff->payable_amount, 2);
+            })
+            ->addColumn('base_unit_name', function ($tariff) {
+                return $tariff->product_id ? ($tariff->product?->base_unit_name ?? 'Unit') : null;
+            })
+            ->addColumn('packagings', function ($tariff) {
+                if (!$tariff->product_id || !$tariff->product) {
+                    return [];
+                }
+
+                return $tariff->product->packagings->map(fn ($p) => [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'base_unit_qty' => (float) $p->base_unit_qty,
+                ])->values()->all();
             })
             ->addColumn('actions', function ($tariff) {
                 return '

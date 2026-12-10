@@ -13,6 +13,14 @@
             </h2>
             <p class="text-muted small">
                 Base Hospital Price: <span class="font-weight-bold text-dark">&#8358;{{ number_format($salePrice, 2) }}</span>
+                @if(!empty($baseUnit))
+                    <span class="badge badge-primary ml-1">Base Unit: {{ $baseUnit }}</span>
+                    @foreach($packagings ?? [] as $pkg)
+                        @if(($pkg['base_unit_qty'] ?? 1) > 1)
+                            <span class="badge badge-light border text-dark ml-1">1 {{ $pkg['name'] }} = {{ $pkg['base_unit_qty'] }} {{ $baseUnit }}</span>
+                        @endif
+                    @endforeach
+                @endif
                 <span class="mx-2 text-gray-300">|</span>
                 Auditing: <span class="font-weight-bold text-dark">{{ $totalCount }} HMO Entities</span>
             </p>
@@ -57,9 +65,24 @@
                     </div>
                 </div>
 
-                <div class="badge badge-soft-secondary px-3 py-2" style="font-size: 0.85rem;">
+                <div class="badge badge-soft-secondary px-3 py-2 mr-2" style="font-size: 0.85rem;">
                     Total: <span class="font-weight-bold">{{ $totalCount }}</span> HMOs
                 </div>
+                @if($itemType === 'product' && !empty($baseUnit))
+                    <div class="bg-white border rounded-pill px-3 py-1 shadow-sm d-flex align-items-center">
+                        <span class="small font-weight-bold text-muted mr-2 text-nowrap">Rate Unit:</span>
+                        <select id="tariffRateUnitSelect" class="form-control form-control-sm border-0 p-0 font-weight-bold" style="width:auto; background:transparent;">
+                            <option value="1" data-factor="1" data-pkg-name="{{ $baseUnit }}">{{ $baseUnit }} (Base, 1)</option>
+                            @foreach($packagings ?? [] as $pkg)
+                                @if(($pkg['base_unit_qty'] ?? 1) > 1)
+                                    <option value="{{ $pkg['base_unit_qty'] }}" data-factor="{{ $pkg['base_unit_qty'] }}" data-pkg-name="{{ $pkg['name'] }}">
+                                        {{ $pkg['name'] }} ({{ $pkg['base_unit_qty'] }} {{ $baseUnit }})
+                                    </option>
+                                @endif
+                            @endforeach
+                        </select>
+                    </div>
+                @endif
             </div>
             <div id="saveAllContainer" class="d-none animate-slide-in">
                 <div class="d-flex align-items-center">
@@ -244,10 +267,10 @@
 
 @if(isset($salePrice))
     @if(request()->ajax())
-        @include('admin.partials.hmo-tariff-scripts', ['salePrice' => $salePrice, 'itemType' => $itemType, 'itemId' => $itemId])
+        @include('admin.partials.hmo-tariff-scripts', ['salePrice' => $salePrice, 'itemType' => $itemType, 'itemId' => $itemId, 'baseUnit' => $baseUnit ?? 'Unit'])
     @else
         @push('scripts')
-            @include('admin.partials.hmo-tariff-scripts', ['salePrice' => $salePrice, 'itemType' => $itemType, 'itemId' => $itemId])
+            @include('admin.partials.hmo-tariff-scripts', ['salePrice' => $salePrice, 'itemType' => $itemType, 'itemId' => $itemId, 'baseUnit' => $baseUnit ?? 'Unit'])
         @endpush
     @endif
 @endif

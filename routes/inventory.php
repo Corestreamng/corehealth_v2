@@ -7,6 +7,7 @@ use App\Http\Controllers\PurchaseOrderReturnController;
 use App\Http\Controllers\StockUtilizationController;
 use App\Http\Controllers\StoreDamagesController;
 use App\Http\Controllers\StoreGovernanceController;
+use App\Http\Controllers\StoreProductPriceController;
 use App\Http\Controllers\StoreRequisitionController;
 use App\Http\Controllers\StoreRequisitionReturnController;
 use App\Http\Controllers\StoreWorkbenchController;
@@ -254,6 +255,13 @@ Route::middleware(['auth'])->prefix('inventory')->name('inventory.')->group(func
         // Reports
         Route::get('/reports/summary', [ExpenseController::class, 'summaryReport'])->name('summary-report');
     });
+
+    // ===== PER-STORE PRODUCT SELLING PRICES =====
+    Route::get('/store-product-prices/product/{product}', [StoreProductPriceController::class, 'indexForProduct'])
+        ->whereNumber('product')
+        ->name('store-prices.product');
+    Route::post('/store-product-prices/upsert', [StoreProductPriceController::class, 'upsert'])
+        ->name('store-prices.upsert');
 });
 
 // ===== PHARMACY WORKBENCH BATCH ROUTES =====

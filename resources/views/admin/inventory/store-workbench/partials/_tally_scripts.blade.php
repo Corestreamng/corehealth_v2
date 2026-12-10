@@ -23,6 +23,7 @@
         'inventory.store-workbench.batch.return' => route('inventory.store-workbench.batch.return', ['batch' => ':id']),
         'inventory.store-workbench.adjustment.void' => route('inventory.store-workbench.adjustment.void', ['transaction' => ':id']),
         'inventory.store-workbench.journal-preview' => route('inventory.store-workbench.journal-preview'),
+        'inventory.store-prices.upsert' => route('inventory.store-prices.upsert'),
     ];
 @endphp
 @section('scripts')

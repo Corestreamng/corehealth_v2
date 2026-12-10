@@ -189,6 +189,31 @@ CREATE TABLE `purchase_orders` (
 
 ---
 
+### `store_product_prices`
+Stores optional per-store selling prices (per base unit) keyed uniquely by `(product_id, store_id)`. When no active override exists for a store, `Product::resolveSalePrice(?int $storeId)` falls back automatically to `prices.current_sale_price`. Audited via `OwenIt\Auditing\Auditable` (`App\Models\StoreProductPrice`).
+```sql
+CREATE TABLE `store_product_prices` (
+  `id` bigint unsigned NOT NULL AUTO_INCREMENT,
+  `product_id` bigint unsigned NOT NULL,
+  `store_id` bigint unsigned NOT NULL,
+  `sale_price` decimal(15,2) NOT NULL,
+  `max_discount` decimal(15,2) DEFAULT NULL,
+  `is_active` tinyint(1) NOT NULL DEFAULT 1,
+  `notes` varchar(255) DEFAULT NULL,
+  `updated_by` bigint unsigned DEFAULT NULL,
+  `created_at` timestamp NULL DEFAULT NULL,
+  `updated_at` timestamp NULL DEFAULT NULL,
+  PRIMARY KEY (`id`),
+  UNIQUE KEY `uq_store_product_price` (`product_id`, `store_id`),
+  KEY `idx_store_product_prices_store_active` (`store_id`, `is_active`),
+  FOREIGN KEY (`product_id`) REFERENCES `products` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`store_id`) REFERENCES `stores` (`id`) ON DELETE CASCADE,
+  FOREIGN KEY (`updated_by`) REFERENCES `users` (`id`) ON DELETE SET NULL
+) ENGINE=InnoDB DEFAULT CHARSET=utf8mb4 COLLATE=utf8mb4_unicode_ci;
+```
+
+---
+
 ## Developer Reference
 👉 **[Read Store User Guide](/user-guides/workbenches/inventory)**  
 👉 **[Read Store API Contracts & Route Specifications](/developer/workbenches/inventory/api-contracts)**

@@ -820,6 +820,10 @@ $hosColor = appsettings('hos_color') ?? '#0066cc';
             <span class="chip-label">Products</span>
             <span class="chip-value" id="sum-products">—</span>
         </div>
+        <div class="summary-chip count" id="sum-sale-price-chip" style="display:none;">
+            <span class="chip-label">Store Selling Price</span>
+            <span class="chip-value" id="sum-sale-price" style="font-size:0.95rem;">—</span>
+        </div>
     </div>
 
     {{-- ═══════════════ PRODUCT CHIPS (store axis) ═══════════════ --}}
@@ -1455,26 +1459,42 @@ $hosColor = appsettings('hos_color') ?? '#0066cc';
 <div class="modal fade" id="modal-fulfill-req" tabindex="-1" role="dialog">
     <div class="modal-dialog modal-xl" role="document">
         <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title"><i class="mdi mdi-check-circle-outline mr-2"
-                        style="color:#10b981;"></i>Fulfil Requisition <span id="fulfill-req-number"
-                        class="text-muted"></span></h5>
-                <button type="button" data-bs-dismiss="modal" class="btn- btn-close" aria-label="Close"></button>
+            <div class="modal-header align-items-center">
+                <div>
+                    <h5 class="modal-title mb-0"><i class="mdi mdi-truck-delivery mr-2"
+                            style="color:#10b981;"></i>Fulfil Requisition <span id="fulfill-req-number"
+                            class="text-muted"></span></h5>
+                    <small class="text-muted" id="fulfill-req-route-sub"></small>
+                </div>
+                <div class="d-flex align-items-center" style="gap: 8px;">
+                    <a href="#" id="fulfill-full-page-link" target="_blank" class="btn btn-outline-secondary btn-sm d-none">
+                        <i class="mdi mdi-open-in-new mr-1"></i>Classic View
+                    </a>
+                    <button type="button" data-bs-dismiss="modal" class="btn-close" aria-label="Close"></button>
+                </div>
             </div>
             <form id="form-fulfill-req">
                 @csrf
                 <input type="hidden" id="fulfill-req-id" name="_req_id">
-                <div class="modal-body" id="fulfill-modal-body">
+                <div class="modal-body" id="fulfill-modal-body" style="max-height: 70vh; overflow-y: auto;">
                     <div class="text-center py-4">
                         <div class="spinner-border text-primary" role="status"></div>
                         <p class="mt-2 text-muted">Loading requisition details…</p>
                     </div>
                 </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-success" id="btn-submit-fulfill">
-                        <i class="mdi mdi-check mr-1"></i>Submit Fulfillment
-                    </button>
+                <div class="modal-footer justify-content-between bg-light">
+                    <div class="d-flex align-items-center" style="gap: 10px;">
+                        <button type="button" class="btn btn-outline-info btn-sm d-none" id="btn-tally-auto-all-fifo">
+                            <i class="mdi mdi-auto-fix mr-1"></i>Auto-Fill All (FIFO)
+                        </button>
+                        <span class="small text-muted">Total units to transfer: <strong class="text-primary h6 mb-0" id="tally-fulfill-grand-total">0</strong></span>
+                    </div>
+                    <div>
+                        <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
+                        <button type="submit" class="btn btn-success" id="btn-submit-fulfill">
+                            <i class="mdi mdi-truck-delivery mr-1"></i>Process Transfer
+                        </button>
+                    </div>
                 </div>
             </form>
         </div>

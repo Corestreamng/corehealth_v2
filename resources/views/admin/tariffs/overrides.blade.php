@@ -232,6 +232,10 @@
                                                 </div>
                                             </div>
                                             <small class="text-muted d-block mt-2" id="amount_hint">If 20%, patient pays 20% and HMO pays 80%.</small>
+                                            <div id="override_pkg_wrap" class="mt-2" style="display:none;">
+                                                <label class="font-weight-bold text-dark small mb-1" for="override_pkg_unit">Fixed Price Packaging Unit</label>
+                                                <select id="override_pkg_unit" class="form-control form-control-sm"></select>
+                                            </div>
                                         </div>
                                     </div>
                                     <div class="row mt-3 pt-3 border-top">
@@ -486,7 +490,38 @@
         $('#amount').on('input', updateLivePreview);
         $('#context_id, #coverage_mode').change(updateLivePreview);
 
+        var overridePkgConv = null;
+        if (window.PackagingPriceHelper) {
+            overridePkgConv = window.PackagingPriceHelper.attachMirrorConverter(document.getElementById('amount'), { baseUnit: 'Unit', packagings: [] });
+        }
+
+        function refreshOverridePkgUnit() {
+            var tType = $('#target_type').val();
+            var tId = $('#target_id').val();
+            var oType = $('#override_type').val();
+            if (tType === 'product' && oType === 'fixed' && tId && window.PackagingPriceHelper) {
+                var url = '{{ route("products.packagings", ["product" => "__ID__"]) }}'.replace('__ID__', tId);
+                window.PackagingPriceHelper.fetchPackagings(url).then(function(res) {
+                    var bu = res.base_unit_name || 'Unit';
+                    var pkgs = res.packagings || [];
+                    window.PackagingPriceHelper.populateSelect($('#override_pkg_unit'), bu, pkgs);
+                    $('#override_pkg_wrap').show();
+                    if (overridePkgConv) { overridePkgConv.updateLevels(bu, pkgs); overridePkgConv.setUnit(1, bu); }
+                });
+            } else {
+                $('#override_pkg_wrap').hide();
+                if (overridePkgConv) overridePkgConv.setUnit(1, 'Unit');
+            }
+        }
+
+        $('#override_pkg_unit').on('change', function() {
+            if (!overridePkgConv || !window.PackagingPriceHelper) return;
+            var meta = window.PackagingPriceHelper.selectedUnitMeta(this);
+            overridePkgConv.setUnit(meta.factor, meta.pkgName);
+        });
+
         $('#target_type, #target_id, #context_id').change(function() {
+            refreshOverridePkgUnit();
             var targetType = $('#target_type').val();
             var targetId = $('#target_id').val();
             var contextId = $('#context_id').val();
@@ -551,6 +586,7 @@
                 $('#amount_hint').text('Patient will pay exactly this amount regardless of base price.');
             }
             updateLivePreview();
+            refreshOverridePkgUnit();
         });
 
         $('#addOverrideForm').submit(function(e) {

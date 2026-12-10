@@ -387,68 +387,86 @@
         $('#batch_number').on('input', updateBatchNamePreview);
         updateBatchNamePreview(); // Initial call in case of old() value
 
-        // Pre-select product if provided
-        @if(isset($selectedProduct) && $selectedProduct)
-        var preselectedProduct = {
-            id: {{ $selectedProduct->id }},
-            text: '{{ $selectedProduct->product_name }} ({{ $selectedProduct->product_code }})'
-        };
-        var newOption = new Option(preselectedProduct.text, preselectedProduct.id, true, true);
-        productSelect.append(newOption).trigger('change');
-        @endif
-
         // Load packaging options when product changes
         $('#product_id').on('change', function() {
             var productId = $(this).val();
             var $pkgSelect = $('#batch_packaging');
-            $pkgSelect.html('<option value="" data-base="1">Base Unit</option>');
+            $pkgSelect.html('<option value="" data-base="1">Base Unit</option>').data('prev-factor', 1);
             $('#batch-base-equiv').hide();
+            $('#manual-batch-cost-preview').hide();
 
-            if (!productId) return;
+            if (!productId) {
+                $('#batch-base-unit-name').text('units');
+                $('#manual-cost-price-label').html('Cost Price (per base unit) <span class="text-danger">*</span>');
+                return;
+            }
 
             $.ajax({
-                url: '{{ url('/products') }}/' + productId + '/packagings',
+                url: '{{ route("products.packagings", ["product" => "__ID__"]) }}'.replace('__ID__', productId),
                 method: 'GET',
                 success: function(response) {
                     var baseUnit = response.base_unit_name || 'units';
-                    $pkgSelect.html('<option value="" data-base="1">' + baseUnit + ' (base)</option>');
+                    $pkgSelect.html('<option value="" data-base="1">' + baseUnit + ' (Base Unit, 1)</option>');
                     $('#batch-base-unit-name').text(baseUnit);
 
+                    var defaultFactor = 1;
                     if (response.packagings && response.packagings.length > 0) {
-                        var defaultFactor = 1;
                         response.packagings.forEach(function(pkg) {
                             var sel = '';
                             if (pkg.is_default_purchase) {
                                 sel = ' selected';
-                                defaultFactor = pkg.base_unit_qty;
+                                defaultFactor = parseFloat(pkg.base_unit_qty) || 1;
                             }
                             $pkgSelect.append('<option value="' + pkg.id + '" data-base="' + pkg.base_unit_qty + '"' + sel + '>' + pkg.name + ' (' + parseFloat(pkg.base_unit_qty) + ' ' + baseUnit + ')</option>');
                         });
-                        
-                        $pkgSelect.data('prev-factor', defaultFactor);
-                        
-                        // Initial scale if default is selected
-                        var costInput = $('#cost_price');
-                        if ($('#manual_is_donation').is(':checked')) {
-                            costInput.val('0.00');
-                        } else {
-                            var baseCost = parseFloat(costInput.val()) || 0;
-                            if (baseCost > 0 && defaultFactor > 1) {
-                                costInput.val(parseFloat((baseCost * defaultFactor).toFixed(4)));
-                            }
-                        }
+                    }
 
-                        updateBatchBaseEquiv();
+                    $pkgSelect.data('prev-factor', defaultFactor);
+
+                    var $costInput = $('#cost_price');
+                    var defaultBaseCost = response.price
+                        ? (parseFloat(response.price.pr_buy_price || response.price.current_sale_price || 0) || 0)
+                        : 0;
+                    if ($('#manual_is_donation').is(':checked')) {
+                        $costInput.val('0.00');
+                    } else if (!$costInput.data('user-edited') && defaultBaseCost > 0) {
+                        $costInput.val(parseFloat((defaultBaseCost * defaultFactor).toFixed(4)));
                     }
 
                     if (response.allow_decimal_qty) {
+                        $('#packaging_qty').attr('step', 'any').attr('min', '0.01');
                         $('#quantity').attr('step', 'any').attr('min', '0.01');
                     } else {
+                        $('#packaging_qty').attr('step', '1').attr('min', '1');
                         $('#quantity').attr('step', '1').attr('min', '1');
                     }
+
+                    // Trigger UI label + base unit cost preview update without double-multiplying
+                    $pkgSelect.data('prev-factor', defaultFactor);
+                    syncManualPackagingLabel(defaultFactor, baseUnit);
+                    calculateManualBatchBaseQty();
+                    updateManualBatchCostPreview();
+                    updateManualBatchGLPreview();
+                },
+                error: function() {
+                    if (typeof toastr !== 'undefined') toastr.warning('Could not load packaging levels for this product.');
                 }
             });
         });
+
+        $('#cost_price').on('input', function() {
+            $(this).data('user-edited', $(this).val().trim() !== '');
+        });
+
+        // Pre-select product if provided (after listener is attached so packagings load)
+        @if(isset($selectedProduct) && $selectedProduct)
+        var preselectedProduct = {
+            id: {{ $selectedProduct->id }},
+            text: @json($selectedProduct->product_name . ' (' . $selectedProduct->product_code . ')')
+        };
+        var newOption = new Option(preselectedProduct.text, preselectedProduct.id, true, true);
+        productSelect.append(newOption).trigger('change');
+        @endif
 
         window.calculateManualBatchBaseQty = function() {
             var pkgQty = parseFloat($('#packaging_qty').val()) || 0;
@@ -468,27 +486,32 @@
 
         window.updateBatchBaseEquiv = window.calculateManualBatchBaseQty;
 
+        function syncManualPackagingLabel(factor, baseUnitName) {
+            if ($('#manual_is_donation').is(':checked')) return;
+            var $selected = $('#batch_packaging').find(':selected');
+            var pkgText = ($selected.text() || '').trim();
+            var rawPkgName = pkgText.split('(')[0].trim();
+            var labelStr = rawPkgName || baseUnitName || 'base unit';
+            if (factor > 1) {
+                labelStr = rawPkgName + ' = ' + factor + ' ' + (baseUnitName || 'units');
+            } else if (!rawPkgName || rawPkgName === 'Base Unit') {
+                labelStr = baseUnitName || 'base unit';
+            }
+            $('#manual-cost-price-label').html('Cost Price (per ' + labelStr + ') <span class="text-danger">*</span>');
+        }
+
         function handlePackagingChange() {
             var select = $('#batch_packaging');
             var prevFactor = parseFloat(select.data('prev-factor')) || 1;
             var newFactor = parseFloat(select.find(':selected').data('base')) || 1;
-            var pkgText = select.find(':selected').text().trim() || 'packaging unit';
-            var rawPkgName = pkgText.split('(')[0].trim();
             var baseUnitName = $('#batch-base-unit-name').text() || 'units';
-            
-            var labelStr = rawPkgName;
-            if (newFactor > 1) {
-                labelStr = rawPkgName + ' ~ ' + newFactor + ' ' + baseUnitName;
-            } else if (rawPkgName === 'Base Unit' || rawPkgName === 'packaging unit') {
-                labelStr = baseUnitName;
-            }
-            
-            $('#manual-cost-price-label').html('Cost Price (per ' + labelStr + ') <span class="text-danger">*</span>');
+
+            syncManualPackagingLabel(newFactor, baseUnitName);
 
             var costInput = $('#cost_price');
             var currentCost = parseFloat(costInput.val()) || 0;
 
-            if (currentCost > 0) {
+            if (currentCost > 0 && !$('#manual_is_donation').is(':checked')) {
                 var newCost = (currentCost / prevFactor) * newFactor;
                 costInput.val(parseFloat(newCost.toFixed(4)));
             }
@@ -544,7 +567,7 @@
                 var crLabel = '2100 - Accounts Payable' + (supText ? ' (' + supText + ' sub-account)' : ' (Select Supplier)');
                 $('#manual-preview-cr-acc').text(crLabel);
                 $('#manual-preview-cr-amt').text(totalVal > 0 ? '+' + formatted : '₦0.00');
-                $('#manual-preview-explanation').text('Creates a formal accounts payable liability owed to ' + (supText || 'the supplier') + ' in General Ledger Account 2100 (the supplier's sub-account), increasing inventory asset in Account ' + invAccountCode + '.');
+                $('#manual-preview-explanation').text('Creates a formal accounts payable liability owed to ' + (supText || 'the supplier') + ' in General Ledger Account 2100 (the supplier\'s sub-account), increasing inventory asset in Account ' + invAccountCode + '.');
             } else if (acqType === 'cash') {
                 $('#manual-preview-dr-acc').text(invAccountCode + ' - ' + invAccountName);
                 $('#manual-preview-dr-amt').text(totalVal > 0 ? '+' + formatted : '₦0.00');

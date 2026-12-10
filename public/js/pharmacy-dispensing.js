@@ -847,8 +847,9 @@ function loadPatient(patientId) {
     hideAllViews();
 
     // Show patient workspace
-    $('#workspace-content').show().addClass('active');
-    $('#patient-header').addClass('active');
+    $('#empty-state').hide();
+    $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
+    $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
 
     // Show loading indicator
     $('#patient-name').html('<i class="mdi mdi-loading mdi-spin"></i> Loading...');
@@ -1179,20 +1180,18 @@ function injectUnifiedPrescPartial(patientId, patientUserId) {
                     <div class="pharm-till-row pharm-till-row-grand"><span>Bag total</span><strong id="till-grand-total">₦0.00</strong></div>
                 </div>
                 <div class="pharm-till-actions">
-                    <button type="button" class="btn btn-primary w-100" id="till-primary-cta" disabled>
+                    <button type="button" class="btn btn-primary btn-sm w-100" id="till-primary-cta" disabled>
                         <i class="mdi mdi-cash-register"></i> Select items
                     </button>
-                    <div class="d-flex gap-1 mt-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm flex-fill" id="till-print-btn" disabled onclick="tillPrintSelected()">
+                    <div class="d-flex align-items-center gap-1 mt-1">
+                        <button type="button" class="btn btn-outline-secondary btn-sm flex-fill py-1" id="till-print-btn" disabled onclick="tillPrintSelected()">
                             <i class="mdi mdi-printer"></i> Print
                         </button>
-                        <button type="button" class="btn btn-outline-danger btn-sm flex-fill" id="till-dismiss-btn" disabled onclick="tillDismissSelected()">
+                        <button type="button" class="btn btn-outline-danger btn-sm flex-fill py-1" id="till-dismiss-btn" disabled onclick="tillDismissSelected()">
                             <i class="mdi mdi-close"></i> Dismiss
                         </button>
-                    </div>
-                    <div class="pharm-till-clear-row">
                         <button type="button" class="pharm-till-clear-btn" id="till-clear-btn" onclick="clearAllSelections()" title="Remove every item from the till">
-                            <i class="mdi mdi-broom"></i> Clear bag
+                            <i class="mdi mdi-broom"></i> Clear
                         </button>
                     </div>
                 </div>
@@ -2164,10 +2163,7 @@ function layoutPharmRegister(forceRedock) {
     if (!forceRedock && !pharmTillDocked && pharmTillUserPos) {
         const left = Math.min(Math.max(8, pharmTillUserPos.left), Math.max(8, window.innerWidth - tillW - 8));
         const top = Math.min(Math.max(8, pharmTillUserPos.top), Math.max(8, window.innerHeight - 120));
-        // When minimised the panel is content-sized (compact bar); when expanded
-        // it keeps the height the user dragged it to (min 320 so the bag list
-        // never gets squeezed after dragging while minimised).
-        const height = pharmTillMinimized ? 'auto' : (Math.max(pharmTillUserPos.height || 0, 320) + 'px');
+        const maxH = pharmTillMinimized ? 'none' : ('min(80vh, calc(100vh - ' + (top + 18) + 'px))');
         $till.css({
             position: 'fixed',
             top: top,
@@ -2175,9 +2171,9 @@ function layoutPharmRegister(forceRedock) {
             right: 'auto',
             bottom: 'auto',
             width: tillW,
-            height: height,
+            height: 'auto',
             margin: 0,
-            'max-height': 'none',
+            'max-height': maxH,
             'z-index': 1080,
             boxShadow: '0 8px 30px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10)'
         });
@@ -2190,24 +2186,25 @@ function layoutPharmRegister(forceRedock) {
     pharmTillUserPos = null;
     const $tabs = $('.workspace-tabs');
     const $ws = $('.workspace-content');
-    let top = 12;
+    let top = 56;
     if ($tabs.length && $tabs.is(':visible')) {
-        top = Math.max(12, $tabs.offset().top + $tabs.outerHeight() + 8);
+        top = Math.max(56, $tabs.offset().top + $tabs.outerHeight() + 8);
     } else if ($ws.length && $ws.is(':visible')) {
-        top = Math.max(12, $ws.offset().top + 8);
+        top = Math.max(56, $ws.offset().top + 8);
     }
-    // When minimised the rail becomes a compact bar (content height instead of
-    // stretching to the bottom of the viewport).
+    const maxH = pharmTillMinimized ? 'none' : ('min(80vh, calc(100vh - ' + (top + 18) + 'px))');
+    // When minimised the rail becomes a compact bar; when expanded it grows
+    // up to 80vh (clamped to viewport) and scrolls its body while footer stays static.
     $till.css({
         position: 'fixed',
         top: top,
         right: 18,
-        bottom: pharmTillMinimized ? 'auto' : 18,
+        bottom: 'auto',
         left: 'auto',
         width: tillW,
-        height: pharmTillMinimized ? 'auto' : 'auto',
+        height: 'auto',
         margin: 0,
-        'max-height': 'none',
+        'max-height': maxH,
         'z-index': 1080,
         boxShadow: '0 8px 30px rgba(0,0,0,0.18), 0 2px 8px rgba(0,0,0,0.10)'
     });
@@ -2376,7 +2373,8 @@ $(document).on('pointermove', function(e) {
         top: top,
         right: 'auto',
         bottom: 'auto',
-        height: (pharmDragState.height || '') + 'px'
+        height: 'auto',
+        'max-height': pharmTillMinimized ? 'none' : ('min(80vh, calc(100vh - ' + (top + 18) + 'px))')
     });
     if (e.cancelable) e.preventDefault();
 });
@@ -3072,6 +3070,7 @@ function displayPatientInfo(patient) {
             <span>HMO No: ${patient.hmo_no}</span>
         </div>
         ` : ''}
+        ${typeof window.renderPatientAdmissionBadge === 'function' ? window.renderPatientAdmissionBadge(patient) : ''}
     `;
 
     $('#patient-meta').html(metaHtml);

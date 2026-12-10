@@ -7,19 +7,27 @@
         const SALE_PRICE = {{ $salePrice }};
         const ITEM_TYPE = '{{ $itemType }}';
         const ITEM_ID = {{ $itemId }};
+        const BASE_UNIT = @json($baseUnit ?? 'Unit');
+        let ACTIVE_FACTOR = 1;
+        let ACTIVE_PKG_NAME = BASE_UNIT;
         
         function updateDivergence($row) {
             const p = parseFloat($row.find('.payable-input-refined').val()) || 0;
             const c = parseFloat($row.find('.claims-input-refined').val()) || 0;
             const total = p + c;
-            const diff = total - SALE_PRICE;
+            const refScaled = SALE_PRICE * ACTIVE_FACTOR;
+            const diff = total - refScaled;
             const $indicator = $row.find('.divergence-indicator');
+            let baseNote = '';
+            if (ACTIVE_FACTOR > 1) {
+                baseNote = `<span class="badge badge-light border text-muted mr-1">Base: ₦${(p / ACTIVE_FACTOR).toFixed(2)} pat · ₦${(c / ACTIVE_FACTOR).toFixed(2)} HMO / ${BASE_UNIT}</span>`;
+            }
             if (Math.abs(diff)> 0.01) {
                 $row.addClass('diverged');
                 const sign = diff> 0 ? '+' : '';
-                $indicator.html(`<span class="badge badge-warning" title="Total: &#8358;${total.toFixed(2)}"><i class="mdi mdi-alert-circle-outline mr-1"></i>${sign}${diff.toFixed(2)}</span>`);
+                $indicator.html(`${baseNote}<span class="badge badge-warning" title="Total: &#8358;${total.toFixed(2)}"><i class="mdi mdi-alert-circle-outline mr-1"></i>${sign}${diff.toFixed(2)}</span>`);
             } else {
-                $row.removeClass('diverged'); $indicator.empty();
+                $row.removeClass('diverged'); $indicator.html(baseNote);
             }
         }
 
@@ -93,7 +101,7 @@
             const $row = $(this).closest('.hmo-row-refined');
             const val = parseFloat($(this).val()) || 0;
             if ($('#globalSyncToggle').is(':checked')) {
-                const remainder = SALE_PRICE - val;
+                const remainder = (SALE_PRICE * ACTIVE_FACTOR) - val;
                 if (remainder>= 0) $row.find('.claims-input-refined').val(remainder.toFixed(2));
             }
             updateDivergence($row); checkDirty($row);
@@ -104,7 +112,7 @@
             const $row = $(this).closest('.hmo-row-refined');
             const val = parseFloat($(this).val()) || 0;
             if ($('#globalSyncToggle').is(':checked')) {
-                const remainder = SALE_PRICE - val;
+                const remainder = (SALE_PRICE * ACTIVE_FACTOR) - val;
                 if (remainder>= 0) $row.find('.payable-input-refined').val(remainder.toFixed(2));
             }
             updateDivergence($row); checkDirty($row);
@@ -118,7 +126,7 @@
                 const $r = $(this);
                 $r.find('.' + field + '-input-refined').val(val);
                 if ($('#globalSyncToggle').is(':checked')) {
-                    const remainder = SALE_PRICE - (parseFloat(val) || 0);
+                    const remainder = (SALE_PRICE * ACTIVE_FACTOR) - (parseFloat(val) || 0);
                     if (remainder>= 0) {
                         const otherField = field === 'payable' ? 'claims' : 'payable';
                         $r.find('.' + otherField + '-input-refined').val(remainder.toFixed(2));
@@ -145,8 +153,8 @@
             const op = parseFloat($row.data('orig-payable')).toFixed(2);
             const oc = parseFloat($row.data('orig-claims')).toFixed(2);
             const ocv = $row.data('orig-coverage');
-            const cp = parseFloat($row.find('.payable-input-refined').val()).toFixed(2);
-            const cc = parseFloat($row.find('.claims-input-refined').val()).toFixed(2);
+            const cp = ((parseFloat($row.find('.payable-input-refined').val()) || 0) / ACTIVE_FACTOR).toFixed(2);
+            const cc = ((parseFloat($row.find('.claims-input-refined').val()) || 0) / ACTIVE_FACTOR).toFixed(2);
             const ccv = $row.find('.coverage-select-refined').val();
             const dirty = (op !== cp) || (oc !== cc) || (ocv !== ccv);
             $row.toggleClass('dirty', dirty);
@@ -208,7 +216,9 @@
                     const $r = $(this);
                     rows.push({
                         hmo_id: id, product_id: ITEM_TYPE === 'product' ? ITEM_ID : null, service_id: ITEM_TYPE === 'service' ? ITEM_ID : null,
-                        payable_amount: $r.find('.payable-input-refined').val(), claims_amount: $r.find('.claims-input-refined').val(), coverage_mode: $r.find('.coverage-select-refined').val()
+                        payable_amount: ((parseFloat($r.find('.payable-input-refined').val()) || 0) / ACTIVE_FACTOR).toFixed(2),
+                        claims_amount: ((parseFloat($r.find('.claims-input-refined').val()) || 0) / ACTIVE_FACTOR).toFixed(2),
+                        coverage_mode: $r.find('.coverage-select-refined').val()
                     });
                     processedHmos.add(id);
                 }
@@ -240,7 +250,7 @@
         function updateBulkPreview() {
             const hmoPct = parseFloat($('#bulkClaimsPct').val()) || 0;
             const patPct = parseFloat($('#bulkPayablePct').val()) || 0;
-            const refPrice = parseFloat($('#bulkRefPrice').val()) || SALE_PRICE;
+            const refPrice = parseFloat($('#bulkRefPrice').val()) || (SALE_PRICE * ACTIVE_FACTOR);
             
             const claims = (refPrice * (hmoPct / 100));
             const payable = (refPrice * (patPct / 100)); 
@@ -280,7 +290,7 @@
                 if (mode === 'percent') {
                     const hmoPct = parseFloat($('#bulkClaimsPct').val()) || 0;
                     const patPct = parseFloat($('#bulkPayablePct').val()) || 0;
-                    const refPrice = parseFloat($('#bulkRefPrice').val()) || SALE_PRICE;
+                    const refPrice = parseFloat($('#bulkRefPrice').val()) || (SALE_PRICE * ACTIVE_FACTOR);
                     
                     const claims = (refPrice * (hmoPct / 100)).toFixed(2);
                     const payable = (refPrice * (patPct / 100)).toFixed(2);
@@ -301,6 +311,29 @@
                 if (coverage) $row.find('.coverage-select-refined').val(coverage).trigger('change');
             });
             toastr.info('Bulk updates applied locally.');
+        });
+
+        // Rate unit switcher (converts displayed table amounts seamlessly while keeping DB payload in base units)
+        $(document).off('change', '#tariffRateUnitSelect').on('change', '#tariffRateUnitSelect', function() {
+            const opt = this.options[this.selectedIndex];
+            const prevFactor = ACTIVE_FACTOR;
+            const nextFactor = parseFloat(opt.getAttribute('data-factor') || opt.value || '1') || 1;
+            ACTIVE_FACTOR = nextFactor > 0 ? nextFactor : 1;
+            ACTIVE_PKG_NAME = opt.getAttribute('data-pkg-name') || BASE_UNIT;
+            const ratio = ACTIVE_FACTOR / prevFactor;
+
+            $('.hmo-row-refined').each(function() {
+                const $r = $(this);
+                const p = parseFloat($r.find('.payable-input-refined').val()) || 0;
+                const c = parseFloat($r.find('.claims-input-refined').val()) || 0;
+                $r.find('.payable-input-refined').val((p * ratio).toFixed(2));
+                $r.find('.claims-input-refined').val((c * ratio).toFixed(2));
+                updateDivergence($r);
+                checkDirty($r);
+            });
+            const $ref = $('#bulkRefPrice');
+            if ($ref.length) $ref.val((SALE_PRICE * ACTIVE_FACTOR).toFixed(2));
+            updateBulkPreview();
         });
 
         // Initial state

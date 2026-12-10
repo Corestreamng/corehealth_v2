@@ -50,10 +50,21 @@ Enable ward charge nurses and theatre scrub technicians to inspect physical stoc
 - Ensure active operating store indicates your clinical department (e.g. `Theatre Store` or `Medical Department Store - MED_DS`).
 
 ### 3. Console Tabs & Controls
-- **Stock Cards Tab**: Displays product cards with real-time on-hand quantities, active batch counts, unit cost, and quick filter pills (`All`, `Low Stock`, `Out of Stock`, `Expiring Soon`, `Expired`).
+- **Stock Cards Tab**: Displays product cards with real-time on-hand quantities, active batch counts, **Store Selling Price** (`Store` override vs `Global` default badge), a quick **`Price`** action to edit or reset that store's selling price, and filter pills (`All`, `Low Stock`, `Out of Stock`, `Expiring Soon`, `Expired`).
 - **Utilization & Transaction History Tab**: Chronological audit feed of all clinical consumption logs.
 - **Aggregate Summaries Tab**: High-level category rollups (Surgical Consumables, Infusions, Anaesthetic Gases).
 - **Export Controls**: Direct **`CSV Export`** and **`Print Stock`** buttons for physical ward inventory audits.
+
+### 4. Setting Per-Store Selling Prices (From My Stock, Fulfillment, or Price Settings)
+Because clinical departments often source one canonical product from **Central Store** (for example `Canular` or `Latex Gloves`) while billing patients different consumable rates in **ICU**, **Theatre**, or **Emergency**, authorized staff can set a **Store Selling Price** per base unit in four places:
+1. **My Stock (`Price` button on any card)**: Click **`Price`** on a stocked item card, enter that store's selling price per base unit, and save (or click **`Reset to Global Default`** to fall back to the product's catalog price).
+2. **During Requisition Fulfillment**: In both `/inventory/requisitions/{id}` and the **Tally Card → Fulfil Requisition** modal, review or edit the receiving store's selling price per item.
+3. **Product Price Settings (`/prices/{id}/edit`)**: Use the **Store-Specific Selling Prices** grid to configure overrides across multiple stores on one screen.
+4. **Tally Card Summary Strip**: When viewing a single product in a store, click the edit icon beside **Store Selling Price**.
+
+![My Stock Store Selling Price Modal](/images/workbenches/store-my-stock-price.jpg)
+
+![Product Price Edit Store Overrides Grid](/images/workbenches/store-price-overrides-edit.jpg)
 
 ---
 
@@ -74,7 +85,7 @@ Assign consumed high-value surgical materials to the patient's electronic hospit
 - **Batch Selection (*Required)**: Select `LOT-TRC-901` (Expiry: `31 May 2029`).
 - **Quantity Utilized (*Required)**: Enter `1 unit`.
 - **Performer / Surgeon (*Required)**: Select `Dr. Lawal Peter (Consultant Surgeon)`.
-- **Tariff Preview**: The system dynamically fetches HMO tariff pricing (`₦12,500.00` billing value vs `₦8,500.00` inventory cost price).
+- **Tariff & Store Price Preview**: For My Stock patient-billed consumables, the system automatically previews the active **Store Selling Price** (`Store Price` override or global catalog price fallback) for the selected store, even if the product's catalog type is a drug. (Medications dispensed through Pharmacy Workbench or marked **Med (Tariff + Rx)** on the Nursing Sheet continue using HMO Tariffs.)
 
 ### 4. Downstream Clinical & Billing Impact
 Click **`Confirm Utilization & Bill Patient`**:

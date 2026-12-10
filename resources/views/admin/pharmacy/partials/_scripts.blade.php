@@ -31,6 +31,7 @@ window.WORKBENCH_CONFIG = {
 };
 </script>
 <script src="{{ asset('js/workbench-helper.js') }}"></script>
+<script src="{{ versioned_asset('js/packaging-price-helper.js') }}"></script>
 @include('admin.partials.patient_search_js', ['search_context' => 'pharmacy'])
 <script src="{{ versioned_asset('js/pharmacy-dispensing.js') }}"></script>
 <script src="{{ versioned_asset('js/pharmacy-returns.js') }}"></script>

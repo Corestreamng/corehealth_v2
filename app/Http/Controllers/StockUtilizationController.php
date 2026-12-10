@@ -11,8 +11,10 @@ use App\Models\StockBatch;
 use App\Models\StockBatchTransaction;
 use App\Models\StockUtilization;
 use App\Models\Store;
+use App\Models\StoreProductPrice;
 use App\Models\StoreStock;
 use App\Models\User;
+use App\Services\ClinicalOrderBillingService;
 use App\Services\StockService;
 use App\Services\StoreContextResolver;
 use Carbon\Carbon;
@@ -60,8 +62,9 @@ class StockUtilizationController extends Controller
         $stores = Store::active()->orderBy('store_name')->get();
 
         $categories = \App\Models\ProductCategory::orderBy('category_name')->get();
+        $canEditMyStockPrices = $user?->isUnitOrDeptHead() ?? false;
 
-        return view('admin.inventory.requisitions.my-stock', compact('activeStore', 'myStores', 'stores', 'categories'));
+        return view('admin.inventory.requisitions.my-stock', compact('activeStore', 'myStores', 'stores', 'categories', 'canEditMyStockPrices'));
     }
 
     /**
@@ -155,9 +158,18 @@ class StockUtilizationController extends Controller
             ->get(['id', 'product_id', 'batch_number', 'batch_name', 'current_qty', 'expiry_date', 'source'])
             ->groupBy('product_id');
 
-        // Inject batches into each paginated item
-        $products->getCollection()->transform(function ($item) use ($batchMap) {
+        $storePriceMap = StoreProductPrice::priceMapForStore($storeId, $productIds);
+        $canEditStorePrice = $user?->isUnitOrDeptHead() ?? false;
+
+        // Inject batches and store-resolved selling price into each paginated item
+        $products->getCollection()->transform(function ($item) use ($batchMap, $storePriceMap, $canEditStorePrice) {
             $item->batches = $batchMap->get($item->product_id, collect())->values();
+            $globalPrice = (float) ($item->product?->price?->current_sale_price ?? 0);
+            $hasStorePrice = array_key_exists($item->product_id, $storePriceMap);
+            $item->global_sale_price = round($globalPrice, 2);
+            $item->effective_sale_price = round($hasStorePrice ? (float) $storePriceMap[$item->product_id] : $globalPrice, 2);
+            $item->has_store_price = $hasStorePrice;
+            $item->can_edit_store_price = $canEditStorePrice;
 
             return $item;
         });
@@ -678,7 +690,7 @@ class StockUtilizationController extends Controller
     }
 
     /**
-     * Get real-time HMO Tariff pricing preview
+     * Get real-time pricing preview for My-Stock patient utilization (store price for consumables; HMO tariff if medication mode requested).
      */
     public function getTariffPreview(Request $request)
     {
@@ -686,39 +698,50 @@ class StockUtilizationController extends Controller
             'patient_id' => 'required|exists:patients,id',
             'product_id' => 'required|exists:products,id',
             'qty' => 'required|integer|min:1',
+            'store_id' => 'nullable|integer|exists:stores,id',
+            'is_medication' => 'nullable|boolean',
         ]);
 
-        $patient = Patient::findOrFail($request->patient_id);
-        $productId = $request->product_id;
-        $qty = $request->qty;
+        $patient = Patient::with('hmo')->findOrFail($request->patient_id);
+        $productId = (int) $request->product_id;
+        $qty = (int) $request->qty;
+        $storeId = $request->filled('store_id') ? (int) $request->store_id : null;
+        $isMed = $request->boolean('is_medication', false);
 
-        try {
-            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
-                $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
-                if ($hmoData) {
-                    return response()->json([
-                        'success' => true,
-                        'hmo_name' => optional($patient->hmo)->name,
-                        'payable_amount' => $hmoData['payable_amount'] * $qty,
-                        'claims_amount' => $hmoData['claims_amount'] * $qty,
-                        'coverage_mode' => $hmoData['coverage_mode'],
-                    ]);
+        if ($isMed) {
+            try {
+                if (!HmoHelper::isPrivateHmo($patient->hmo_id)) {
+                    $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
+                    if ($hmoData) {
+                        return response()->json([
+                            'success' => true,
+                            'hmo_name' => optional($patient->hmo)->name,
+                            'payable_amount' => round($hmoData['payable_amount'] * $qty, 2),
+                            'claims_amount' => round($hmoData['claims_amount'] * $qty, 2),
+                            'coverage_mode' => $hmoData['coverage_mode'],
+                            'price_source' => 'hmo_tariff',
+                        ]);
+                    }
                 }
+            } catch (\Exception $e) {
+                Log::warning('HMO tariff preview lookup failed: ' . $e->getMessage());
             }
-        } catch (\Exception $e) {
-            Log::warning('HMO tariff preview lookup failed: ' . $e->getMessage());
         }
 
-        // Fallback to cash price
-        $product = Product::with('price')->findOrFail($productId);
-        $price = optional($product->price)->current_sale_price ?? 0;
+        $product = Product::with(['price', 'storePrices'])->findOrFail($productId);
+        $details = $product->resolvePriceDetails($storeId);
+        $storeName = $storeId ? optional(Store::find($storeId))->store_name : null;
 
         return response()->json([
             'success' => true,
-            'hmo_name' => 'Cash / None',
-            'payable_amount' => $price * $qty,
+            'hmo_name' => $details['has_store_price']
+                ? ('Store Price' . ($storeName ? " ({$storeName})" : ''))
+                : ($storeName ? "Store / Global ({$storeName})" : 'Cash / Global'),
+            'payable_amount' => round($details['sale_price'] * $qty, 2),
             'claims_amount' => 0,
-            'coverage_mode' => 'none',
+            'coverage_mode' => $details['has_store_price'] ? 'store_price' : 'none',
+            'price_source' => $details['has_store_price'] ? 'store' : 'global',
+            'unit_price' => round($details['sale_price'], 2),
         ]);
     }
 
@@ -764,39 +787,31 @@ class StockUtilizationController extends Controller
                     $patient = Patient::findOrFail($request->patient_id);
 
                     if ($request->is_billed) {
-                        // Create POSR
+                        $product = Product::with(['price', 'storePrices'])->findOrFail($productId);
+                        $isMed = $request->boolean('is_medication', false);
+
+                        // Create POSR using canonical billing pricer (store consumable price unless is_medication)
                         $billReq = new ProductOrServiceRequest();
                         $billReq->user_id = $patient->user_id;
                         $billReq->staff_user_id = $user->id;
                         $billReq->product_id = $productId;
                         $billReq->dispensed_from_store_id = $storeId;
                         $billReq->qty = $qty;
+                        $billReq->amount = $isMed
+                            ? (float) ($product->price->current_sale_price ?? 0)
+                            : $product->resolveSalePrice((int) $storeId);
                         $billReq->hmo_id = $patient->hmo_id ?? null;
 
-                        // Apply HMO Tariff
-                        $hmoData = null;
-
-                        try {
-                            if (!\App\Helpers\HmoHelper::isPrivateHmo($patient->hmo_id)) {
-                                $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
-                            }
-                        } catch (\Exception $e) {
-                            Log::warning('HMO Tariff calculation failed during utilization: ' . $e->getMessage());
-                        }
-
-                        if ($hmoData) {
-                            $billReq->payable_amount = $hmoData['payable_amount'] * $qty;
-                            $billReq->claims_amount = $hmoData['claims_amount'] * $qty;
-                            $billReq->coverage_mode = $hmoData['coverage_mode'];
-                            $billReq->validation_status = $hmoData['validation_status'] ?? 'pending';
-                        } else {
-                            $product = Product::with('price')->find($productId);
-                            $price = optional($product->price)->current_sale_price ?? 0;
-                            $billReq->payable_amount = $price * $qty;
-                            $billReq->claims_amount = 0;
-                            $billReq->coverage_mode = 'none';
-                            $billReq->validation_status = 'pending';
-                        }
+                        app(ClinicalOrderBillingService::class)->priceProduct(
+                            $billReq,
+                            $patient,
+                            $productId,
+                            $product,
+                            $qty,
+                            null,
+                            (int) $storeId,
+                            $isMed
+                        );
 
                         $billReq->save();
                         $productOrServiceRequestId = $billReq->id;

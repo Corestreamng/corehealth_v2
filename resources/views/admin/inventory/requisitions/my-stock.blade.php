@@ -328,7 +328,7 @@
         <div class="modal-content">
             <div class="modal-header">
                 <h5 class="modal-title" id="utilizationModalLabel">Record Stock Utilization</h5>
-                <button type="button" class="close" data-dismiss="modal" aria-label="Close">
+                <button type="button" class="close" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" onclick="closeModalSafe('#utilizationModal')">
                     <span aria-hidden="true">&times;</span>
                 </button>
             </div>
@@ -483,6 +483,53 @@
         </div>
     </div>
 </div>
+
+<!-- Set Store Selling Price Modal -->
+<div class="modal fade" id="storePriceModal" tabindex="-1" role="dialog" aria-labelledby="storePriceModalLabel" aria-hidden="true">
+    <div class="modal-dialog" role="document">
+        <div class="modal-content">
+            <div class="modal-header bg-dark text-white">
+                <h5 class="modal-title" id="storePriceModalLabel">
+                    <i class="mdi mdi-tag-outline mr-1"></i> Store Selling Price
+                </h5>
+                <button type="button" class="close text-white" data-dismiss="modal" data-bs-dismiss="modal" aria-label="Close" onclick="closeModalSafe('#storePriceModal')">
+                    <span aria-hidden="true">&times;</span>
+                </button>
+            </div>
+            <form id="store-price-form">
+                <div class="modal-body">
+                    <input type="hidden" id="sp-product-id">
+                    <div class="alert alert-light border py-2 mb-3">
+                        <div class="font-weight-bold text-dark" id="sp-product-name">—</div>
+                        <small class="text-muted">Store: <strong>{{ $activeStore->store_name ?? 'Current Store' }}</strong> · Global Default: <strong id="sp-global-price">₦0.00</strong> / <span id="sp-base-unit">unit</span></small>
+                        <div id="sp-packaging-levels" class="mt-1 d-flex flex-wrap" style="gap: 4px;"></div>
+                    </div>
+                    <div class="form-group mb-2">
+                        <label class="font-weight-bold small mb-1" for="sp-packaging-unit">Pricing Unit</label>
+                        <select class="form-control form-control-sm" id="sp-packaging-unit"></select>
+                    </div>
+                    <div class="form-group mb-2">
+                        <label class="font-weight-bold" id="sp-sale-price-label" for="sp-sale-price">Store Selling Price per Base Unit (&#8358;)</label>
+                        <input type="number" step="0.01" min="0" class="form-control" id="sp-sale-price" required>
+                        <div id="sp-price-preview" class="mt-2 p-2 rounded border bg-light small"></div>
+                        <small class="form-text text-muted">Used when this item is billed as a consumable or utilized for a patient from this store. Saved in base units and defaults to global product price when reset.</small>
+                    </div>
+                </div>
+                <div class="modal-footer justify-content-between">
+                    <button type="button" class="btn btn-outline-secondary btn-sm" id="sp-reset-btn">
+                        <i class="mdi mdi-restore"></i> Reset to Global Default
+                    </button>
+                    <div>
+                        <button type="button" class="btn btn-secondary btn-sm" data-dismiss="modal" data-bs-dismiss="modal" onclick="closeModalSafe('#storePriceModal')">Cancel</button>
+                        <button type="submit" class="btn btn-primary btn-sm" id="sp-save-btn">
+                            <i class="mdi mdi-content-save"></i> Save Store Price
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
 @endsection
 
 @section('scripts')
@@ -490,10 +537,37 @@
 <script>
     document.addEventListener('DOMContentLoaded', function() {
         const activeStoreId = "{{ $activeStore ? $activeStore->id : '' }}";
+        const canEditMyStockPrices = @json($canEditMyStockPrices ?? false);
         if (!activeStoreId) return;
 
         let currentPage = 1;
         let productsList = [];
+
+        function openModalSafe(sel) {
+            const el = document.querySelector(sel);
+            if (!el) return;
+            if (window.bootstrap && window.bootstrap.Modal && typeof window.bootstrap.Modal.getOrCreateInstance === 'function') {
+                window.bootstrap.Modal.getOrCreateInstance(el).show();
+            } else if (window.$ && typeof window.$(sel).modal === 'function') {
+                window.$(sel).modal('show');
+            }
+        }
+
+        function closeModalSafe(sel) {
+            const el = document.querySelector(sel);
+            if (!el) return;
+            if (window.bootstrap && window.bootstrap.Modal && typeof window.bootstrap.Modal.getInstance === 'function') {
+                const inst = window.bootstrap.Modal.getInstance(el) || window.bootstrap.Modal.getOrCreateInstance(el);
+                if (inst) inst.hide();
+            }
+            if (window.$ && typeof window.$(sel).modal === 'function') {
+                window.$(sel).modal('hide');
+            }
+            document.querySelectorAll('.modal-backdrop').forEach(b => b.remove());
+            document.body.classList.remove('modal-open');
+            document.body.style.removeProperty('padding-right');
+        }
+        window.closeModalSafe = closeModalSafe;
 
         // Trigger initial load
         loadProducts(1);
@@ -614,14 +688,28 @@
                                             <span class="text-muted small">Available Qty:</span>
                                             <span class="font-weight-bold ${item.current_quantity <= reorderThreshold ? 'text-danger' : 'text-success'}">${item.current_quantity}</span>
                                         </div>
+                                        <div class="d-flex justify-content-between align-items-center mb-2">
+                                            <span class="text-muted small">Store Selling Price:</span>
+                                            <span>
+                                                <strong>₦${formatCurrency(item.effective_sale_price ?? 0)}</strong>
+                                                <span class="badge ${item.has_store_price ? 'badge-info' : 'badge-light border text-muted'} ml-1" style="font-size:0.65rem;">
+                                                    ${item.has_store_price ? 'Store' : 'Global'}
+                                                </span>
+                                            </span>
+                                        </div>
                                         <div class="d-flex justify-content-between mb-2">
                                             <span class="text-muted small">Reorder Threshold:</span>
                                             <span>${reorderThreshold}</span>
                                         </div>
                                         ${batchesHtml}
-                                        <button class="btn btn-outline-info btn-sm btn-block record-util-btn" data-id="${item.product_id}" data-name="${p.product_name}" data-qty="${item.current_quantity}">
-                                            <i class="mdi mdi-pencil-box-outline"></i> Record Usage
-                                        </button>
+                                        <div class="d-flex" style="gap: 6px;">
+                                            <button class="btn btn-outline-info btn-sm flex-fill record-util-btn" data-id="${item.product_id}" data-name="${p.product_name}" data-qty="${item.current_quantity}">
+                                                <i class="mdi mdi-pencil-box-outline"></i> Record Usage
+                                            </button>
+                                            ${canEditMyStockPrices ? `<button class="btn btn-outline-secondary btn-sm edit-store-price-btn" data-id="${item.product_id}" data-name="${p.product_name}" data-unit="${p.base_unit_name || 'unit'}" data-store-price="${item.effective_sale_price ?? 0}" data-global-price="${item.global_sale_price ?? 0}" data-has-override="${item.has_store_price ? '1' : '0'}" title="Set selling price for this store (Unit/Dept Head)">
+                                                <i class="mdi mdi-tag-outline"></i> Price
+                                            </button>` : ''}
+                                        </div>
                                     </div>
                                 </div>
                             </div>
@@ -637,9 +725,116 @@
                         });
                     });
 
+                    document.querySelectorAll('.edit-store-price-btn').forEach(btn => {
+                        btn.addEventListener('click', function() {
+                            openStorePriceModal(this.dataset);
+                        });
+                    });
+
                     renderPagination(data);
                 });
         }
+
+        let spCurrentBaseUnit = 'unit';
+        let spCurrentLevels = [];
+        let spPrevFactor = 1;
+
+        function refreshMyStockPricePreview() {
+            const unitSel = document.getElementById('sp-packaging-unit');
+            const inp = document.getElementById('sp-sale-price');
+            const lbl = document.getElementById('sp-sale-price-label');
+            const prev = document.getElementById('sp-price-preview');
+            const helper = window.PackagingPriceHelper;
+            const meta = helper ? helper.selectedUnitMeta(unitSel) : { factor: 1, pkgName: spCurrentBaseUnit };
+            lbl.textContent = 'Store Selling Price (per ' + meta.pkgName + ') (₦)';
+            prev.innerHTML = helper
+                ? helper.buildConversionHtml(inp.value, meta.factor, meta.pkgName, spCurrentBaseUnit, spCurrentLevels)
+                : '';
+        }
+
+        function openStorePriceModal(dataset) {
+            const itemObj = productsList.find(x => String(x.product_id) === String(dataset.id));
+            const packagings = itemObj?.product?.packagings || [];
+            spCurrentBaseUnit = dataset.unit || itemObj?.product?.base_unit_name || 'unit';
+            spPrevFactor = 1;
+
+            document.getElementById('sp-product-id').value = dataset.id;
+            document.getElementById('sp-product-name').textContent = dataset.name || '';
+            document.getElementById('sp-base-unit').textContent = spCurrentBaseUnit;
+            document.getElementById('sp-global-price').textContent = '₦' + formatCurrency(dataset.globalPrice || 0);
+            document.getElementById('sp-sale-price').value = parseFloat(dataset.storePrice || dataset.globalPrice || 0).toFixed(2);
+            document.getElementById('sp-reset-btn').disabled = dataset.hasOverride !== '1';
+
+            const helper = window.PackagingPriceHelper;
+            const unitSel = document.getElementById('sp-packaging-unit');
+            if (helper) {
+                spCurrentLevels = helper.populateSelect(unitSel, spCurrentBaseUnit, packagings);
+                document.getElementById('sp-packaging-levels').innerHTML = helper.buildLevelsSummaryHtml(spCurrentBaseUnit, packagings);
+            }
+            refreshMyStockPricePreview();
+            openModalSafe('#storePriceModal');
+        }
+
+        document.getElementById('sp-packaging-unit').addEventListener('change', function() {
+            const helper = window.PackagingPriceHelper;
+            const meta = helper ? helper.selectedUnitMeta(this) : { factor: 1, pkgName: spCurrentBaseUnit };
+            const inp = document.getElementById('sp-sale-price');
+            const cur = parseFloat(inp.value);
+            if (Number.isFinite(cur) && spPrevFactor > 0) {
+                inp.value = ((cur / spPrevFactor) * meta.factor).toFixed(2);
+            }
+            spPrevFactor = meta.factor;
+            refreshMyStockPricePreview();
+        });
+        document.getElementById('sp-sale-price').addEventListener('input', refreshMyStockPricePreview);
+
+        function saveStorePrice(resetToGlobal) {
+            const productId = document.getElementById('sp-product-id').value;
+            const rawPrice = document.getElementById('sp-sale-price').value;
+            const helper = window.PackagingPriceHelper;
+            const meta = helper ? helper.selectedUnitMeta(document.getElementById('sp-packaging-unit')) : { factor: 1 };
+            const basePrice = resetToGlobal ? null : (helper ? helper.toBaseUnit(rawPrice, meta.factor).toFixed(2) : rawPrice);
+            const btn = document.getElementById('sp-save-btn');
+            btn.disabled = true;
+
+            fetch(`{{ route('inventory.store-prices.upsert') }}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-CSRF-TOKEN': '{{ csrf_token() }}'
+                },
+                body: JSON.stringify({
+                    product_id: productId,
+                    store_id: activeStoreId,
+                    sale_price: resetToGlobal ? null : basePrice,
+                    reset_to_global: !!resetToGlobal,
+                    source: 'my_stock'
+                })
+            })
+            .then(res => res.json())
+            .then(res => {
+                btn.disabled = false;
+                if (res.success) {
+                    toastr.success(res.message || 'Store selling price updated');
+                    closeModalSafe('#storePriceModal');
+                    loadProducts(currentPage);
+                } else {
+                    toastr.error(res.message || 'Could not update store price');
+                }
+            })
+            .catch(() => {
+                btn.disabled = false;
+                toastr.error('An unexpected error occurred.');
+            });
+        }
+
+        document.getElementById('store-price-form').addEventListener('submit', function(e) {
+            e.preventDefault();
+            saveStorePrice(false);
+        });
+        document.getElementById('sp-reset-btn').addEventListener('click', function() {
+            saveStorePrice(true);
+        });
 
         // Pagination builder
         function renderPagination(data) {
@@ -869,13 +1064,13 @@
                 return;
             }
 
-            fetch(`{{ route('inventory.requisitions.my-stock.tariff-preview') }}?patient_id=${patientId}&product_id=${productId}&qty=${qty}`)
+            fetch(`{{ route('inventory.requisitions.my-stock.tariff-preview') }}?patient_id=${patientId}&product_id=${productId}&qty=${qty}&store_id=${activeStoreId}`)
                 .then(res => res.json())
                 .then(data => {
                     if (data.success) {
                         document.getElementById('preview-payable').textContent = formatCurrency(data.payable_amount);
                         document.getElementById('preview-claim').textContent = formatCurrency(data.claims_amount);
-                        document.getElementById('preview-scheme').textContent = `Pricing scheme: ${data.hmo_name} (${data.coverage_mode.toUpperCase()})`;
+                        document.getElementById('preview-scheme').textContent = `Pricing mode: ${data.hmo_name} (${data.coverage_mode.toUpperCase()})`;
                         document.getElementById('tariff-preview').classList.remove('d-none');
                     }
                 });

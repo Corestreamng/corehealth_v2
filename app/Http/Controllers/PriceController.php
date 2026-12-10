@@ -8,6 +8,8 @@ use App\Models\HmoScheme;
 use App\Models\HmoTariff;
 use App\Models\Price;
 use App\Models\Product;
+use App\Models\Store;
+use App\Models\StoreProductPrice;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
@@ -34,7 +36,7 @@ class PriceController extends Controller
     {
         try {
             $product_id = request()->get('product_id');
-            $product = Product::whereId($product_id)->whereStatus(1)->wherePrice_assign(0)->orderBy('product_name', 'asc')->first();
+            $product = Product::with('packagings')->whereId($product_id)->whereStatus(1)->wherePrice_assign(0)->orderBy('product_name', 'asc')->first();
             // Check legacy flag first; if unset, also check actual stock batches
             $hasStock = $product->stock_assign == 1
                 || \App\Models\StockBatch::where('product_id', $product_id)->active()->where('current_qty', '>', 0)->exists();
@@ -159,7 +161,7 @@ class PriceController extends Controller
 
             if (Auth::user()) {
 
-                $products = Product::whereId($id)->first();
+                $products = Product::with('packagings')->whereId($id)->first();
                 $application = ApplicationStatu::whereId(1)->first();
 
                 return view('admin.prices.newprice', compact('products', 'application'));
@@ -181,7 +183,7 @@ class PriceController extends Controller
     {
         try {
             $application = ApplicationStatu::whereId(1)->first();
-            $data = Price::with('product')->whereProduct_id($id)->first();
+            $data = Price::with('product.packagings')->whereProduct_id($id)->first();
             if (empty($data)) {
                 return redirect(route('prices.index', ['product_id' => $id]));
             } else {
@@ -265,13 +267,20 @@ class PriceController extends Controller
                 }
 
                 $totalHmoCount = Hmo::where('status', 1)->count();
+                $stores = Store::active()->orderBy('store_name')->get();
+                $storeOverrides = StoreProductPrice::where('product_id', $productId)
+                    ->where('is_active', true)
+                    ->get()
+                    ->keyBy('store_id');
 
                 return view('admin.prices.edit', compact(
                     'data',
                     'application',
                     'schemeSummary',
                     'standaloneData',
-                    'totalHmoCount'
+                    'totalHmoCount',
+                    'stores',
+                    'storeOverrides'
                 ));
             }
         } catch (\Exception $e) {
@@ -323,6 +332,33 @@ class PriceController extends Controller
                 $myprice->status = 1;
 
                 if ($myprice->update()) {
+                    // Sync per-store selling price overrides if submitted
+                    foreach ($request->input('store_sale_prices', []) as $storeIdKey => $rawStorePrice) {
+                        $sid = (int) $storeIdKey;
+                        if ($sid <= 0) {
+                            continue;
+                        }
+                        if ($rawStorePrice === null || $rawStorePrice === '') {
+                            StoreProductPrice::clearOverride($myprice->product_id, $sid);
+
+                            continue;
+                        }
+                        $val = round((float) $rawStorePrice, 2);
+                        $globalVal = round((float) $myprice->current_sale_price, 2);
+                        if (abs($val - $globalVal) < 0.005) {
+                            StoreProductPrice::clearOverride($myprice->product_id, $sid);
+                        } else {
+                            StoreProductPrice::upsertOverride(
+                                $myprice->product_id,
+                                $sid,
+                                $val,
+                                null,
+                                null,
+                                Auth::id()
+                            );
+                        }
+                    }
+
                     // ── Tariff propagation (only if user opted in) ──
                     $tariffMsg = '';
                     $syncPayable = $request->has('sync_payable');
@@ -486,7 +522,7 @@ class PriceController extends Controller
     public function tariffView($id)
     {
         try {
-            $product = Product::findOrFail($id);
+            $product = Product::with('packagings')->findOrFail($id);
             $price = Price::where('product_id', $id)->first();
             $salePrice = $price ? (float) $price->current_sale_price : 0;
 
@@ -550,6 +586,12 @@ class PriceController extends Controller
                 'itemType' => 'product',
                 'itemId' => $id,
                 'salePrice' => $salePrice,
+                'baseUnit' => $product->base_unit_name ?? 'Unit',
+                'packagings' => $product->packagings->sortBy('level')->values()->map(fn ($p) => [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'base_unit_qty' => (float) $p->base_unit_qty,
+                ])->all(),
                 'schemeSummary' => $schemeSummary,
                 'standaloneData' => $standaloneData,
                 'totalCount' => Hmo::where('status', 1)->count(),

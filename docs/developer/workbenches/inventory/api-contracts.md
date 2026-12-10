@@ -381,7 +381,11 @@ Logs compromised items for disposal.
 ```
 
 ---
-
-## Developer Reference
+## 7. Per-Store Product Selling Price & Requisition Endpoints
+- `GET /inventory/store-product-prices/product/{product}` (and `/api/mobile/store|stock/store-product-prices/product/{product}`): returns `global_sale_price` and active stores' effective selling prices (`has_override`, `sale_price`, `override_price`).
+- `POST /inventory/store-product-prices/upsert` (and `/api/mobile/store|stock/store-product-prices/upsert`): upserts an active `store_product_prices` override or clears when `reset_to_global` is true / `sale_price` empty.
+- `GET /inventory/requisitions/{requisition}/available-batches` & `POST .../fulfill`: exposes `from_store_name`, `to_store_name`, `global_sale_price`, `dest_sale_price`, `has_dest_store_price`, packaging, and FEFO batches (shared by Classic Fulfillment and Tally Card `#modal-fulfill-req`), persisting `store_sale_prices[product_id]` on fulfillment.
+- **Pricing Mode Boundary (`ClinicalOrderBillingService::priceProduct`)**: `useHmoTariff = true` (Pharmacy prescriptions & checked `Med`) uses `HmoHelper::applyHmoTariff()`; `useHmoTariff = false` (unchecked consumable billing & My-Stock patient utilization, even for `drug` items) bills `Product::resolveSalePrice($storeId)` (`claims_amount = 0`, `coverage_mode = 'none'`).
+---
 👉 **[Read Store Database Schema & Observer Reference](/developer/workbenches/inventory/database-and-models)**
 

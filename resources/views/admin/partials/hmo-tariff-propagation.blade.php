@@ -438,6 +438,7 @@ $(document).ready(function() {
         let $payable = $('#new_payable_amount');
         if (!$payable.data('user-edited')) {
             $payable.val(val.toFixed(2));
+            $payable[0].dispatchEvent(new Event('pkg:sync'));
         }
         updateTariffPreview();
     });

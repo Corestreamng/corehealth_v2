@@ -15,6 +15,11 @@
 
                         <div class="card-body">
 
+                            @include('admin.partials.packaging-price-banner', [
+                                'product' => $products,
+                                'selectId' => 'price-new-unit-select',
+                            ])
+
                             @csrf
                             {!! Form::open(['route' => 'prices.store', 'method' => 'POST', 'class' => 'form-horizontal']) !!}
 
@@ -82,4 +87,11 @@
 
     </div>
 
+@endsection
+@section('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.PackagingPriceHelper) window.PackagingPriceHelper.initForm('#price-new-unit-select', '#buy_price, #price, #max_discount, #pieces_price, #pieces_max_discount');
+});
+</script>
 @endsection

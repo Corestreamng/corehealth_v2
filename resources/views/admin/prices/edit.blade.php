@@ -51,6 +51,12 @@
                         </tbody>
                     </table>
 
+                    {{-- Packaging Unit & Conversion Bar --}}
+                    @include('admin.partials.packaging-price-banner', [
+                        'product' => $data->product,
+                        'selectId' => 'price-edit-unit-select',
+                    ])
+
                     {{-- New price inputs --}}
                     <h6 class="font-weight-bold text-primary mb-2">
                         <i class="mdi mdi-pencil mr-1"></i> New Prices
@@ -93,6 +99,52 @@
                     </div>
                     @endif
 
+                    {{-- Per-Store Selling Price Overrides --}}
+                    <hr class="my-3">
+                    <div class="d-flex justify-content-between align-items-center mb-2">
+                        <div>
+                            <h6 class="font-weight-bold text-primary mb-0">
+                                <i class="mdi mdi-store-outline mr-1"></i> Store-Specific Selling Prices (Consumable Billing)
+                            </h6>
+                            <small class="text-muted">Leave blank or match global price (₦{{ number_format($data->current_sale_price, 2) }}) to use the product's default price. Set an override for wards, theatres, or units that bill this item at a different rate.</small>
+                        </div>
+                    </div>
+                    <div class="table-responsive mb-3" style="max-height: 280px; overflow-y: auto; border: 1px solid #e2e8f0; border-radius: 6px;">
+                        <table class="table table-sm table-hover mb-0">
+                            <thead class="thead-light" style="position: sticky; top: 0; z-index: 1;">
+                                <tr>
+                                    <th>Store</th>
+                                    <th>Type / Role</th>
+                                    <th style="width: 180px;">Selling Price (&#8358;)</th>
+                                    <th style="width: 140px;">Status</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($stores as $store)
+                                    @php $ov = $storeOverrides->get($store->id); @endphp
+                                    <tr>
+                                        <td class="align-middle font-weight-bold">{{ $store->store_name }}</td>
+                                        <td class="align-middle small text-muted">{{ ucfirst($store->store_type ?? 'store') }}{{ $store->distribution_role ? ' · ' . $store->distribution_role : '' }}</td>
+                                        <td class="align-middle">
+                                            <input type="number" step="0.01" min="0"
+                                                name="store_sale_prices[{{ $store->id }}]"
+                                                class="form-control form-control-sm"
+                                                placeholder="{{ number_format($data->current_sale_price, 2, '.', '') }} (Global)"
+                                                value="{{ old('store_sale_prices.' . $store->id, $ov ? number_format((float)$ov->sale_price, 2, '.', '') : '') }}">
+                                        </td>
+                                        <td class="align-middle">
+                                            @if($ov)
+                                                <span class="badge badge-info">Override: &#8358;{{ number_format((float)$ov->sale_price, 2) }}</span>
+                                            @else
+                                                <span class="badge badge-light text-muted border">Global Default</span>
+                                            @endif
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
+                    </div>
+
                 {{-- ══════════════════════════════════════════════════════════ --}}
                 {{-- SECTION 2: Tariff Propagation (shared component) --}}
                 {{-- ══════════════════════════════════════════════════════════ --}}
@@ -128,4 +180,11 @@
 
 @section('scripts')
 {{-- Tariff JS is included via the shared partial --}}
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.PackagingPriceHelper) {
+        window.PackagingPriceHelper.initForm('#price-edit-unit-select', '#new_buy_price, #price, #max_discount, #pieces_price, #pieces_max_discount, #new_payable_amount, #new_claims_amount, input[name^="store_sale_prices"]');
+    }
+});
+</script>
 @endsection

@@ -9,6 +9,10 @@
             @csrf
             <div class="card-header bg-transparent border-info">{{ __('Product Price Setting') }}</div>
             <div class="card-body">
+                @include('admin.partials.packaging-price-banner', [
+                    'product' => $product,
+                    'selectId' => 'price-create-unit-select',
+                ])
                 <table class="table table-sm table-responsive table-bordered table-striped ">
                     <thead>
                         <tr>
@@ -71,4 +75,11 @@
             {!! Form::close() !!}
         </div>
     </section>
+@endsection
+@section('scripts')
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    if (window.PackagingPriceHelper) window.PackagingPriceHelper.initForm('#price-create-unit-select', '#buy_price, #price, #max_discount, #pieces_price, #pieces_max_discount');
+});
+</script>
 @endsection

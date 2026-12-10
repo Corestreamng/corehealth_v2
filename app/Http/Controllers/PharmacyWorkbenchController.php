@@ -1371,6 +1371,8 @@ class PharmacyWorkbenchController extends Controller
             })
             ->count();
 
+        $admissionSummary = $patient->activeAdmissionSummary();
+
         return response()->json([
             'patient' => [
                 'id' => $patient->id,
@@ -1404,6 +1406,8 @@ class PharmacyWorkbenchController extends Controller
                 'registered_by' => $patient->registered_by,
                 'registered_by_name' => $patient->registered_by_name,
                 'can_edit' => $patient->can_edit,
+                'is_admitted' => (bool) ($admissionSummary && $admissionSummary['bed_id']),
+                'admission' => $admissionSummary,
             ],
             'items' => $items,
             'counts' => [
@@ -1459,6 +1463,8 @@ class PharmacyWorkbenchController extends Controller
                 'claims_amount' => $posr->claims_amount ?? 0,
             ];
         });
+
+        $admissionSummary = $patient->activeAdmissionSummary();
 
         return response()->json([
             'patient' => [

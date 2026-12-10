@@ -60,6 +60,73 @@ class Product extends Model implements Auditable
         return $this->hasOne(Price::class);
     }
 
+    public function storePrices()
+    {
+        return $this->hasMany(StoreProductPrice::class, 'product_id', 'id');
+    }
+
+    /**
+     * Return the active store-specific selling price override for a given store, if present.
+     */
+    public function storePriceFor(int $storeId): ?StoreProductPrice
+    {
+        if ($this->relationLoaded('storePrices')) {
+            return $this->storePrices
+                ->first(fn (StoreProductPrice $row) => (int) $row->store_id === $storeId && (bool) $row->is_active);
+        }
+
+        return $this->storePrices()
+            ->where('store_id', $storeId)
+            ->where('is_active', true)
+            ->first();
+    }
+
+    /**
+     * Resolve the effective selling price (per base unit) for a store,
+     * falling back to the product's global current_sale_price when no active override exists.
+     */
+    public function resolveSalePrice(?int $storeId = null): float
+    {
+        if ($storeId) {
+            $override = $this->storePriceFor($storeId);
+            if ($override) {
+                return (float) $override->sale_price;
+            }
+        }
+
+        return (float) (optional($this->price)->current_sale_price ?? 0);
+    }
+
+    /**
+     * Return the effective selling price plus metadata indicating store override vs global fallback.
+     *
+     * @return array{sale_price: float, global_price: float, has_store_price: bool, store_id: int|null}
+     */
+    public function resolvePriceDetails(?int $storeId = null): array
+    {
+        $globalPrice = (float) (optional($this->price)->current_sale_price ?? 0);
+        $override = $storeId ? $this->storePriceFor($storeId) : null;
+
+        return [
+            'sale_price' => $override ? (float) $override->sale_price : $globalPrice,
+            'global_price' => $globalPrice,
+            'has_store_price' => $override !== null,
+            'store_id' => $storeId,
+            'base_unit_name' => $this->base_unit_name ?? 'Piece',
+            'packagings' => $this->packagings
+                ->sortBy('level')
+                ->values()
+                ->map(fn ($p) => [
+                    'id' => $p->id,
+                    'name' => $p->name,
+                    'level' => $p->level,
+                    'base_unit_qty' => (float) $p->base_unit_qty,
+                    'is_default_dispense' => (bool) $p->is_default_dispense,
+                ])
+                ->all(),
+        ];
+    }
+
     public function product()
     {
         return $this->hasMany(Promotion::class);

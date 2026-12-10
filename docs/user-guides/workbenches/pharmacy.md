@@ -38,7 +38,7 @@ flowchart TD
 1. **Three-Tier Stock Synchronization**:
    - Every dispense deducts from `stock_batches`, updates `store_stocks`, and recalculates master `stocks`.
 2. **Pharmacy Returns & Damages**:
-   - Restocking for uncollected items, damage write-offs with automatic GL expense entries (`DR Inventory Loss`, `CR Inventory Asset`).
+   - Restocking for uncollected items and damage write-offs with automatic GL expense entries (`DR Inventory Loss`, `CR Inventory Asset`), supporting packaging-level selection and live base-unit calculation.
 3. **Over-The-Counter Supermarket Checkout**:
    - Rapid retail sales for walk-in buyers with barcode scanner support.
 
@@ -59,7 +59,8 @@ flowchart TD
 3. **Bill.** With items to bill in the till, the main button reads **Bill N item(s)**. Billed items move to **Pending** until paid or validated by the HMO.
 4. **Dispense.** Ready items show the stock in your store and the batch that will be used (oldest first; **Change** picks another batch). Press **Dispense N item(s)**, then **Confirm dispense** in the till.
 5. **Dismiss** (till footer): a red panel asks for an optional reason and dismisses everything in the till.
-6. **Free-form items** (external medications, not billed) sit on their own cards. **Dispense Free-Form** opens the quantity on the card itself: set it with **−**/**+**, then **Confirm dispense** (or **Cancel**).
+6. **Scrollable till & compact footer:** When many items are bagged, the till caps at 80% of the screen height and scrolls its item list internally while keeping the totals and footer actions (**Bill / Dispense**, **Print**, **Dismiss**, **Clear**) pinned and visible.
+7. **Free-form items** (external medications, not billed) sit on their own cards. **Dispense Free-Form** opens the quantity on the card itself: set it with **−**/**+**, then **Confirm dispense** (or **Cancel**).
 
    ![Free-form item: quantity and confirm on the card](/images/workbenches/pharmacy-freeform-inline-dispense.png)
 

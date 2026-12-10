@@ -236,6 +236,28 @@
         });
 
         // Init
+        if (window.PackagingPriceHelper) {
+            $('.hmo-row-refined[data-type="product"]').each(function() {
+                const $r = $(this);
+                if (!$r.find('.catalog-row-unit').length) return;
+                const bu = $r.data('base-unit') || 'Unit';
+                let pkgs = [];
+                try { pkgs = JSON.parse($r.attr('data-packagings') || '[]'); } catch (e) {}
+                const payEl = $r.find('.payable-input-refined')[0];
+                const clmEl = $r.find('.claims-input-refined')[0];
+                if (payEl) window.PackagingPriceHelper.attachMirrorConverter(payEl, { baseUnit: bu, packagings: pkgs });
+                if (clmEl) window.PackagingPriceHelper.attachMirrorConverter(clmEl, { baseUnit: bu, packagings: pkgs });
+            });
+        }
+        $(document).off('change', '.catalog-row-unit').on('change', '.catalog-row-unit', function() {
+            if (!window.PackagingPriceHelper) return;
+            const $r = $(this).closest('.hmo-row-refined');
+            const meta = window.PackagingPriceHelper.selectedUnitMeta(this);
+            const payEl = $r.find('.payable-input-refined')[0];
+            const clmEl = $r.find('.claims-input-refined')[0];
+            if (payEl && payEl._pkgConverter) payEl._pkgConverter.setUnit(meta.factor, meta.pkgName);
+            if (clmEl && clmEl._pkgConverter) clmEl._pkgConverter.setUnit(meta.factor, meta.pkgName);
+        });
         $('.hmo-row-refined').each(function() { updateDivergence($(this)); });
         refreshScopeSummary();
     })(jQuery);

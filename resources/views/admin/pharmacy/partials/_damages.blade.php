@@ -6,7 +6,7 @@
         <h4><i class="mdi mdi-alert-octagon"></i> Damage Reports</h4>
         <div class="reports-header-actions">
             @hasanyrole('SUPERADMIN|ADMIN|PHARMACIST|STORE_MANAGER')
-            <button class="btn btn-sm btn-outline-light" id="btn-create-damage">
+            <button class="btn btn-sm btn-danger" id="btn-create-damage">
                 <i class="mdi mdi-plus"></i> Report Damage
             </button>
             @endhasanyrole
@@ -158,6 +158,7 @@
                         <div class="col-md-6">
                             <label class="form-label small fw-bold">Available Stock</label>
                             <input type="text" class="form-control" id="damage_available_stock" readonly value="-" style="background: #f8f9fa;">
+                            <div id="damage_pkg_levels" class="mt-1 d-flex flex-wrap" style="gap: 4px;"></div>
                         </div>
                     </div>
                 </div>
@@ -185,8 +186,14 @@
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-bold">Qty Damaged <span class="text-danger">*</span></label>
-                            <input type="number" class="form-control" id="damage_qty" name="qty_damaged"
-                                   step="0.01" min="0.01" required>
+                            <div class="input-group">
+                                <input type="number" class="form-control" id="damage_pkg_qty_input" step="0.01" min="0.01" placeholder="0">
+                                <select class="form-control" id="damage_pkg_unit" style="max-width: 140px;">
+                                    <option value="" data-factor="1">unit</option>
+                                </select>
+                            </div>
+                            <input type="hidden" id="damage_qty" name="qty_damaged" required>
+                            <small class="form-text text-primary fw-bold" id="damage_pkg_hint"></small>
                         </div>
                         <div class="col-md-4">
                             <label class="form-label small fw-bold">Unit Cost</label>
