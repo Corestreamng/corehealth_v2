@@ -17,6 +17,12 @@ window.WORKBENCH_CONFIG = {
     removeBillBase: '{{ url("/nursing-workbench/remove-bill") }}',
     pendingBillsBase: '{{ url("/nursing-workbench/patient") }}',
     serviceRequestsBase: '{{ url("/nursing-workbench/patient") }}',
+    billingSheetBase: '{{ url("/nursing-workbench/patient") }}',
+    admissionBedBillingBase: '{{ url("/nursing-workbench/admission") }}',
+    signSheetRoute: '{{ route("nursing-workbench.billing.sign-sheet") }}',
+    sheetItemsRoute: '{{ route("nursing-workbench.billing.sheet-items.store") }}',
+    sheetScope: 'maternity',
+    billingMode: '{{ \App\Support\ClientSettings::workbench()["nursing_billing_mode"] }}',
     searchServicesRoute: '{{ route("maternity-workbench.search-services") }}',
     searchProductsRoute: '{{ route("nursing-workbench.search-products") }}',
     productBatchesRoute: '{{ route("maternity-workbench.product-batches") }}',
@@ -24,6 +30,7 @@ window.WORKBENCH_CONFIG = {
     imagingCategoryId: {{ (int) (appsettings('imaging_category_id', 6) ?: 6) }},
     resolvedStoreId: '{{ $resolvedStore->id ?? "" }}',
     resolvedStoreName: @json($resolvedStore->store_name ?? ''),
+    accessibleStores: @json($stores ?? []),
     showMedicationOption: true,
     allowDoctorSetPrice: {{ appsettings('allow_doctor_set_procedure_price', '0') ? 'true' : 'false' }},
     hmos: @json(\App\Models\Hmo::with('scheme')->orderBy('name')->get()->map(fn($h) => ['id' => $h->id, 'name' => $h->name, 'scheme_name' => $h->scheme->name ?? 'Other'])),
@@ -48,7 +55,9 @@ window.WORKBENCH_CONFIG = {
     doctorSelfApproveLab: {{ (bool) appsettings('doctor_self_approve_lab_result') ? 'true' : 'false' }},
     nurseSelfApproveLab: {{ (bool) appsettings('nurse_self_approve_lab_result') ? 'true' : 'false' }},
     doctorSelfApproveImaging: {{ (bool) appsettings('doctor_self_approve_imaging_result') ? 'true' : 'false' }},
-    nurseSelfApproveImaging: {{ (bool) appsettings('nurse_self_approve_imaging_result') ? 'true' : 'false' }}
+    nurseSelfApproveImaging: {{ (bool) appsettings('nurse_self_approve_imaging_result') ? 'true' : 'false' }},
+    nurseCanAdmit: {{ (bool) (appsettings('nurse_can_admit') ?? true) || (auth()->user()?->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']) ?? false) ? 'true' : 'false' }},
+    nurseCanDischarge: {{ (bool) (appsettings('nurse_can_discharge') ?? true) || (auth()->user()?->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']) ?? false) ? 'true' : 'false' }}
 };
 window.INVEST_RES_SOURCE = 'maternity';
 </script>
@@ -87,6 +96,7 @@ window.INVEST_RES_SOURCE = 'maternity';
 <script src="{{ versioned_asset('js/maternity-core.js') }}"></script>
 <script src="{{ versioned_asset('js/maternity-anc.js') }}"></script>
 <script src="{{ versioned_asset('js/maternity-delivery.js') }}"></script>
+<script src="{{ versioned_asset('js/unified-bed-flow.js') }}"></script>
 @include('admin.partials.hospital_contacts_modal')
 @include('admin.partials.price_list_modal')
 @endsection

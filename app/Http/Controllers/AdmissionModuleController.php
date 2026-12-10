@@ -7,7 +7,6 @@ use App\Models\Patient;
 use App\Models\ProductOrServiceRequest;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\View;
 
 class AdmissionModuleController extends Controller
@@ -37,7 +36,7 @@ class AdmissionModuleController extends Controller
                     $los = Carbon::parse($admitDate)->diffInDays(Carbon::parse($endDate)) + 1;
                 }
 
-                $totalBill = $this->calculateAdmissionBillTotal($patient->user_id, $admitDate, $dischargeDate);
+                $totalBill = $this->calculateAdmissionBillTotal($patient->user_id, $admitDate, $dischargeDate, $admission->id);
 
                 $doctorName = 'N/A';
                 if ($admission->doctor) {
@@ -109,34 +108,10 @@ class AdmissionModuleController extends Controller
             return response()->json(['error' => 'Admission date not set'], 400);
         }
 
-        $query = ProductOrServiceRequest::with([
-            'service.category',
-            'product.category',
-            'payment.user',
-            'payment.bank',
-            'payment.staffBill',
-            'payment.organizationBill',
-            'hmo',
-            'validator',
-            'labRequest.sampler',
-            'labRequest.resultBy',
-            'imagingRequest.resultBy',
-            'productRequest',
-            'encounter.doctor',
-            'encounter.queue.clinic',
-            'procedure.requestedByUser',
-            'doctor_queue_entry.clinic',
-            'doctor_queue_entry.doctor',
-            'staff',
-        ])
-            ->where('user_id', $patient->user_id)
-            ->where('created_at', '>=', $admitDate);
-
-        if ($dischargeDate) {
-            $query->where('created_at', '<=', Carbon::parse($dischargeDate)->endOfDay());
-        }
-
-        $billingItems = $query->orderBy('created_at', 'asc')->get();
+        $folio = app(\App\Services\NurseBillingSheetService::class)->stayFolioForAdmission($patient, $admission);
+        $billingItems = $folio['bill_rows'];
+        $hmoClaims = $folio['hmo_claims'];
+        $folioSummary = $folio['summary'];
 
         $categoryMap = [
             'accommodation' => ['bed', 'ward', 'room', 'accommodation'],
@@ -173,25 +148,9 @@ class AdmissionModuleController extends Controller
             'other' => 'Other Services',
         ];
 
+        // Totals & breakdown synced 1:1 with Patient Header stay folio
         $categories = [];
-        $grossTotal = 0;
-        $totalDiscount = 0;
-        $totalHmo = 0;
-        $totalPaid = 0;
         $timeline = [];
-
-        // HMO claims breakdown
-        $hmoClaims = [
-            'pending' => 0,
-            'approved' => 0,
-            'rejected' => 0,
-            'awaiting_code' => 0,
-            'express' => 0,
-            'total_items' => 0,
-            'hmo_name' => null,
-            'hmo_no' => $patient->hmo_no ?? null,
-            'scheme' => null,
-        ];
 
         // Bill items for full detail table
         $billItems = [];
@@ -225,42 +184,19 @@ class AdmissionModuleController extends Controller
                 }
             }
 
-            $qty = $item->qty ?? 1;
-            $price = $item->amount ?? 0;
-            $subtotal = $price * $qty;
-            $discount = $item->discount ?? 0;
-            $discountAmount = $subtotal * ($discount / 100);
-            $payable = $item->payable_amount ?? ($subtotal - $discountAmount);
-            $hmo = $item->claims_amount ?? 0;
-            $paid = $item->payment_id ? $payable : 0;
-
-            $grossTotal += $subtotal;
-            $totalDiscount += $discountAmount;
-            $totalHmo += $hmo;
-            $totalPaid += $paid;
-
-            // Track HMO claims
-            if ($hmo > 0) {
-                $hmoClaims['total_items']++;
-                $vs = $item->validation_status ?? 'pending';
-                $cm = $item->coverage_mode;
-
-                if ($cm === 'express') {
-                    $hmoClaims['express'] += $hmo;
-                } elseif ($vs === 'approved') {
-                    $hmoClaims['approved'] += $hmo;
-                } elseif ($vs === 'rejected') {
-                    $hmoClaims['rejected'] += $hmo;
-                } elseif ($vs === 'awaiting_code') {
-                    $hmoClaims['awaiting_code'] += $hmo;
-                } else {
-                    $hmoClaims['pending'] += $hmo;
-                }
-
-                if (!$hmoClaims['hmo_name'] && $item->hmo) {
-                    $hmoClaims['hmo_name'] = $item->hmo->name ?? null;
-                }
+            $qty = max(1, (float) ($item->qty ?? 1));
+            $price = (float) ($item->amount ?? 0);
+            if ($price <= 0) {
+                $price = $item->service_id
+                    ? (float) optional(optional($item->service)->price)->sale_price
+                    : (float) optional(optional($item->product)->price)->current_sale_price;
             }
+            $subtotal = $price * $qty;
+            $discount = (float) ($item->discount ?? 0);
+            $discountAmount = $subtotal * ($discount / 100);
+            $payable = $item->effectivePayable();
+            $hmo = (float) ($item->claims_amount ?? 0);
+            $paid = $item->payment_id ? $payable : 0.0;
 
             $itemName = $item->service_id
                 ? ($item->service->service_name ?? 'Service')
@@ -413,7 +349,11 @@ class AdmissionModuleController extends Controller
         uasort($categories, fn ($a, $b) => $b['total'] <=> $a['total']);
         ksort($timeline);
 
-        $balanceDue = $grossTotal - $totalDiscount - $totalHmo - $totalPaid;
+        $grossTotal = (float) ($folioSummary['gross_total'] ?? 0);
+        $totalDiscount = (float) ($folioSummary['discount_total'] ?? 0);
+        $totalHmo = (float) ($folioSummary['hmo_covered'] ?? 0);
+        $totalPaid = (float) ($folioSummary['paid_total'] ?? 0);
+        $balanceDue = (float) ($folioSummary['balance_due'] ?? 0);
 
         $doctorName = 'N/A';
         if ($admission->doctor_id) {
@@ -504,6 +444,9 @@ class AdmissionModuleController extends Controller
             ],
             'bill_items' => $billItems,
             'hmo_claims' => $hmoClaims,
+            'folio_breakdown' => $folioSummary,
+            'bed_billing' => $folio['bed_billing'],
+            'release_signoff' => $folio['release_signoff'],
             'totals' => [
                 'gross' => $grossTotal,
                 'discount' => $totalDiscount,
@@ -539,7 +482,7 @@ class AdmissionModuleController extends Controller
                     $los = Carbon::parse($admitDate)->diffInDays(Carbon::parse($endDate)) + 1;
                 }
 
-                $totalBill = $this->calculateAdmissionBillTotal($patient->user_id, $admitDate, $dischargeDate);
+                $totalBill = $this->calculateAdmissionBillTotal($patient->user_id, $admitDate, $dischargeDate, $admission->id);
 
                 $doctorName = 'N/A';
                 if ($admission->doctor_id) {
@@ -624,21 +567,28 @@ class AdmissionModuleController extends Controller
     }
 
     /**
-     * Calculate admission bill total.
+     * Calculate admission bill total (mirrors NurseBillingSheetService::loadPatientBillRows).
      */
-    protected function calculateAdmissionBillTotal($userId, $admitDate, $dischargeDate)
+    protected function calculateAdmissionBillTotal($userId, $admitDate, $dischargeDate, $admissionId = null)
     {
         if (!$admitDate) {
             return 0;
         }
 
         $query = ProductOrServiceRequest::where('user_id', $userId)
-            ->where('created_at', '>=', $admitDate);
+            ->where('is_bundle_item', false)
+            ->where(function ($q) use ($admissionId, $admitDate, $dischargeDate) {
+                if ($admissionId) {
+                    $q->where('admission_request_id', $admissionId);
+                }
+                $q->orWhere(function ($q2) use ($admitDate, $dischargeDate) {
+                    $q2->whereRaw('COALESCE(order_date, created_at) >= ?', [Carbon::parse($admitDate)->startOfDay()]);
+                    if ($dischargeDate) {
+                        $q2->whereRaw('COALESCE(order_date, created_at) <= ?', [Carbon::parse($dischargeDate)->endOfDay()]);
+                    }
+                });
+            });
 
-        if ($dischargeDate) {
-            $query->where('created_at', '<=', Carbon::parse($dischargeDate)->endOfDay());
-        }
-
-        return $query->sum(DB::raw('COALESCE(payable_amount, amount * qty)'));
+        return $query->get()->sum(fn ($b) => $b->effectivePayable());
     }
 }

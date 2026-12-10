@@ -280,6 +280,46 @@ class Patient extends Model implements Auditable
     }
 
     /**
+     * Compact active admission & bed summary for workbench patient header bars.
+     */
+    public function activeAdmissionSummary(): ?array
+    {
+        $adm = AdmissionRequest::with(['bed.wardRelation', 'preferredWard', 'bed.service.price'])
+            ->where('patient_id', $this->id)
+            ->where('discharged', 0)
+            ->orderByDesc('id')
+            ->first();
+
+        if (!$adm) {
+            return null;
+        }
+
+        $bed = $adm->bed;
+        $wardName = $bed?->wardRelation?->name ?? ($bed?->ward ?? $adm->preferredWard?->name);
+        $bedName = $bed?->name;
+        $bedLabel = $bed ? trim(($wardName ? ($wardName . ' · ') : '') . ($bedName ?? 'Bed #' . $bed->id)) : null;
+        $assignStart = $adm->bed_assign_date ? \Carbon\Carbon::parse($adm->bed_assign_date)->startOfDay() : null;
+        $days = $assignStart ? max(1, $assignStart->diffInDays(\Carbon\Carbon::today()) + 1) : 0;
+
+        return [
+            'id' => $adm->id,
+            'status' => $adm->admission_status ?: ($adm->bed_id ? 'admitted' : 'pending_checklist'),
+            'ward_id' => $bed?->ward_id ?? $adm->preferred_ward_id,
+            'ward_name' => $wardName,
+            'bed_id' => $adm->bed_id,
+            'bed_name' => $bedName,
+            'bed_label' => $bedLabel,
+            'bed' => $bedName ? trim(($wardName ? ($wardName . ' - ') : '') . $bedName) : 'N/A',
+            'daily_rate' => $bed ? round($bed->getBillingPrice(), 2) : 0.0,
+            'days_admitted' => $days,
+            'admitted_date' => $adm->bed_assign_date ? \Carbon\Carbon::parse($adm->bed_assign_date)->format('d M Y') : null,
+            'auto_bed_billing_paused' => (bool) ($adm->auto_bed_billing_paused ?? false),
+            'reason' => $adm->admission_reason ?? $adm->note ?? 'N/A',
+            'discharged' => (bool) $adm->discharged,
+        ];
+    }
+
+    /**
      * Check if a given staff user can edit this patient's demographics.
      * - Reception, SuperAdmin, Admin can edit ALL patients.
      * - Departmental staff can edit patients registered by their department or by themselves.

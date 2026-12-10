@@ -265,6 +265,8 @@ class ImagingWorkbenchController extends Controller
             $ageText = !empty($ageParts) ? implode(' ', $ageParts) : '0d';
         }
 
+        $admissionSummary = $patient->activeAdmissionSummary();
+
         return response()->json([
             'patient' => [
                 'id' => $patient->id,
@@ -297,6 +299,8 @@ class ImagingWorkbenchController extends Controller
                 'registered_by' => $patient->registered_by,
                 'registered_by_name' => $patient->registered_by_name,
                 'can_edit' => $patient->can_edit,
+                'is_admitted' => (bool) ($admissionSummary && $admissionSummary['bed_id']),
+                'admission' => $admissionSummary,
             ],
             'requests' => [
                 'billing' => $billing,

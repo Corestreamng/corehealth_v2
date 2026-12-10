@@ -1707,8 +1707,8 @@ $(document).on('click', '.queue-item[data-filter="hmo-pending-validation"]', fun
 $('#btn-close-hmo-validation').on('click', function() {
     $('#hmo-validation-view').removeClass('active').hide();
     if (currentPatient) {
-        $('#workspace-content').addClass('active').show();
-        $('#patient-header').addClass('active');
+        $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
+        $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
     } else {
         $('#empty-state').show();
     }

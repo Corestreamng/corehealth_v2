@@ -422,6 +422,8 @@ class BillingWorkbenchController extends Controller
                 ];
             });
 
+        $admissionSummary = $patient->activeAdmissionSummary();
+
         return response()->json([
             'patient' => [
                 'id' => $patient->id,
@@ -452,6 +454,8 @@ class BillingWorkbenchController extends Controller
                 'registered_by' => $patient->registered_by,
                 'registered_by_name' => $patient->registered_by_name,
                 'can_edit' => $patient->can_edit,
+                'is_admitted' => (bool) ($admissionSummary && $admissionSummary['bed_id']),
+                'admission' => $admissionSummary,
                 'hmo_name' => optional($patient->hmo)->name,
                 'hmo_no' => $patient->hmo_no,
                 'photo' => $patient->user->photo ?? 'avatar.png',
@@ -586,6 +590,8 @@ class BillingWorkbenchController extends Controller
             'total' => $activeReceipts->sum('total'),
             'discounts' => $activeReceipts->sum('total_discount'),
         ];
+
+        $admissionSummary = $patient->activeAdmissionSummary();
 
         return response()->json([
             'patient' => [
@@ -3348,13 +3354,14 @@ class BillingWorkbenchController extends Controller
         }
 
         $query = ProductOrServiceRequest::where('user_id', $userId)
-            ->where('created_at', '>=', $admitDate);
+            ->where('is_bundle_item', false)
+            ->whereRaw('COALESCE(order_date, created_at) >= ?', [$admitDate]);
 
         if ($dischargeDate) {
-            $query->where('created_at', '<=', Carbon::parse($dischargeDate)->endOfDay());
+            $query->whereRaw('COALESCE(order_date, created_at) <= ?', [Carbon::parse($dischargeDate)->endOfDay()]);
         }
 
-        return $query->sum(DB::raw('COALESCE(payable_amount, amount * qty)'));
+        return $query->get()->sum(fn ($item) => $item->effectivePayable());
     }
 
     /**
@@ -3378,15 +3385,23 @@ class BillingWorkbenchController extends Controller
         }
 
         // Get all billing items during admission period
-        $query = ProductOrServiceRequest::with(['service.category', 'product.category', 'payment'])
+        $query = ProductOrServiceRequest::with([
+            'service' => fn ($q) => $q->withoutGlobalScope('active')->with(['price', 'category']),
+            'product' => fn ($q) => $q->withoutGlobalScope('active')->with(['price', 'category']),
+            'payment',
+        ])
             ->where('user_id', $patient->user_id)
-            ->where('created_at', '>=', $admitDate);
+            ->where('is_bundle_item', false)
+            ->where(function ($q) use ($admission, $admitDate) {
+                $q->where('admission_request_id', $admission->id)
+                    ->orWhereRaw('COALESCE(order_date, created_at) >= ?', [$admitDate]);
+            });
 
         if ($dischargeDate) {
-            $query->where('created_at', '<=', Carbon::parse($dischargeDate)->endOfDay());
+            $query->whereRaw('COALESCE(order_date, created_at) <= ?', [Carbon::parse($dischargeDate)->endOfDay()]);
         }
 
-        $billingItems = $query->orderBy('created_at', 'asc')->get();
+        $billingItems = $query->orderByRaw('COALESCE(order_date, created_at) asc')->get();
 
         // Define category mappings (customize based on your categories)
         $categoryMap = [
@@ -3458,11 +3473,15 @@ class BillingWorkbenchController extends Controller
 
             // Calculate amounts
             $qty = $item->qty ?? 1;
-            $price = $item->amount ?? 0;
+            $price = ($item->amount !== null && $item->amount > 0)
+                ? (float) $item->amount
+                : (float) ($item->service_id
+                    ? optional(optional($item->service)->price)->sale_price
+                    : optional(optional($item->product)->price)->current_sale_price);
             $subtotal = $price * $qty;
             $discount = $item->discount ?? 0;
             $discountAmount = $subtotal * ($discount / 100);
-            $payable = $item->payable_amount ?? ($subtotal - $discountAmount);
+            $payable = $item->payable_amount !== null ? (float) $item->payable_amount : ($subtotal - $discountAmount);
             $hmo = $item->claims_amount ?? 0;
             $paid = $item->payment_id ? $payable : 0;
 
@@ -3486,27 +3505,29 @@ class BillingWorkbenchController extends Controller
                 ? ($item->service->service_name ?? 'Service')
                 : ($item->product->name ?? 'Product');
 
+            $effectiveDt = Carbon::parse($item->order_date ?? $item->created_at);
+
             $categories[$itemCategory]['items'][] = [
                 'name' => $itemName,
                 'qty' => $qty,
                 'price' => $price,
                 'amount' => $payable,
-                'date' => Carbon::parse($item->created_at)->format('d/m H:i'),
+                'date' => $effectiveDt->format('d/m H:i'),
                 'paid' => $paid > 0,
             ];
             $categories[$itemCategory]['total'] += $payable;
             $categories[$itemCategory]['count']++;
 
             // Add to timeline
-            $dayKey = Carbon::parse($item->created_at)->format('Y-m-d');
+            $dayKey = $effectiveDt->format('Y-m-d');
             if (!isset($timeline[$dayKey])) {
                 $admitStart = Carbon::parse($admitDate)->startOfDay();
-                $itemDay = Carbon::parse($item->created_at)->startOfDay();
+                $itemDay = $effectiveDt->copy()->startOfDay();
                 $dayDiff = (int) $admitStart->diffInDays($itemDay, false);
                 $dayNumber = max(1, $dayDiff + 1);
 
                 $timeline[$dayKey] = [
-                    'date' => Carbon::parse($item->created_at)->format('D, d M Y'),
+                    'date' => $effectiveDt->format('D, d M Y'),
                     'day_number' => $dayNumber,
                     'items' => [],
                     'total' => 0,

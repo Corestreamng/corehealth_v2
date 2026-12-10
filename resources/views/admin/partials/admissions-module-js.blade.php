@@ -181,6 +181,34 @@ window.AdmissionModule = (function() {
                 _container.find('.adm-mod-hmo-section').hide();
             }
 
+            // Synced Daily Bed Auto-Billing, Quick Folio Chips & Pending-Bill Release Sign-Off
+            const bb = data.bed_billing || {};
+            const fb = data.folio_breakdown || {};
+            const so = data.release_signoff || {};
+            const $bbBadge = _container.find('.adm-mod-bed-status-badge');
+            if (bb.is_paused) $bbBadge.attr('class', 'badge badge-warning adm-mod-bed-status-badge').text('Bed Auto-Bill PAUSED');
+            else if (bb.today_billed) $bbBadge.attr('class', 'badge badge-success adm-mod-bed-status-badge').text('Bed Auto-Bill ON · Today Billed');
+            else $bbBadge.attr('class', 'badge badge-info adm-mod-bed-status-badge').text(bb.status_label || 'Bed Billing');
+            _container.find('.adm-mod-bed-rate-meta').text(
+                (bb.daily_rate_payable ? (fmt(bb.daily_rate_payable) + '/day · ') : '') +
+                (bb.days_billed || 0) + '/' + (bb.days_admitted || 1) + ' bed days billed'
+            );
+            _container.find('.adm-mod-cat-beds').text(fmt(fb.bed_total || 0));
+            _container.find('.adm-mod-cat-services').text(fmt(fb.services_total || 0));
+            _container.find('.adm-mod-cat-consumables').text(fmt(fb.consumables_total || 0));
+            _container.find('.adm-mod-cat-orders').text(fmt(fb.clinical_orders_total || 0));
+            const $soBanner = _container.find('.adm-mod-signoff-banner');
+            if (so.signed_off) {
+                $soBanner.html(
+                    '<strong><i class="mdi mdi-file-sign"></i> Bed Released with Pending Bills:</strong> ' +
+                    (so.by_name || 'Clinician') + (so.at_label ? (' (' + so.at_label + ')') : '') +
+                    ' — ' + (so.reason || '') +
+                    (so.unpaid_balance !== null && so.unpaid_balance !== undefined ? (' · Unpaid at release: <strong>' + fmt(so.unpaid_balance) + '</strong>') : '')
+                ).show();
+            } else {
+                $soBanner.hide().empty();
+            }
+
             // Categories
             renderCategories(categories);
 

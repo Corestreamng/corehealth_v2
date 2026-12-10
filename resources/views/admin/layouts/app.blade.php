@@ -1655,6 +1655,9 @@
         <!-- page-body-wrapper ends -->
     </div>
     <!-- container-scroller -->
+    @if(View::hasSection('is_workbench'))
+        @include('admin.partials.admission_overview_modal')
+    @endif
     <!-- plugins:js -->
     <script src="{{ asset('admin/assets/vendors/js/vendor.bundle.base.js') }}"></script>
     <script src="{{ asset('plugins/dataT/datatables.min.js') }}"></script>
@@ -1669,6 +1672,7 @@
     @endif
 
     {{-- <script src="admin/assets/vendors/chart.js/Chart.min.js"></script> --}}
+    <script src="{{ versioned_asset('js/packaging-price-helper.js') }}"></script>
     @yield('scripts')
     <script src="{{ versioned_asset('js/table-export.js') }}"></script>
     @stack('scripts')

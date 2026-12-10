@@ -215,8 +215,9 @@ function loadPatient(patientId) {
     hideAllViews();
 
     // Show patient workspace
-    $('#workspace-content').show().addClass('active');
-    $('#patient-header').addClass('active');
+    $('#empty-state').hide();
+    $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
+    $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
 
     // Mobile: Switch to work pane
     $('#left-panel').addClass('hidden');
@@ -383,6 +384,7 @@ function displayPatientInfo(patient) {
             <i class="mdi mdi-account-tie"></i>
             <span>By: ${patient.registered_by_name || 'System / Reception'}</span>
         </div>
+        ${typeof window.renderPatientAdmissionBadge === 'function' ? window.renderPatientAdmissionBadge(patient) : ''}
     `);
 
     // Build detailed information grid - show ALL fields

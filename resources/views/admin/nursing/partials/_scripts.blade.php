@@ -16,6 +16,8 @@ window.WORKBENCH_CONFIG = {
     nurseSelfApproveLab: {{ (bool) appsettings('nurse_self_approve_lab_result') ? 'true' : 'false' }},
     doctorSelfApproveImaging: {{ (bool) appsettings('doctor_self_approve_imaging_result') ? 'true' : 'false' }},
     nurseSelfApproveImaging: {{ (bool) appsettings('nurse_self_approve_imaging_result') ? 'true' : 'false' }},
+    nurseCanAdmit: {{ (bool) (appsettings('nurse_can_admit') ?? true) || (auth()->user()?->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']) ?? false) ? 'true' : 'false' }},
+    nurseCanDischarge: {{ (bool) (appsettings('nurse_can_discharge') ?? true) || (auth()->user()?->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']) ?? false) ? 'true' : 'false' }},
     routes: {
         'nursing-workbench.admitted-patients': '{{ route("nursing-workbench.admitted-patients") }}',
         'nursing-workbench.vitals-queue': '{{ route("nursing-workbench.vitals-queue") }}',
@@ -52,6 +54,12 @@ window.BILLING_KIT_CONFIG = {
     removeBillBase: '{{ url("/nursing-workbench/remove-bill") }}',
     pendingBillsBase: '{{ url("/nursing-workbench/patient") }}',
     serviceRequestsBase: '{{ url("/nursing-workbench/patient") }}',
+    billingSheetBase: '{{ url("/nursing-workbench/patient") }}',
+    admissionBedBillingBase: '{{ url("/nursing-workbench/admission") }}',
+    signSheetRoute: '{{ route("nursing-workbench.billing.sign-sheet") }}',
+    sheetItemsRoute: '{{ route("nursing-workbench.billing.sheet-items.store") }}',
+    sheetScope: 'nursing',
+    billingMode: '{{ \App\Support\ClientSettings::workbench()["nursing_billing_mode"] }}',
     searchServicesRoute: '{{ route("nursing-workbench.search-services") }}',
     searchProductsRoute: '{{ route("nursing-workbench.search-products") }}',
     productBatchesRoute: '{{ route("nursing-workbench.product-batches") }}',
@@ -59,6 +67,7 @@ window.BILLING_KIT_CONFIG = {
     imagingCategoryId: {{ (int) (appsettings('imaging_category_id', 6) ?: 6) }},
     resolvedStoreId: '{{ $resolvedStore->id ?? "" }}',
     resolvedStoreName: @json($resolvedStore->store_name ?? ''),
+    accessibleStores: @json($stores ?? []),
     showMedicationOption: true,
 };
 </script>
@@ -78,6 +87,7 @@ window.BILLING_KIT_CONFIG = {
 <script src="{{ versioned_asset('js/nursing-notes.js') }}"></script>
 <script src="{{ versioned_asset('js/medication-schedule-presets.js') }}"></script>
 <script src="{{ versioned_asset('js/nursing-clinical-requests.js') }}"></script>
+<script src="{{ versioned_asset('js/unified-bed-flow.js') }}"></script>
 
 @php
     $staffProfile = Auth::user() ? Auth::user()->staff_profile : null;

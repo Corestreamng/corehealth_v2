@@ -113,6 +113,9 @@ In malaria-endemic zones, midwives administer **Sulfadoxine-Pyrimethamine (SP)**
 - **Second-Trimester Anomaly Scan (18–22 weeks)**: Screens fetal anatomy, spine, cardiac chambers, amniotic fluid volume, and placental localization.
 - **Third-Trimester Presentation & Growth Scan (34–36 weeks)**: Confirms cephalic presentation and rules out Placenta Previa (low-lying placenta).
 
+### 5. Maternity Billing Tab & Bed Controls (Sheet Mode vs Tabbed Mode)
+Midwives use the **Billing** tab for ANC visits, delivery consumables, postnatal care services, and direct Lab/Imaging billing. Administrators set **Nursing & Maternity Billing Mode** in **Hospital Config** to either **Sheet Mode** (unified daily **Services Rendered Sheet** with live bill accumulation, pack unit selection, and batch signing) or **Tabbed Mode** (separate search forms per category), applied consistently across both web and the native staff app. For admitted maternity patients occupying a ward bed, the patient header bar displays their live **Ward · Bed · Day** badge along with **Admit** / **Assign Bed** / **Transfer Bed** / **Discharge / Release** actions (governed by **Nurse Can Admit Patient** and **Nurse Can Discharge Patient** in Hospital Config), and both billing layouts display **Daily Bed Auto-Billing** progress, next-drop timing, and 1-click **Pause / Resume Auto-Billing** controls.
+
 ---
 
 ## Downstream Maternal Impact

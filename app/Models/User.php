@@ -141,7 +141,12 @@ class User extends Authenticatable implements Auditable
      */
     public function isUnitOrDeptHead(): bool
     {
-        return (bool) ($this->staff_profile && ($this->staff_profile->is_unit_head || $this->staff_profile->is_dept_head));
+        if ($this->staff_profile && ($this->staff_profile->is_unit_head || $this->staff_profile->is_dept_head)) {
+            return true;
+        }
+
+        return \App\Models\HR\Unit::where('head_of_unit_id', $this->id)->exists()
+            || Department::where('head_of_department_id', $this->id)->exists();
     }
 
     public function patient_profile()

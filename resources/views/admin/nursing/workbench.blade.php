@@ -236,9 +236,9 @@
         <!-- Patient Header -->
         <div class="patient-header" id="patient-header">
             <div class="patient-header-top">
-                <div style="flex: 1;">
-                    <div class="d-flex align-items-center mb-1">
-                        <div class="patient-name mb-0 me-3" id="patient-name"></div>
+                <div style="flex: 1 1 240px; min-width: 0;">
+                    <div class="d-flex align-items-center mb-1 flex-wrap gap-2">
+                        <div class="patient-name mb-0 me-2" id="patient-name"></div>
                         <button class="btn btn-sm btn-danger btn-manage-alerts" id="btn-manage-alerts" style="display:none;">
                             <i class="mdi mdi-alert-octagon"></i> Alerts
                         </button>
@@ -246,7 +246,15 @@
                     <div class="patient-meta" id="patient-meta"></div>
                     <div class="sticky-header-alerts mt-2" style="max-height: 60px; overflow-y: auto;"></div>
                 </div>
-                <div class="d-flex align-items-center gap-2 mt-2">
+                <div class="d-flex align-items-center gap-2 mt-2 flex-wrap">
+                    <button type="button" class="btn btn-sm btn-light d-none align-items-center gap-1" id="nursing-admission-widget-btn" title="Click to view days stayed, bills so far, bed & discharge controls">
+                        <i class="mdi mdi-bed"></i>
+                        <span id="nursing-admission-widget-text">Admission</span>
+                        <i class="mdi mdi-chevron-down"></i>
+                    </button>
+                    <button class="btn btn-sm btn-primary" id="btn-nurse-admit" title="Admit Patient" style="display: none;">
+                        <i class="mdi mdi-hospital-building"></i> Admit
+                    </button>
                     <button class="btn btn-sm btn-light" id="btn-edit-patient" title="Edit Patient" style="display: none;">
                         <i class="mdi mdi-pencil"></i> Edit
                     </button>

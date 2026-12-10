@@ -64,6 +64,43 @@
             @endif
         </div>
         @endif
+
+        {{-- Synced Daily Bed Auto-Billing, Folio Chips & Pending-Bill Release Sign-Off --}}
+        @if(!empty($data['folio_breakdown']) || !empty($data['bed_billing']) || !empty($data['release_signoff']['signed_off']))
+        <div class="mt-2 pt-2 border-top small">
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-1">
+                <div>
+                    <span class="badge {{ !empty($data['bed_billing']['is_paused']) ? 'bg-warning text-dark' : (!empty($data['bed_billing']['today_billed']) ? 'bg-success text-white' : 'bg-info text-white') }}">
+                        {{ !empty($data['bed_billing']['is_paused']) ? 'Bed Auto-Bill PAUSED' : ($data['bed_billing']['status_label'] ?? 'Bed Billing') }}
+                    </span>
+                    <span class="text-muted ms-1">
+                        ₦{{ number_format($data['bed_billing']['daily_rate_payable'] ?? 0, 2) }}/day ·
+                        {{ $data['bed_billing']['days_billed'] ?? 0 }} / {{ $data['bed_billing']['days_admitted'] ?? 1 }} bed day(s) billed
+                    </span>
+                </div>
+                @if(!empty($data['folio_breakdown']))
+                <div class="d-flex flex-wrap gap-1">
+                    <span class="badge bg-light text-dark border">Beds: ₦{{ number_format($data['folio_breakdown']['bed_total'] ?? 0, 2) }}</span>
+                    <span class="badge bg-light text-dark border">Services: ₦{{ number_format($data['folio_breakdown']['services_total'] ?? 0, 2) }}</span>
+                    <span class="badge bg-light text-dark border">Consumables: ₦{{ number_format($data['folio_breakdown']['consumables_total'] ?? 0, 2) }}</span>
+                    <span class="badge bg-light text-dark border">Orders/Rx: ₦{{ number_format($data['folio_breakdown']['clinical_orders_total'] ?? 0, 2) }}</span>
+                </div>
+                @endif
+            </div>
+            @if(!empty($data['release_signoff']['signed_off']))
+            <div class="alert alert-warning py-1 px-2 mb-0 mt-1">
+                <i class="mdi mdi-file-sign me-1"></i>
+                <strong>Bed Released with Pending Bills:</strong>
+                {{ $data['release_signoff']['by_name'] ?? 'Clinician' }}
+                @if(!empty($data['release_signoff']['at_label'])) ({{ $data['release_signoff']['at_label'] }}) @endif
+                — {{ $data['release_signoff']['reason'] ?? '' }}
+                @if(isset($data['release_signoff']['unpaid_balance']))
+                    · Balance at release: <strong>₦{{ number_format($data['release_signoff']['unpaid_balance'], 2) }}</strong>
+                @endif
+            </div>
+            @endif
+        </div>
+        @endif
     </div>
 
     <div class="row mb-4">
@@ -232,7 +269,7 @@
                                             <div class="col-md-5">
                                                 <div class="font-weight-bold text-dark" style="font-size:0.95rem;">{{ $item['name'] }}</div>
                                                 <small class="text-muted"><i class="mdi mdi-clock-outline me-1"></i>{{ $item['date'] }} &bull; Qty: {{ $item['qty'] }}</small>
-                                                @include('admin.ops_audit.partials.posr_properties', ['req' => $item['model']])
+                                                @include('admin.ops_audit.partials.posr_properties', ['req' => $item['model'] ?? null])
                                             </div>
                                             <div class="col-md-4 border-start px-3">
                                                 @if($item['payment_method'])

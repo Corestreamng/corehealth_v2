@@ -513,8 +513,9 @@ function loadPatient(patientId) {
     hideAllViews();
 
     // Show patient workspace
-    $('#workspace-content').show().addClass('active').data('patient-id', patientId);
-    $('#patient-header').addClass('active').data('patient-id', patientId);
+    $('#empty-state').hide();
+    $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show().data('patient-id', patientId);
+    $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show().data('patient-id', patientId);
 
     // Show loading indicator
     $('#patient-name').html('<i class="mdi mdi-loading mdi-spin"></i> Loading...');
@@ -643,6 +644,7 @@ function displayPatientInfo(patient) {
             <span>${patient.hmo_name} ${patient.hmo_category && patient.hmo_category !== 'N/A' ? '[' + patient.hmo_category + ']' : ''} ${patient.hmo_no ? '(' + patient.hmo_no + ')' : ''}</span>
         </div>
         ` : ''}
+        ${typeof window.renderPatientAdmissionBadge === 'function' ? window.renderPatientAdmissionBadge(patient) : ''}
         ${allergiesHtml}
     `;
 
@@ -1277,8 +1279,8 @@ function hideWardDashboard() {
 
     // Show appropriate view based on patient selection state
     if (currentPatient) {
-        $('#patient-header').addClass('active');
-        $('#workspace-content').show().addClass('active');
+        $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
+        $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
     } else {
         $('#empty-state').show();
     }

@@ -865,22 +865,33 @@ $(document).on('click', '#set-schedule-btn', function() {
     var $selectedOpt = $('#drug-select').find('option:selected');
     var isDirect = $selectedOpt.data('is-direct') || false;
 
+    var scheduleProdId = '';
     if (isDirect) {
         // Direct entry: populate drug_source, product_id/external_drug_name
         var drugSource = $selectedOpt.data('drug-source') || '';
-        var productId = $selectedOpt.data('product-id') || '';
+        scheduleProdId = $selectedOpt.data('product-id') || '';
         var externalDrugName = $selectedOpt.data('external-drug-name') || '';
 
         $('#schedule_medication_id').val(''); // No POSR for direct entries
         $('#schedule_drug_source').val(drugSource);
-        $('#schedule_product_id').val(productId);
+        $('#schedule_product_id').val(scheduleProdId);
         $('#schedule_external_drug_name').val(externalDrugName);
     } else {
         // Standard POSR medication
+        var rxObj = $selectedOpt.data('rx') || (window._rxLookup ? window._rxLookup[selectedMedication] : null);
+        scheduleProdId = (rxObj && rxObj.product_id) || $selectedOpt.data('product-id') || '';
         $('#schedule_medication_id').val(selectedMedication);
         $('#schedule_drug_source').val('pharmacy_dispensed');
         $('#schedule_product_id').val('');
         $('#schedule_external_drug_name').val('');
+    }
+
+    if (scheduleProdId && window.CoreHealth && window.CoreHealth.PackStepper) {
+        $('#schedule-pack-stepper-wrap').show();
+        window.CoreHealth.PackStepper.mount($('#schedule-pack-stepper'), scheduleProdId, { preferDefaultDispense: true, emitInitial: true });
+    } else {
+        $('#schedule-pack-stepper-wrap').hide();
+        $('#schedule-pack-stepper').empty().removeData('pack-stepper-api');
     }
 
     $('#schedule_date').val(new Date().toISOString().split('T')[0]);
@@ -891,12 +902,25 @@ $(document).on('click', '#set-schedule-btn', function() {
 $(document).on('submit', '#setScheduleForm', function(e) {
     e.preventDefault();
 
+    var extraPayload = '&_token=' + CSRF_TOKEN;
+    var packApi = $('#schedule-pack-stepper').data('pack-stepper-api');
+    if (packApi) {
+        var st = packApi.getState();
+        if (st && st.totalBaseQty > 0) {
+            extraPayload += '&qty=' + encodeURIComponent(st.totalBaseQty);
+            st.breakdown.forEach(function(row, idx) {
+                extraPayload += '&packaging_breakdown[' + idx + '][packaging_id]=' + encodeURIComponent(row.packaging_id || '');
+                extraPayload += '&packaging_breakdown[' + idx + '][count]=' + encodeURIComponent(row.count);
+            });
+        }
+    }
+
     const formData = $(this).serialize();
 
     $.ajax({
         url: medicationChartScheduleRoute,
         type: 'POST',
-        data: formData + '&_token=' + CSRF_TOKEN,
+        data: formData + extraPayload,
         success: function(response) {
             if (response.success) {
                 toastr.success('Schedule created successfully.');
@@ -1108,8 +1132,31 @@ $(document).on('click', '[data-bs-target="#administerModal"]', function() {
         $('#administered_route').val(schedule.route);
         $('#administered_note').val('');
         $('#administer_store_id').val('');
-        $('#administer_qty').val(1);
+        $('#administer_qty').val(schedule.qty || 1);
+        $('#administer_pharmacy_qty').val(schedule.qty || 1);
         $('#administer_external_qty').val(1);
+
+        var adminProdId = $('#administer_product_id').val();
+        if (adminProdId && scheduleDrugSource !== 'patient_own' && window.CoreHealth && window.CoreHealth.PackStepper) {
+            $('#administer-pack-stepper-wrap').show();
+            window.CoreHealth.PackStepper.mount($('#administer-pack-stepper'), adminProdId, {
+                initialQty: schedule.qty || 1,
+                initialBreakdown: Array.isArray(schedule.packaging_breakdown) ? schedule.packaging_breakdown : null,
+                emitInitial: true,
+                onChange: function(st) {
+                    if (st.totalBaseQty > 0) {
+                        if (scheduleDrugSource === 'ward_stock') {
+                            $('#administer_qty').val(Math.max(1, Math.ceil(st.totalBaseQty)));
+                        } else {
+                            $('#administer_pharmacy_qty').val(st.totalBaseQty);
+                        }
+                    }
+                }
+            });
+        } else {
+            $('#administer-pack-stepper-wrap').hide();
+            $('#administer-pack-stepper').empty().removeData('pack-stepper-api');
+        }
 
         // Show scheduled/administered counts
         var counts = window._currentMedCounts || { totalScheduled: 0, totalAdministered: 0 };
@@ -1241,6 +1288,14 @@ $(document).on('submit', '#administerForm', function(e) {
             formData.product_id = $('#administer_product_id').val();
             formData.store_id = $('#administer_store_id').val();
             formData.qty = $('#administer_qty').val();
+            var adminPackApi = $('#administer-pack-stepper').data('pack-stepper-api');
+            if (adminPackApi) {
+                var pst = adminPackApi.getState();
+                if (pst && pst.breakdown.length) {
+                    formData.qty = Math.max(1, Math.ceil(pst.totalBaseQty));
+                    formData.packaging_breakdown = pst.breakdown;
+                }
+            }
         } else {
             formData.external_drug_name = $('#administer_external_drug_name').val();
             formData.external_qty = $('#administer_external_qty').val();
@@ -1288,10 +1343,22 @@ $(document).on('submit', '#administerForm', function(e) {
         return;
     }
 
+    var extraPharm = '&qty=' + pharmacyQty + '&_token=' + CSRF_TOKEN;
+    var pharmPackApi = $('#administer-pack-stepper').data('pack-stepper-api');
+    if (pharmPackApi) {
+        var ppst = pharmPackApi.getState();
+        if (ppst && ppst.breakdown.length) {
+            ppst.breakdown.forEach(function(row, idx) {
+                extraPharm += '&packaging_breakdown[' + idx + '][packaging_id]=' + encodeURIComponent(row.packaging_id || '');
+                extraPharm += '&packaging_breakdown[' + idx + '][count]=' + encodeURIComponent(row.count);
+            });
+        }
+    }
+
     $.ajax({
         url: medicationChartAdministerRoute,
         type: 'POST',
-        data: $('#administerForm').serialize() + '&qty=' + pharmacyQty + '&_token=' + CSRF_TOKEN,
+        data: $('#administerForm').serialize() + extraPharm,
         success: function(response) {
             $btn.prop('disabled', false).html(originalBtnHtml);
             if (response.success) {
@@ -1728,6 +1795,19 @@ $(document).on('click', '#ws_product_results li[data-id]', function() {
     }
 
     $('#ws_product_info').slideDown(200);
+
+    if (window.CoreHealth && window.CoreHealth.PackStepper) {
+        $('#ws-pack-stepper-wrap').show();
+        window.CoreHealth.PackStepper.mount($('#ws-pack-stepper'), id, {
+            preferDefaultDispense: true,
+            emitInitial: true,
+            onChange: function(st) {
+                if (st.totalBaseQty > 0) {
+                    $('#ws_qty').val(Math.max(1, Math.ceil(st.totalBaseQty)));
+                }
+            }
+        });
+    }
 });
 
 // ── Ward Stock: Update stock when store changes ─────────────
@@ -1802,6 +1882,14 @@ $('#wardStockForm').on('submit', function(e) {
         note: $('#ws_comment').val(),
         bill_patient: $('#ws_bill_patient').is(':checked') ? 1 : 0
     };
+    var wsPackApi = $('#ws-pack-stepper').data('pack-stepper-api');
+    if (wsPackApi) {
+        var wst = wsPackApi.getState();
+        if (wst && wst.breakdown.length) {
+            formData.qty = Math.max(1, Math.ceil(wst.totalBaseQty));
+            formData.packaging_breakdown = wst.breakdown;
+        }
+    }
 
     $.ajax({
         url: url,

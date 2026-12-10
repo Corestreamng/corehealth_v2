@@ -821,15 +821,46 @@ if (typeof window.wbRoute !== 'function') {
         });
 
         // Quick action: Admit to Ward
-        $('#btn-admit-to-ward').on('click', function() {
+        const onMaternityBedFlowDone = function() {
+            if (typeof loadQueueCounts === 'function') loadQueueCounts();
+            if (currentPatientData && currentPatientData.id && typeof loadPatient === 'function') {
+                loadPatient(currentPatientData.id);
+            }
+            if (window.BillingKit) BillingKit.refresh();
+        };
+
+        $('#btn-admit-to-ward').off('click').on('click', function() {
             if (!currentPatientData) return;
-            openAdmitModal(currentPatientData.id, currentPatientData.name, null);
+            if (window.UnifiedBedFlow) {
+                window.UnifiedBedFlow.openAdmit(currentPatientData, onMaternityBedFlowDone);
+            } else {
+                openAdmitModal(currentPatientData.id, currentPatientData.name, null);
+            }
         });
 
-        // Quick action: Discharge from Ward
-        $('#btn-discharge-from-ward').on('click', function() {
+        $('#admission-status-container').off('click').on('click', function() {
             if (!currentPatientData || !currentPatientData.admission_request) return;
-            openDischargeModal(currentPatientData.id, currentPatientData.name, currentPatientData.admission_request.id);
+            const cfg = window.WORKBENCH_CONFIG || {};
+            const canDischarge = cfg.nurseCanDischarge !== false;
+            if (typeof window.openAdmissionOverviewModal === 'function') {
+                window.openAdmissionOverviewModal(currentPatientData, {
+                    allowControls: true,
+                    canDischarge: canDischarge,
+                    onAssignBed: function(a, p) {
+                        if (window.UnifiedBedFlow) window.UnifiedBedFlow.openAssignBed(a.id, p || currentPatientData, onMaternityBedFlowDone);
+                    },
+                    onTransferBed: function(a, p) {
+                        if (window.UnifiedBedFlow) window.UnifiedBedFlow.openTransferBed(a.id, p || currentPatientData, onMaternityBedFlowDone);
+                    },
+                    onDischarge: function(a, p) {
+                        if (window.UnifiedBedFlow) window.UnifiedBedFlow.openDischarge(a.id, p || currentPatientData, onMaternityBedFlowDone);
+                    },
+                    onOpenBilling: function() {
+                        if (typeof switchWorkspaceTab === 'function') switchWorkspaceTab('billing');
+                    },
+                    onBillingChanged: onMaternityBedFlowDone,
+                });
+            }
         });
 
         $('#btn-close-reports').on('click', function() {

@@ -324,6 +324,8 @@ class LabWorkbenchController extends Controller
         $latestLabNumber = $requests->whereNotNull('lab_number')->where('lab_number', '!=', '')->first()?->lab_number
             ?? LabServiceRequest::where('patient_id', $patientId)->whereNotNull('lab_number')->where('lab_number', '!=', '')->orderBy('id', 'desc')->value('lab_number');
 
+        $admissionSummary = $patient->activeAdmissionSummary();
+
         return response()->json([
             'patient' => [
                 'id' => $patient->id,
@@ -357,6 +359,8 @@ class LabWorkbenchController extends Controller
                 'registered_by_name' => $patient->registered_by_name,
                 'can_edit' => $patient->can_edit,
                 'latest_lab_number' => $latestLabNumber,
+                'is_admitted' => (bool) ($admissionSummary && $admissionSummary['bed_id']),
+                'admission' => $admissionSummary,
             ],
             'requests' => [
                 'billing' => $billing,

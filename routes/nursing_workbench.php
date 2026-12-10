@@ -90,6 +90,13 @@ Route::middleware(['web', 'auth'])->prefix('nursing-workbench')->name('nursing-w
     Route::post('/add-consumable-bill', [NursingWorkbenchController::class, 'addConsumableBill'])->name('billing.add-consumable');
     Route::post('/add-lab-bill', [NursingWorkbenchController::class, 'addLabBill'])->name('billing.add-lab-bill');
     Route::post('/add-imaging-bill', [NursingWorkbenchController::class, 'addImagingBill'])->name('billing.add-imaging-bill');
+    Route::get('/patient/{patientId}/billing-sheet', [NursingWorkbenchController::class, 'getBillingSheet'])->name('billing.sheet');
+    Route::get('/patient/{patientId}/bed-billing-status', [NursingWorkbenchController::class, 'getBedBillingStatus'])->name('billing.bed-status');
+    Route::post('/admission/{admissionId}/bed-billing/toggle-pause', [NursingWorkbenchController::class, 'toggleBedBillingPause'])->name('billing.bed-toggle-pause');
+    Route::post('/admission/{admissionId}/bed-billing/bill-today', [NursingWorkbenchController::class, 'billBedToday'])->name('billing.bed-bill-today');
+    Route::post('/billing/sign-sheet', [NursingWorkbenchController::class, 'signBillingSheet'])->name('billing.sign-sheet');
+    Route::post('/billing/sheet-items', [NursingWorkbenchController::class, 'pinSheetItem'])->name('billing.sheet-items.store');
+    Route::delete('/billing/sheet-items/{id}', [NursingWorkbenchController::class, 'unpinSheetItem'])->name('billing.sheet-items.destroy');
     Route::delete('/remove-bill/{id}', [NursingWorkbenchController::class, 'removeBillItem'])->name('billing.remove');
 
     // Nurse Billing URL Aliases (supporting /billing/... sub-path patterns)
@@ -159,6 +166,7 @@ Route::middleware(['web', 'auth'])->prefix('nursing-workbench')->name('nursing-w
     Route::post('/bed/{bedId}/available', [NursingWorkbenchController::class, 'setBedAvailable'])->name('bed.available');
 
     // Admission Workflow
+    Route::post('/admit-patient', [NursingWorkbenchController::class, 'admitPatient'])->name('admit-patient');
     Route::get('/admission/{admissionId}/details', [NursingWorkbenchController::class, 'getAdmissionDetails'])->name('admission.details');
     Route::get('/admission/{admissionId}/checklist', [NursingWorkbenchController::class, 'getAdmissionChecklist'])->name('admission.checklist');
     Route::post('/admission-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeAdmissionChecklistItem'])->name('admission-checklist.complete');
@@ -167,6 +175,7 @@ Route::middleware(['web', 'auth'])->prefix('nursing-workbench')->name('nursing-w
     Route::post('/admission/{admissionId}/transfer-ward', [NursingWorkbenchController::class, 'transferWard'])->name('admission.transfer-ward');
 
     // Discharge Workflow
+    Route::get('/admission/{admissionId}/discharge-preview', [NursingWorkbenchController::class, 'getDischargePreview'])->name('admission.discharge-preview');
     Route::get('/admission/{admissionId}/discharge-checklist', [NursingWorkbenchController::class, 'getDischargeChecklist'])->name('discharge.checklist');
     Route::post('/discharge-checklist/item/{itemId}/complete', [NursingWorkbenchController::class, 'completeDischargeChecklistItem'])->name('discharge-checklist.complete');
     Route::post('/discharge-checklist/item/{itemId}/waive', [NursingWorkbenchController::class, 'waiveDischargeChecklistItem'])->name('discharge-checklist.waive');

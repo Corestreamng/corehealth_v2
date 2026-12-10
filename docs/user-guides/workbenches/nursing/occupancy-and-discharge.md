@@ -54,17 +54,15 @@ Track physical bed space utilization in real time, assign admitted patients to v
 - **`CLEANING / DIRTY` (Orange Tile)**: Released by discharged patient; awaiting housekeeping terminal cleaning.
 - **`ISOLATION / MAINTENANCE` (Red Tile)**: Out of service or reserved for infectious contact precautions.
 
-### 4. Executing an Inter-Ward Transfer
-When a patient requires clinical step-up (e.g. transfer to ICU) or step-down to general ward:
-1. Load patient workspace and click **`Transfer Ward`** (`#btn-transfer-ward`).
-2. **Current Ward**: `Female Surgical Ward &bull; Bed 4`.
-3. **Destination Ward (*Required)**: Select `Intensive Care Unit (ICU)` or `Private Amenity Ward`.
-4. **Target Bed (*Required)**: Select verified vacant bed space (e.g. `ICU Bed 2`).
-5. **Clinical Transfer Reason (*Required)**: Document medical rationale (e.g. `Postoperative respiratory monitoring requiring arterial line management`).
-6. Click **`Confirm Ward Transfer`**. The transfer executes immediately:
-   - *Female Surgical Ward Bed 4* releases to `CLEANING`.
-   - *ICU Bed 2* activates as `OCCUPIED`.
-   - The clinical chart, MAR, and fluid balance records transfer seamlessly.
+### 4. Interactive Admission Widget Popup & Inter-Ward Bed Actions
+Instead of crowding the patient header with separate buttons, admitted patients show a single compact, clickable **Admission Widget** (`Ward · Bed · Day N`, wrapping cleanly on smaller screens). Clicking it opens the **Admission & Stay Details** popup displaying:
+- **Stay & Bed Overview**: Ward, Bed, Daily Rate, Admission Date, Clinician, and Admission Reason.
+- **Days Stayed So Far & Daily Bed Billing Progress**: Real-time `Days Stayed`, `Bed Days Billed / Days Admitted` progress bar, Next Drop Schedule, and inline **Pause / Resume Auto-Bill** or **Drop Today's Bill** controls.
+- **Bills So Far (Stay Folio Breakdown)**: Real-time `Total Billed`, `HMO Covered`, `Paid`, and `Balance Due` alongside itemized category pills (`Beds`, `Services`, `Consumables`, `Lab / Imaging / Rx Orders`) and a shortcut to open the Billing Sheet.
+- **Consolidated Footer Controls** (for Nurses/Midwives): **`Assign Bed`**, **`Transfer Bed`**, or **`Discharge & Release Bed`**, opening a scrollable window with the confirm button pinned cleanly in the footer. When no active admission exists and **Hospital Config → Nurse Can Admit Patient** is enabled, a single **`Admit`** control appears in the header.
+
+### 5. Multi-Level Packaging on Consumables & Medication Chart
+Both inpatient **Consumables Billing** (Sheet Mode *Mix Packs* and Tabbed Mode) and the **Nurse Medication Chart** (**Schedule Timing**, **Scheduled Administration**, and **Ward Stock Direct Administration**) support **Pharmacy-style multi-level pack steppers** (e.g., `1 Box + 2 Pack + 3 Pieces`), computing base units and live totals automatically.
 
 ---
 
@@ -109,16 +107,24 @@ Coordinate patient departure, counsel on take-home medications, reconcile all be
 2. **Take-Home Medications (TTOs) & Patient Education**:
    - Nurse inspects prescribed discharge medications (*Oral Antibiotics*, *Analgesics*).
    - Educates patient and family regarding dose schedules, red-flag symptoms (fever $>38^\circ\text{C}$, surgical wound redness, severe abdominal pain), and clinic follow-up date (7 days at Surgical Outpatient Clinic).
-3. **Nursing Billing Reconciliation (`#billing-tab`)**:
-   - Nurse reviews all billed items logged during the inpatient stay (bed stay charges, daily wound dressings, cannulation kits).
-   - Verifies that all administered consumables are accounted for.
+### 3. Nursing Billing Reconciliation & Services Rendered Sheet
+Nurses open the **Billing** tab to record daily services and consumables rendered to admitted or visiting patients, and to track real-time folio accumulation. Administrators choose the default layout under **Administration → Hospital Config → Nursing & Maternity Billing Mode**:
+- **Sheet Mode (Default)**: Opens a unified **Services Rendered Sheet** showing the patient's active admission (`Ward / Bed / Day`), day selector (`Today`, `Yesterday`, or any day since admission), dispensing store selector, **Product Type Filter** (`All Product Types`, `Consumable`, `Drug`, `Utility` — treating billable ward drugs alongside supplies), and a live 4-metric accumulation strip (**Selected Day**, **Total Accumulated Bill**, **HMO / Paid**, **Balance Due**) that updates instantaneously as items are staged.
+  - **1-Click Daily Signing, Rich Signatures & Multi-Level Packaging**: Tap **`+`** on any service, consumable, or drug row (or search in **Quick Search** to inspect an item's live rate and stage quantities manually) to choose pack/unit sizes or mix multi-level packages with the base-unit equivalent subtext always displayed, preview projected totals and HMO coverage badges (`Express` / `Primary · Auth` / `Secondary · Auth`) immediately, then click **Sign & Bill Selected** to commit all staged items in one step with nurse signature and FIFO stock deduction. Each signed day pill displays a status icon, quantity, staff initials, and time; hovering reveals a summary tooltip, and clicking the pill opens a **Signature Details** modal with the full signatory, timestamp, payable vs. HMO claim, payment/delivery status, and an **Undo / Remove** action when eligible. Staged items and open pack steppers clear automatically after signing, and the sheet refreshes only after completed actions.
+  - **Customizing the Ward Sheet**: Use **Quick Search** (filtered by the active Product Type) to find any hospital service, consumable, or drug and click **Pin** (`★`) to keep it pinned at the top while still showing the full consumables and drug catalog below. Wrongly signed items that are still unpaid and undispensed can be undone directly from the day cell (reversing consumable stock automatically).
+  - **Direct Lab / Imaging & History**: Separate tabs in the same panel handle one-click Direct Lab/Imaging billing and full **Billing History**.
+- **Tabbed Mode**: Uses the traditional separate **Services**, **Labs**, **Imaging**, **Consumables**, and **Billing History** tabs with Product Type filtering (`Consumable`, `Drug`, `Utility`), multi-level pack selection, and always-visible base-unit equivalent subtext.
+- **Consumable Store Price vs. Medication (`Med (Tariff + Rx)`) Context**: In both **Sheet Mode** and **Tabbed Mode**, leaving **Med (Tariff + Rx)** unchecked bills the item as a **Ward Consumable at the selected store's selling price** (`Store Override` or global product price fallback), bypassing HMO drug tariffs **even for `drug`-type items** stocked on the ward (such as IV fluids or injectables). Checking **Med (Tariff + Rx)** switches the live unit rate to the **HMO Drug Tariff** (or standard drug rate), asks for a dose/frequency, and records a linked prescription entry. Pharmacy Workbench prescriptions remain unchanged on HMO tariffs.
+
+![Nursing Billing Sheet with Store Rate and Med Context](/images/workbenches/nursing-billing-med-context.jpg)
+- **Daily Bed Auto-Billing Monitor & Unified Admission Breakdown (All Views)**: Sheet Mode, Tabbed Mode, and the clickable Patient Header **Admission Widget** (`Ward · Bed · Day`) display the same synced real-time stay folio breakdown (Beds, Services, Consumables, Lab/Imaging/Rx, HMO Claims Summary, Discounts, Daily Bed Auto-Billing status/pause controls, and expandable Day-by-Day Timeline + Printable Bill) matching the **HMO Workbench Admissions Tab** and **Ops Audit Admission Details** view.
+
 4. **Billing Workbench Financial Clearance**:
    - Cashier at Billing Workbench verifies that the HMO claim or cash co-payment has been completed and stamps the discharge slip electronically.
-5. **Bed Decontamination & Release**:
-   - Nurse clicks **`Complete Discharge & Release Bed`** (`#btn-complete-discharge`).
-   - The patient file status updates to `DISCHARGED`.
-   - The bed status transitions from `OCCUPIED` to `CLEANING`.
-   - An automated task notification alerts Housekeeping to perform terminal disinfection.
+5. **Pre-Flight Clearance, Pending-Bill Sign-Off, Checklist & Bed Release**:
+   - Clinicians and nurses open **Release Bed & Complete Discharge** from the patient header bar (also integrated into Doctor `new_encounter` Admit/Discharge when **Hospital Config → Doctor Does Full Discharge** is enabled, and directly on Nursing/Maternity when **Nurse Can Discharge Patient** is enabled).
+   - The scrollable clearance window displays any unpaid stay/bed charges or pending HMO claim validations upfront while keeping **`Complete Discharge & Release Bed`** pinned in the footer so long discharge checklists never push the confirm button off-screen.
+   - When urgent bed turnover is needed before settlement, checking **Sign off & release bed with pending bills** and entering a sign-off reason (with presets such as *Family settling at Cashier*, *HMO / Corporate pending*, or *Approved credit release*) releases the physical bed, records the signed-off balance and author for audit in HMO Workbench & Ops Audit, and keeps unpaid charges queued for Cashier settlement.
 
 ---
 

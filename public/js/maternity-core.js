@@ -28,6 +28,12 @@ if (typeof window.wbRoute !== 'function') {
         removeBillBase: '/nursing-workbench/remove-bill',
         pendingBillsBase: '/nursing-workbench/patient',
         serviceRequestsBase: '/nursing-workbench/patient',
+        billingSheetBase: window.WORKBENCH_CONFIG.billingSheetBase || '/nursing-workbench/patient',
+        admissionBedBillingBase: window.WORKBENCH_CONFIG.admissionBedBillingBase || '/nursing-workbench/admission',
+        signSheetRoute: window.WORKBENCH_CONFIG.signSheetRoute || '/nursing-workbench/billing/sign-sheet',
+        sheetItemsRoute: window.WORKBENCH_CONFIG.sheetItemsRoute || '/nursing-workbench/billing/sheet-items',
+        sheetScope: 'maternity',
+        billingMode: window.WORKBENCH_CONFIG.billingMode || 'sheet',
         searchServicesRoute: window.WORKBENCH_CONFIG.searchServicesRoute,
         searchProductsRoute: window.WORKBENCH_CONFIG.searchProductsRoute,
         productBatchesRoute: window.WORKBENCH_CONFIG.productBatchesRoute,
@@ -35,6 +41,7 @@ if (typeof window.wbRoute !== 'function') {
         imagingCategoryId: 6,
         resolvedStoreId: window.WORKBENCH_CONFIG.resolvedStoreId,
         resolvedStoreName: window.WORKBENCH_CONFIG.resolvedStoreName,
+        accessibleStores: window.WORKBENCH_CONFIG.accessibleStores || [],
         showMedicationOption: true,
     };
     // ═══════════════════════════════════════════════════════════════
@@ -200,9 +207,28 @@ if (typeof window.wbRoute !== 'function') {
         $('#empty-state').hide();
         $('#queue-view').removeClass('active').hide();
         $('#reports-view').removeClass('active').hide();
+        $('#ward-dashboard-view').removeClass('active').hide();
         $('#patient-header').removeClass('active');
         $('#workspace-content').removeClass('active').hide();
     }
+
+    $(document).on('click', '#btn-ward-dashboard', function() {
+        hideAllViews();
+        $('#ward-dashboard-view').addClass('active').css('display', 'flex');
+        if (typeof WardDashboard !== 'undefined' && typeof WardDashboard.loadDashboardData === 'function') {
+            WardDashboard.loadDashboardData();
+        }
+    });
+
+    $(document).on('click', '#btn-close-ward-dashboard', function() {
+        $('#ward-dashboard-view').removeClass('active').hide().css('display', '');
+        if (currentPatientId) {
+            $('#patient-header').addClass('active');
+            $('#workspace-content').addClass('active').show();
+        } else {
+            $('#empty-state').show();
+        }
+    });
 
     function showQueue(filter) {
         hideAllViews();
@@ -438,8 +464,9 @@ if (typeof window.wbRoute !== 'function') {
 
         hideAllViews();
 
-        $('#workspace-content').show().addClass('active');
-        $('#patient-header').addClass('active');
+        $('#empty-state').hide();
+        $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
+        $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
         $('#left-panel').addClass('hidden');
         $('#main-workspace').addClass('active');
 
@@ -485,37 +512,37 @@ if (typeof window.wbRoute !== 'function') {
                         $('#btn-discharge-patient').hide();
                     }
                     
-                    // Show Admit or Ward Discharge button
+                    // Compact interactive Admission Widget (opens stay days, bills so far & bed/discharge popup)
                     const $admContainer = $('#admission-status-container');
                     const $admText = $('#admission-status-text');
-                    
+                    const cfg = window.WORKBENCH_CONFIG || {};
+                    const canAdmit = cfg.nurseCanAdmit !== false;
+
                     $admContainer.removeClass('d-flex').addClass('d-none');
                     $('#btn-admit-to-ward').hide();
-                    $('#btn-discharge-from-ward').hide();
 
                     if (data.admission_request) {
                         $admContainer.removeClass('d-none').addClass('d-flex');
                         let statusHtml = '';
                         const req = data.admission_request;
-                        
+                        const adm = data.admission || null;
+                        const daysPart = (adm && adm.days_admitted) ? (' · Day ' + adm.days_admitted) : '';
+                        const pausePart = (adm && adm.auto_bed_billing_paused) ? ' · Paused' : '';
+
                         if (req.status === 'discharge_requested' || req.status === 'discharge_checklist') {
-                            statusHtml = '<span class="fw-bold text-warning" style="font-size: 0.68rem;">Discharge Req</span><small class="text-muted" style="font-size: 0.58rem;">Awaiting Nursing</small>';
+                            statusHtml = '<span class="fw-bold text-warning" style="font-size: 0.68rem;">Discharge Req' + daysPart + '</span><small class="text-muted" style="font-size: 0.58rem;">' + (req.bed ? req.bed : 'Awaiting Nursing') + pausePart + '</small>';
                         } else if (req.status === 'pending_checklist' || req.status === 'checklist_pending') {
-                            statusHtml = '<span class="fw-bold text-info" style="font-size: 0.68rem;">Admission Req</span><small class="text-muted" style="font-size: 0.58rem;">Pending Checklist</small>';
+                            statusHtml = '<span class="fw-bold text-info" style="font-size: 0.68rem;">Admission Req' + daysPart + '</span><small class="text-muted" style="font-size: 0.58rem;">Pending Bed</small>';
                         } else if (req.status === 'requested') {
                             statusHtml = '<span class="fw-bold text-primary" style="font-size: 0.68rem;">Pending Admission</span><small class="text-muted" style="font-size: 0.58rem;">Requested</small>';
                         } else if (req.discharged) {
                             statusHtml = '<span class="fw-bold text-secondary" style="font-size: 0.68rem;">Discharged</span>';
                         } else {
-                            statusHtml = '<span class="fw-bold text-dark" style="font-size: 0.68rem;">Admitted</span><small class="text-muted" style="font-size: 0.58rem;">' + (req.bed ? req.bed : 'Pending Bed') + '</small>';
+                            statusHtml = '<span class="fw-bold text-dark" style="font-size: 0.68rem;">Admitted' + daysPart + '</span><small class="text-muted" style="font-size: 0.58rem;">' + (req.bed ? req.bed : 'Pending Bed') + pausePart + '</small>';
                         }
-                        
-                        $admText.html(statusHtml);
 
-                        if (!req.discharged && req.status !== 'discharge_requested' && req.status !== 'discharge_checklist' && req.status !== 'requested' && req.status !== 'pending_checklist' && req.status !== 'checklist_pending') {
-                            $('#btn-discharge-from-ward').show().prop('disabled', false);
-                        }
-                    } else {
+                        $admText.html(statusHtml);
+                    } else if (canAdmit) {
                         $('#btn-admit-to-ward').show().prop('disabled', false);
                     }
                 } else {
@@ -523,7 +550,6 @@ if (typeof window.wbRoute !== 'function') {
                     $('#btn-print-road-card').hide();
                     $('#btn-discharge-patient').hide();
                     $('#btn-admit-to-ward').hide();
-                    $('#btn-discharge-from-ward').hide();
                     $('#admission-status-container').removeClass('d-flex').addClass('d-none');
                 }
 
@@ -592,6 +618,9 @@ if (typeof window.wbRoute !== 'function') {
                 metaHtml += `<div class="patient-meta-item"><i class="mdi mdi-calendar-star"></i><span>EDD: ${e.edd}</span></div>`;
             }
             metaHtml += `<div class="patient-meta-item"><i class="mdi mdi-human-pregnant"></i><span>G${e.gravida || '?'}P${e.parity || '?'}</span></div>`;
+        }
+        if (typeof window.renderPatientAdmissionBadge === 'function') {
+            metaHtml += window.renderPatientAdmissionBadge(patient);
         }
         $('#patient-meta').html(metaHtml);
 

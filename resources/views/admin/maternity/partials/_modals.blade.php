@@ -670,7 +670,6 @@
 @include('admin.partials.invest_res_view_imaging_js')
 @include('admin.partials.invest_res_view_modal')
 @include('admin.partials.invest_res_view_js')
-@include('admin.partials.ward_dashboard')
 
 <!-- Discharge Maternity Enrollment Modal -->
 <div class="modal fade" id="dischargeModal" tabindex="-1" aria-labelledby="dischargeModalLabel" aria-hidden="true">
@@ -738,4 +737,5 @@
 @include('admin.partials.store_context_override_modal')
 @include('admin.partials.bundle_view_modal')
 @include('admin.partials.bundle_remove_modal')
+@include('admin.partials.unified_bed_admission_modal')
 

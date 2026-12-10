@@ -157,6 +157,10 @@ $sett = appsettings();
                 <span>Outreach Reports</span>
             </button>
 
+            <button class="quick-action-btn" id="btn-ward-dashboard">
+                <i class="mdi mdi-hospital-building text-primary"></i>
+                <span>Ward Dashboard</span>
+            </button>
             <button class="quick-action-btn" id="btn-discharge-patient" disabled title="Discharge maternity enrollment" style="display:none;">
                 <i class="mdi mdi-exit-run text-danger"></i>
                 <span>Discharge</span>
@@ -317,6 +321,9 @@ $sett = appsettings();
             </div>
         </div>
 
+        <!-- Ward Dashboard View -->
+        @include('admin.nursing.partials.views._ward_dashboard_view')
+
         <!-- Patient Header (SHARED PATTERN) -->
         <div class="patient-header" id="patient-header">
             <div class="patient-header-top">
@@ -337,15 +344,13 @@ $sett = appsettings();
                         <i class="mdi mdi-baby-face-outline"></i> Road to Health
                     </button>
                     
-                    <div id="admission-status-container" class="d-none align-items-center px-2 py-1 bg-light rounded border me-2" style="gap: 5px;">
-                        <i class="fa fa-bed" style="color: var(--maternity-pink, #e91e63); font-size: 0.75rem;"></i>
+                    <button type="button" id="admission-status-container" class="btn btn-sm btn-light d-none align-items-center px-2 py-1 border" style="gap: 5px;" title="Click for days stayed, bills so far & bed/discharge controls">
+                        <i class="fa fa-bed" style="color: var(--maternity-pink, #e91e63); font-size: 0.78rem;"></i>
                         <div class="d-flex flex-column lh-1 text-start" id="admission-status-text"></div>
-                    </div>
+                        <i class="mdi mdi-chevron-down" style="font-size: 0.85rem;"></i>
+                    </button>
                     <button class="btn btn-sm btn-primary" id="btn-admit-to-ward" title="Admit Patient" style="display:none;">
                         <i class="mdi mdi-hotel"></i> Admit
-                    </button>
-                    <button class="btn btn-sm btn-warning" id="btn-discharge-from-ward" title="Request Ward Discharge" style="display:none;">
-                        <i class="mdi mdi-exit-to-app"></i> Ward Discharge
                     </button>
                     <button class="btn btn-sm btn-danger" id="btn-discharge-patient" title="Discharge maternity enrollment" style="display:none;">
                         <i class="mdi mdi-exit-to-app"></i> Discharge

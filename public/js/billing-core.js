@@ -401,6 +401,7 @@ if (typeof window.wbRoute !== 'function') {
             <span>HMO No: ${patient.hmo_no}</span>
         </div>
         ` : ''}
+        ${typeof window.renderPatientAdmissionBadge === 'function' ? window.renderPatientAdmissionBadge(patient) : ''}
     `;
 
         $('#patient-meta').html(metaHtml);

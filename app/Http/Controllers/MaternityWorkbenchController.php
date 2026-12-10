@@ -275,9 +275,12 @@ class MaternityWorkbenchController extends Controller
             }
         }
 
-        $admissionRequest = AdmissionRequest::where('patient_id', $id)
+        $admissionRequest = AdmissionRequest::with(['bed.wardRelation', 'preferredWard'])
+            ->where('patient_id', $id)
             ->where('discharged', 0)
+            ->orderByDesc('id')
             ->first();
+        $admissionSummary = $patient->activeAdmissionSummary();
 
         return response()->json([
             'id' => $patient->id,
@@ -357,11 +360,18 @@ class MaternityWorkbenchController extends Controller
             'clinic_name' => $clinicName,
             'vitals_template' => $vitalsTemplate,
             'dynamic_ranges' => $dynamicRanges,
+            'is_admitted' => (bool) ($admissionSummary && $admissionSummary['bed_id']),
+            'admission' => $admissionSummary,
             'admission_request' => $admissionRequest ? [
                 'id' => $admissionRequest->id,
                 'status' => $admissionRequest->admission_status,
-                'ward' => $admissionRequest->preferredWard ? $admissionRequest->preferredWard->name : null,
+                'ward' => $admissionSummary['ward_name'] ?? ($admissionRequest->preferredWard ? $admissionRequest->preferredWard->name : null),
                 'bed' => $admissionRequest->bed ? $admissionRequest->bed->name : null,
+                'bed_id' => $admissionRequest->bed_id,
+                'bed_label' => $admissionSummary['bed_label'] ?? null,
+                'days_admitted' => $admissionSummary['days_admitted'] ?? 0,
+                'daily_rate' => $admissionSummary['daily_rate'] ?? 0.0,
+                'discharged' => (bool) $admissionRequest->discharged,
             ] : null,
         ]);
     }

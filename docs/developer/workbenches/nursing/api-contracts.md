@@ -181,17 +181,21 @@ This reference specifies the JSON payloads, request parameters, and response str
 
 ## 5. Bed Management & Ward Census
 
-### Complete Ward Discharge
-- **Route**: `POST /nursing-workbench/admission/{admissionId}/complete-discharge`
-- **Controller**: `App\Http\Controllers\NursingWorkbenchController@completeDischarge`
+### Complete Ward Discharge & Bed Flow
+- **Settings**: `application_status.nurse_can_admit` and `application_status.nurse_can_discharge` (default `true`; mirrored in `App\Support\ClientSettings::workbench()` and `ClientSettings.nurseCanAdmit` / `ClientSettings.nurseCanDischarge` in `client_app`).
+- **Patient Header Bed Payload**: `Patient::activeAdmissionSummary()` attaches `is_admitted` and `admission` (`id`, `status`, `ward_id`, `ward_name`, `bed_id`, `bed_name`, `bed_label`, `daily_rate`, `days_admitted`, `admitted_date`, `auto_bed_billing_paused`, `discharged`) across Nursing, Maternity, Pharmacy, Lab, Imaging, Billing, and Reception patient detail endpoints.
+- **Unified Flow Endpoints** (exposed on `nursing-workbench.*`, `api/mobile/nursing/*`, and `api/mobile/maternity/*`):
+  - `POST /nursing-workbench/admit-patient` (`NursingWorkbenchController@admitPatient`) — enforces `nurse_can_admit` for nurses, creates `AdmissionRequest` + `AdmissionChecklist`, optionally assigns `bed_id`.
+  - `GET /nursing-workbench/admission/{admissionId}/discharge-preview` (`NursingWorkbenchController@getDischargePreview`) — returns stay summary, unpaid bed bill blockers, `can_nurse_discharge`, `can_release_bed`, and discharge checklist.
+  - `POST /nursing-workbench/admission/{admissionId}/complete-discharge` (`NursingWorkbenchController@completeDischarge`) — enforces `nurse_can_discharge` unless the admission is already in `discharge_requested` / `discharge_checklist`, optionally completes pending checklist items (`complete_checklist`), stores `discharge_reason` / `discharge_note` / `followup_instructions`, and releases the bed.
 
-#### Request Payload
+#### Request Payload (`completeDischarge`)
 ```json
 {
-  "discharge_type": "normal",
-  "discharge_summary": "Surgical wound healed with primary intention. Ambulatory, tolerating oral diet.",
-  "take_home_medications_issued": true,
-  "follow_up_date": "2026-11-23"
+  "discharge_reason": "Discharged to home",
+  "discharge_note": "Surgical wound healed with primary intention.",
+  "followup_instructions": "Review in surgical outpatient clinic in 7 days.",
+  "complete_checklist": true
 }
 ```
 
@@ -199,11 +203,38 @@ This reference specifies the JSON payloads, request parameters, and response str
 ```json
 {
   "success": true,
-  "message": "Discharge completed. Bed released to CLEANING status.",
-  "bed_id": 14,
-  "bed_status": "cleaning"
+  "message": "Patient discharged successfully and bed released"
 }
 ```
+
+---
+
+## 6. Services Rendered Sheet & Billing Mode
+
+Controlled by `application_status.nursing_billing_mode` (`sheet` | `tabbed`, exposed via `ClientSettings::workbench()['nursing_billing_mode']` on web and `GET /api/mobile/staff/settings` on native).
+
+### Get Services Rendered Sheet & Live Accumulation
+- **Routes**:
+  - Web: `GET /nursing-workbench/patient/{patientId}/billing-sheet`, `GET /nursing-workbench/search-products?term=&product_type=consumable|drug|utility`
+  - Mobile (`nursing`, `maternity`, `surgery`): `GET /api/mobile/{workspace}/patient/{patientId}/billing-sheet`, `GET /api/mobile/{workspace}/search-products?product_type=`
+- **Controller / Service**: `NursingWorkbenchController@getBillingSheet` → `App\Services\NurseBillingSheetService@getSheetPayload` (loads pinned rows plus active `consumable`, `drug`, and `utility` products and nursing services with per-row `product_type`, `product_types` list, and HMO `coverage_mode` / `tariff_coverage_mode`; batched stock + HMO queries). Each `day_entries[date].entries[]` item includes rich signature metadata (`item_name`, `item_type`, `base_unit_name`, `signed_by`, `signed_initials`, `signed_at`, `signed_at_full`, `payable`, `claims`, `coverage_mode`, `validation_status`, `auth_code`, `hmo_name`, `payment_ref`, `is_medication`, `dose`, `is_paid`, `delivered`, `can_remove`) rendered as interactive pills with HTML tooltips and the `#bk-signature-modal` detail dialog in `public/js/billing-shared.js`.
+
+### Batch Sign Sheet Items & Multi-Level Packaging
+- **Routes**: `POST /nursing-workbench/billing/sign-sheet`, `POST /nursing-workbench/billing/add-consumable`, & `POST /api/mobile/{workspace}/billing/sign-sheet`
+- **Payload**: `{ patient_id, store_id?, service_date?, admission_id?, scope?, items: [{ item_type: 'service'|'product', item_id, qty?, packaging_id?, packaging_breakdown?: [{ packaging_id, count }], batch_id?, is_medication?, dose? }] }`
+- **Medication Chart Packaging**: `MedicationChartController@storeTiming`, `@administer`, and `@administerDirect` (`ward_stock`) accept `packaging_breakdown` / `packaging_id` via `ClinicalOrderBillingService::resolvePackQuantityOrSingle()` and persist `qty`, `packaging_id`, `packaging_qty`, `packaging_breakdown`, and `packaging_label` across `medication_schedules` and `medication_administrations`.
+- **Guarantees**: Single DB transaction checking `bill-consumable-from-store` gate and aggregated stock before creating `ProductOrServiceRequest` records (with explicit unit `amount`, `admission_request_id`, `order_date`, FIFO batch deduction, and multi-level packaging base-unit conversion).
+
+### Pin / Unpin Sheet Rows
+- `POST /nursing-workbench/billing/sheet-items` (`PinSheetItem`: `nurse_billing_sheet_items`)
+- `DELETE /nursing-workbench/billing/sheet-items/{id}`
+
+### Daily Bed Auto-Billing, Pending-Bill Sign-Off & Unified Breakdown Sync
+- **Routes**:
+  - `GET /nursing-workbench/patient/{patientId}/bed-billing-status` (`getBedBillingStatus`, also exposed at `GET /api/mobile/{nursing,maternity}/patient/{patientId}/bed-billing-status` and `GET /api/mobile/shared/patient/{patientId}/admission-overview`) & `GET /admission-module/admission/{id}/detail` (also `GET /api/mobile/shared/admission/{id}/detail` and `OpsAuditBaseController@getRecordDetails`) — all delegate stay calculations to `NurseBillingSheetService::stayFolioForAdmission()`, keeping Patient Header Overview, HMO Workbench `#pf-tab-admissions`, and Ops Audit `admission` details identical (`stay_summary`/`folio_breakdown`, `bed_billing`, `hmo_claims`, `release_signoff`, `categories`, `timeline`).
+  - `POST /nursing-workbench/admission/{admissionId}/complete-discharge` (also under `mobile/{nursing,maternity,surgery,doctor}` when `doctor_full_discharge` or `nurse_can_discharge` applies) accepts `{ pending_bills_signoff?: bool, pending_bills_signoff_reason?: string }` to release beds with pending charges/HMO claims while stamping `bed_release_signoff*` audit columns on `admission_requests` and keeping unpaid `ProductOrServiceRequest` rows queued for Cashier.
+  - `POST /nursing-workbench/admission/{admissionId}/bed-billing/toggle-pause` (`{ paused: bool, reason?: string }`) & `POST /nursing-workbench/admission/{admissionId}/bed-billing/bill-today` (`DailyBedBillingService@billTodayNow`).
+- **Shared-Hosting Pseudo-Cron**: `AppServiceProvider::processDailyBedBills()` delegates to `DailyBedBillingService::runDailySweepIfDue()` behind a non-blocking `storage/framework/bed_billing.lock` file lock, gated by `application_status.auto_bed_billing_enabled` (default `true`) and per-admission `auto_bed_billing_paused`.
 
 ---
 

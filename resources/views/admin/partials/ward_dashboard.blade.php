@@ -522,7 +522,7 @@
 
 <!-- Bed Assignment Modal -->
 <div class="modal fade" id="bedAssignmentModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
         <div class="modal-content">
             <div class="modal-header bg-primary text-white">
                 <h5 class="modal-title"><i class="mdi mdi-bed"></i> Assign Bed to Patient</h5>
@@ -650,7 +650,7 @@
 
 <!-- Discharge Modal -->
 <div class="modal fade" id="dischargeModal" tabindex="-1" role="dialog">
-    <div class="modal-dialog modal-xl" role="document">
+    <div class="modal-dialog modal-xl modal-dialog-scrollable" role="document">
         <div class="modal-content">
             <div class="modal-header bg-warning text-dark">
                 <h5 class="modal-title"><i class="mdi mdi-logout"></i> Process Patient Discharge</h5>
@@ -1327,6 +1327,25 @@ window.WardDashboard = (function() {
     }
 
     function openDischarge(admissionId, patientName, fileNo, bedName) {
+        if (window.UnifiedBedFlow && typeof window.UnifiedBedFlow.openDischarge === 'function') {
+            window.UnifiedBedFlow.openDischarge(
+                admissionId,
+                {
+                    name: patientName || '',
+                    file_no: fileNo || '',
+                    admission: bedName ? { bed_label: bedName } : null
+                },
+                function () {
+                    loadDashboardData();
+                    if (typeof loadQueueCounts === 'function') loadQueueCounts();
+                    if (typeof currentQueueFilter !== 'undefined' && currentQueueFilter && typeof loadQueueData === 'function') {
+                        loadQueueData(currentQueueFilter);
+                    }
+                }
+            );
+            return;
+        }
+
         currentDischargeId = admissionId;
 
         // Store admission ID in modal for external access

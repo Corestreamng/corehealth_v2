@@ -318,6 +318,8 @@ class ReceptionWorkbenchController extends Controller
                 'registered_by' => $patient->registered_by,
                 'registered_by_name' => $patient->registered_by_name,
                 'can_edit' => $patient->can_edit,
+                'is_admitted' => (bool) (($admSummary = $patient->activeAdmissionSummary()) && $admSummary['bed_id']),
+                'admission' => $admSummary,
             ],
             'queue_entries' => $queueEntries,
             'recent_visits' => $recentVisits,

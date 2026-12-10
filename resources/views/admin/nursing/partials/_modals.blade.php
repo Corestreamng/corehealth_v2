@@ -807,6 +807,7 @@
 {{-- Shared Community Outreach Immunization & Field Reports Modals --}}
 @include('admin.partials.outreach_tally_modal')
 @include('admin.partials.outreach_reports_modal')
+@include('admin.partials.unified_bed_admission_modal')
 
 
 

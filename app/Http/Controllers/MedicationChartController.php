@@ -12,6 +12,7 @@ use App\Models\ProductOrServiceRequest;
 use App\Models\ProductRequest;
 use App\Models\Store;
 use App\Models\User;
+use App\Services\ClinicalOrderBillingService;
 use App\Services\StockService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -302,6 +303,11 @@ class MedicationChartController extends Controller
                 'id' => $s->id,
                 'scheduled_time' => $s->scheduled_time,
                 'dose' => $s->dose,
+                'qty' => $s->qty,
+                'packaging_id' => $s->packaging_id,
+                'packaging_qty' => $s->packaging_qty,
+                'packaging_breakdown' => $s->packaging_breakdown,
+                'packaging_label' => $s->packaging_label,
                 'route' => $s->route,
                 'drug_source' => $s->drug_source ?? 'pharmacy_dispensed',
                 'drug_name' => $drugName,
@@ -324,6 +330,10 @@ class MedicationChartController extends Controller
                 'administered_at' => $a->administered_at,
                 'dose' => $a->dose,
                 'qty' => $a->qty,
+                'packaging_id' => $a->packaging_id,
+                'packaging_qty' => $a->packaging_qty,
+                'packaging_breakdown' => $a->packaging_breakdown,
+                'packaging_label' => $a->packaging_label,
                 'route' => $a->route,
                 'drug_source' => $a->drug_source ?? 'pharmacy_dispensed',
                 'drug_name' => $drugName,
@@ -769,6 +779,9 @@ class MedicationChartController extends Controller
             'frequency' => 'nullable|string|max:50',
             'dose' => 'required|string',
             'route' => 'required|string',
+            'qty' => 'nullable|numeric|min:0.01',
+            'packaging_id' => 'nullable|integer|exists:product_packagings,id',
+            'packaging_breakdown' => 'nullable|array',
             'repeat_type' => 'nullable|string|in:daily,specific,selected,once',
             'repeat_daily' => 'nullable|boolean',
             'selected_days' => 'nullable|array',
@@ -826,6 +839,23 @@ class MedicationChartController extends Controller
         try {
             DB::beginTransaction();
 
+            $resolvedProductId = $isDirect
+                ? (!empty($data['product_id']) ? (int) $data['product_id'] : null)
+                : ($medicationId ? ProductOrServiceRequest::find($medicationId)?->product_id : null);
+            $breakdownInput = !empty($data['packaging_breakdown']) && is_array($data['packaging_breakdown'])
+                ? $data['packaging_breakdown']
+                : null;
+            $pkgIdInput = !empty($data['packaging_id']) ? (int) $data['packaging_id'] : null;
+            $hasPackInput = !empty($breakdownInput) || $pkgIdInput !== null || array_key_exists('qty', $data);
+            $resolvedPack = ($hasPackInput && $resolvedProductId)
+                ? ClinicalOrderBillingService::resolvePackQuantityOrSingle(
+                    $resolvedProductId,
+                    $breakdownInput,
+                    $pkgIdInput,
+                    (float) ($data['qty'] ?? 1)
+                )
+                : null;
+
             $schedules = [];
 
             // Create schedules for the requested duration
@@ -859,6 +889,15 @@ class MedicationChartController extends Controller
                         $schedule->scheduled_time = $scheduledDateTime;
                         $schedule->dose = $dose;
                         $schedule->route = $route;
+                        if ($resolvedPack) {
+                            $schedule->qty = $resolvedPack['qty'];
+                            $schedule->packaging_id = $resolvedPack['packaging_id'];
+                            $schedule->packaging_qty = $resolvedPack['packaging_qty'];
+                            $schedule->packaging_breakdown = !empty($resolvedPack['breakdown']) ? $resolvedPack['breakdown'] : null;
+                            $schedule->packaging_label = $resolvedPack['label'];
+                        } elseif (isset($data['qty'])) {
+                            $schedule->qty = (float) $data['qty'];
+                        }
                         $schedule->created_by = Auth::id();
 
                         // Direct entry fields
@@ -906,6 +945,8 @@ class MedicationChartController extends Controller
             'administered_at' => 'required|date',
             'administered_dose' => 'required|string|max:100',
             'qty' => 'nullable|numeric|min:0.01',
+            'packaging_id' => 'nullable|integer|exists:product_packagings,id',
+            'packaging_breakdown' => 'nullable|array',
             'route' => 'required|string|max:50',
             'comment' => 'nullable|string|max:500',
             'drug_source' => 'nullable|in:pharmacy_dispensed',
@@ -988,6 +1029,17 @@ class MedicationChartController extends Controller
             }
 
             $userId = Auth::id();
+            $breakdownInput = !empty($data['packaging_breakdown']) && is_array($data['packaging_breakdown'])
+                ? $data['packaging_breakdown']
+                : ($schedule->packaging_breakdown ?: null);
+            $pkgIdInput = !empty($data['packaging_id']) ? (int) $data['packaging_id'] : ($schedule->packaging_id ?: null);
+            $qtyInput = (float) ($data['qty'] ?? ($schedule->qty ?? 1));
+            $resolvedPack = ClinicalOrderBillingService::resolvePackQuantityOrSingle(
+                $productRequest->product_id,
+                $breakdownInput,
+                $pkgIdInput,
+                $qtyInput
+            );
 
             // Create administration record
             $admin = new MedicationAdministration();
@@ -998,7 +1050,11 @@ class MedicationChartController extends Controller
             $admin->product_request_id = $productRequest->id ?? null;
             $admin->administered_at = $data['administered_at'];
             $admin->dose = $data['administered_dose'];
-            $admin->qty = $data['qty'] ?? 1;
+            $admin->qty = !empty($resolvedPack['breakdown']) ? $resolvedPack['qty'] : $qtyInput;
+            $admin->packaging_id = $resolvedPack['packaging_id'];
+            $admin->packaging_qty = $resolvedPack['packaging_qty'];
+            $admin->packaging_breakdown = !empty($resolvedPack['breakdown']) ? $resolvedPack['breakdown'] : null;
+            $admin->packaging_label = $resolvedPack['label'];
             $admin->route = $data['route'];
             $admin->comment = $data['comment'] ?? null;
             $admin->drug_source = 'pharmacy_dispensed';
@@ -1319,7 +1375,9 @@ class MedicationChartController extends Controller
         } elseif ($drugSource === 'ward_stock') {
             $rules['product_id'] = 'required|exists:products,id';
             $rules['store_id'] = 'required|exists:stores,id';
-            $rules['qty'] = 'required|integer|min:1';
+            $rules['qty'] = 'required_without:packaging_breakdown|integer|min:1';
+            $rules['packaging_id'] = 'nullable|integer|exists:product_packagings,id';
+            $rules['packaging_breakdown'] = 'nullable|array';
             $rules['bill_patient'] = 'nullable|boolean';
         }
 
@@ -1355,6 +1413,11 @@ class MedicationChartController extends Controller
                 $admin->product_request_id = null;
                 $admin->administered_at = $data['administered_at'];
                 $admin->dose = $data['administered_dose'];
+                $admin->qty = null;
+                $admin->packaging_id = null;
+                $admin->packaging_qty = null;
+                $admin->packaging_breakdown = null;
+                $admin->packaging_label = null;
                 $admin->route = $data['route'];
                 $admin->comment = $data['note'] ?? null;
                 $admin->drug_source = 'patient_own';
@@ -1373,7 +1436,17 @@ class MedicationChartController extends Controller
 
                 $productId = $data['product_id'];
                 $storeId = $data['store_id'];
-                $qty = $data['qty'];
+                $breakdownInput = !empty($data['packaging_breakdown']) && is_array($data['packaging_breakdown'])
+                    ? $data['packaging_breakdown']
+                    : null;
+                $pkgIdInput = !empty($data['packaging_id']) ? (int) $data['packaging_id'] : null;
+                $resolvedPack = ClinicalOrderBillingService::resolvePackQuantityOrSingle(
+                    (int) $productId,
+                    $breakdownInput,
+                    $pkgIdInput,
+                    (float) ($data['qty'] ?? 1)
+                );
+                $qty = $resolvedPack['qty'];
                 $billPatient = !empty($data['bill_patient']);
 
                 // Validate stock availability
@@ -1411,6 +1484,9 @@ class MedicationChartController extends Controller
                         'encounter_id' => $patient->current_encounter_id ?? null,
                         'doctor_id' => null, // nurse-initiated
                         'qty' => $qty,
+                        'packaging_id' => $resolvedPack['packaging_id'],
+                        'packaging_qty' => $resolvedPack['packaging_qty'],
+                        'packaging_breakdown' => !empty($resolvedPack['breakdown']) ? $resolvedPack['breakdown'] : null,
                         'status' => 2, // billed
                         'billed_by' => $userId,
                         'billed_date' => now(),
@@ -1422,6 +1498,9 @@ class MedicationChartController extends Controller
                     $posr->staff_user_id = $userId;
                     $posr->product_id = $productId;
                     $posr->qty = $qty;
+                    $posr->packaging_id = $resolvedPack['packaging_id'];
+                    $posr->packaging_qty = $resolvedPack['packaging_qty'];
+                    $posr->packaging_breakdown = !empty($resolvedPack['breakdown']) ? $resolvedPack['breakdown'] : null;
                     $posr->dispensed_from_store_id = $storeId;
                     $posr->hmo_id = $patient->hmo_id ?? null;
                     $this->applyTariffToRequest($posr, $patient, $productId, $product, $qty);
@@ -1443,6 +1522,11 @@ class MedicationChartController extends Controller
                 $admin->product_request_id = $productRequestId;
                 $admin->administered_at = $data['administered_at'];
                 $admin->dose = $data['administered_dose'];
+                $admin->qty = $qty;
+                $admin->packaging_id = $resolvedPack['packaging_id'];
+                $admin->packaging_qty = $resolvedPack['packaging_qty'];
+                $admin->packaging_breakdown = !empty($resolvedPack['breakdown']) ? $resolvedPack['breakdown'] : null;
+                $admin->packaging_label = $resolvedPack['label'];
                 $admin->route = $data['route'];
                 $admin->comment = $data['note'] ?? null;
                 $admin->drug_source = 'ward_stock';

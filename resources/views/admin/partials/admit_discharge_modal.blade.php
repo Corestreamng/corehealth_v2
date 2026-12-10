@@ -1,12 +1,12 @@
 <!-- Unified Admission/Discharge Modal -->
 <div class="modal fade" id="admitDischargeModal" tabindex="-1" aria-labelledby="admitDischargeModalLabel" aria-hidden="true">
-    <div class="modal-dialog modal-lg">
+    <div class="modal-dialog modal-lg modal-dialog-scrollable">
         <div class="modal-content">
             <div class="modal-header" style="background-color: {{ appsettings('hos_color', '#007bff') }}; color: white;">
                 <h5 class="modal-title" id="admitDischargeModalLabel">
                     <i class="fa fa-bed" id="modal_icon"></i> <span id="modal_title_text">Admit Patient</span>
                 </h5>
-                <button type="button" data-bs-dismiss="modal" class="btn- close btn-close-white" aria-label="Close"></button>
+                <button type="button" data-bs-dismiss="modal" class="btn-close btn-close-white" aria-label="Close"></button>
             </div>
             <div class="modal-body">
                 <div class="alert alert-info">
@@ -145,8 +145,35 @@
                         </div>
                         <span class="fw-bold ms-2" id="modal-checklist-progress-text">0%</span>
                     </div>
-                    <div id="modal-checklist-items" class="mb-3 p-2 border rounded" style="max-height: 250px; overflow-y: auto; background-color: #f8f9fa;">
+                    <div id="modal-checklist-items" class="mb-3 p-2 border rounded" style="max-height: 240px; overflow-y: auto; background-color: #f8f9fa;">
                         <!-- Checklist items load here -->
+                    </div>
+
+                    <!-- Discharge Pre-Flight Clearance & Pending-Bills Sign-Off (Doctor full discharge) -->
+                    <div id="modal_discharge_clearance_wrap" class="mb-3" style="display: none;">
+                        <div class="card border">
+                            <div class="card-header bg-light py-2 d-flex justify-content-between align-items-center">
+                                <strong class="small"><i class="mdi mdi-shield-check-outline"></i> Bed Release Clearance</strong>
+                                <span class="badge bg-secondary" id="modal_clearance_unpaid_badge">₦0.00</span>
+                            </div>
+                            <div class="card-body py-2 px-3 small" id="modal_discharge_clearance_body">
+                                Checking stay balance &amp; HMO claims...
+                            </div>
+                            <div class="card-body border-top py-2 px-3 small" id="modal_discharge_signoff_box" style="display:none; background:#fffbeb;">
+                                <div class="form-check mb-2">
+                                    <input class="form-check-input" type="checkbox" id="modal_signoff_check" onchange="modalSyncDischargeButton()">
+                                    <label class="form-check-label fw-bold text-dark" for="modal_signoff_check">
+                                        Sign off &amp; release bed with pending bills (bills remain payable at Cashier)
+                                    </label>
+                                </div>
+                                <div class="d-flex flex-wrap gap-1 mb-2">
+                                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="modalApplySignoffPreset('Family settling bill at Cashier')">Family settling at Cashier</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="modalApplySignoffPreset('HMO / Corporate claim pending')">HMO / Corporate pending</button>
+                                    <button type="button" class="btn btn-xs btn-outline-secondary" onclick="modalApplySignoffPreset('Doctor approved credit release')">Doctor approved release</button>
+                                </div>
+                                <input type="text" class="form-control form-control-sm" id="modal_signoff_reason" maxlength="500" placeholder="Required sign-off reason (min 3 chars)..." oninput="modalSyncDischargeButton()" disabled>
+                            </div>
+                        </div>
                     </div>
 
                     <!-- Bed Assignment Section (For Admission) -->
@@ -449,31 +476,103 @@ function submitAdmitDischarge() {
 let modalCurrentAdmissionId = null;
 let modalCurrentChecklistType = null;
 let modalSelectedBedId = null;
+let modalChecklistProgress = 0;
+let modalDischargeClearance = null;
+
+function modalApplySignoffPreset(text) {
+    const chk = document.getElementById('modal_signoff_check');
+    const inp = document.getElementById('modal_signoff_reason');
+    if (chk) chk.checked = true;
+    if (inp) {
+        inp.disabled = false;
+        inp.value = text || '';
+    }
+    modalSyncDischargeButton();
+}
+
+function modalSyncDischargeButton() {
+    const btn = document.getElementById('modal_complete_discharge_btn');
+    if (!btn || modalCurrentChecklistType !== 'discharge') return;
+    const chk = document.getElementById('modal_signoff_check');
+    const inp = document.getElementById('modal_signoff_reason');
+    if (chk && inp) inp.disabled = !chk.checked;
+
+    const clr = modalDischargeClearance || {};
+    const readyChecklist = modalChecklistProgress >= 100;
+    const clearDirectly = clr.can_release_bed !== false && !clr.requires_pending_bill_signoff;
+    const clearWithoutSignoff = !!clr.can_release_bed;
+    const reasonOk = inp && inp.value.trim().length >= 3;
+    const signedOff = !!chk && chk.checked && reasonOk && clr.can_release_with_signoff !== false;
+
+    btn.disabled = !(readyChecklist && (clearDirectly || clearWithoutSignoff || signedOff));
+}
 
 function modalTransitionToChecklist(admissionRequestId, type) {
     modalCurrentAdmissionId = admissionRequestId;
     modalCurrentChecklistType = type;
-    
+    modalChecklistProgress = 0;
+    modalDischargeClearance = null;
+
     // Hide forms, show checklist
     document.getElementById('admitDischargeForm').style.display = 'none';
     document.getElementById('modal_footer_actions').style.display = 'none';
-    
+
     document.getElementById('modal_checklist_section').style.display = 'block';
     document.getElementById('modal_checklist_actions').style.display = 'flex';
-    
-    document.getElementById('modal-checklist-title').innerHTML = type === 'admission' 
+
+    document.getElementById('modal-checklist-title').innerHTML = type === 'admission'
         ? '<i class="mdi mdi-checkbox-marked-outline"></i> Admission Checklist'
-        : '<i class="mdi mdi-checkbox-marked-outline"></i> Discharge Checklist';
-        
+        : '<i class="mdi mdi-checkbox-marked-outline"></i> Discharge Checklist & Bed Release';
+
+    const clearanceWrap = document.getElementById('modal_discharge_clearance_wrap');
     if (type === 'admission') {
         document.getElementById('modal_assign_bed_btn').style.display = 'block';
         document.getElementById('modal_complete_discharge_btn').style.display = 'none';
+        if (clearanceWrap) clearanceWrap.style.display = 'none';
     } else {
         document.getElementById('modal_assign_bed_btn').style.display = 'none';
         document.getElementById('modal_complete_discharge_btn').style.display = 'block';
+        document.getElementById('modal_complete_discharge_btn').disabled = true;
+        if (clearanceWrap) clearanceWrap.style.display = 'block';
+        modalLoadDischargeClearance(admissionRequestId);
     }
 
     modalLoadChecklist(admissionRequestId, type);
+}
+
+function modalLoadDischargeClearance(admissionId) {
+    const bodyEl = document.getElementById('modal_discharge_clearance_body');
+    const signBox = document.getElementById('modal_discharge_signoff_box');
+    const badge = document.getElementById('modal_clearance_unpaid_badge');
+    const chk = document.getElementById('modal_signoff_check');
+    const inp = document.getElementById('modal_signoff_reason');
+    if (chk) chk.checked = false;
+    if (inp) { inp.value = ''; inp.disabled = true; }
+    if (signBox) signBox.style.display = 'none';
+    if (bodyEl) bodyEl.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Checking stay balance &amp; HMO claims...';
+
+    $.get('/nursing-workbench/admission/' + admissionId + '/discharge-preview', function(res) {
+        if (!res || !res.success) return;
+        const clr = res.clearance || {};
+        const adm = res.admission || {};
+        modalDischargeClearance = clr;
+        const unpaidAmt = parseFloat(clr.total_unpaid_amount || 0);
+        if (badge) {
+            badge.className = 'badge ' + (unpaidAmt > 0 ? 'bg-warning text-dark' : 'bg-success text-white');
+            badge.textContent = 'Unpaid: ₦' + unpaidAmt.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+        }
+        let html = `<div><strong>Stay:</strong> ${adm.ward_name || 'Ward'} · ${adm.bed_name || 'Bed'} (${adm.days_admitted || 1} day(s))</div>`;
+        if (clr.block_reasons && clr.block_reasons.length) {
+            html += `<div class="alert alert-warning py-1 px-2 mt-2 mb-0">${clr.block_reasons.join(' ')}</div>`;
+        } else if (clr.requires_pending_bill_signoff) {
+            html += '<div class="alert alert-info py-1 px-2 mt-2 mb-0">Unpaid stay bills exist; optional sign-off below documents bed release before settlement.</div>';
+        } else {
+            html += '<div class="alert alert-success py-1 px-2 mt-2 mb-0"><i class="fa fa-check-circle"></i> Bed charges &amp; HMO validations are clear.</div>';
+        }
+        if (bodyEl) bodyEl.innerHTML = html;
+        if (signBox) signBox.style.display = (clr.requires_pending_bill_signoff && clr.can_release_with_signoff !== false) ? 'block' : 'none';
+        modalSyncDischargeButton();
+    });
 }
 
 function modalLoadChecklist(id, type) {
@@ -549,17 +648,20 @@ function modalWaiveChecklistItem(itemId) {
 }
 
 function modalUpdateProgress(progress) {
+    modalChecklistProgress = parseFloat(progress) || 0;
     $('#modal-checklist-progress-bar').css('width', progress + '%');
     $('#modal-checklist-progress-text').text(progress + '%');
-    
+
     if (progress >= 100) {
         if (modalCurrentChecklistType === 'admission') {
             document.getElementById('modal_bed_assignment_section').style.display = 'block';
             modalPopulateWardFilter();
             modalLoadAvailableBeds();
         } else {
-            document.getElementById('modal_complete_discharge_btn').disabled = false;
+            modalSyncDischargeButton();
         }
+    } else if (modalCurrentChecklistType === 'discharge') {
+        modalSyncDischargeButton();
     }
 }
 
@@ -642,20 +744,34 @@ function modalConfirmBedAssignment() {
 
 function modalConfirmDischarge() {
     const btn = document.getElementById('modal_complete_discharge_btn');
+    const chk = document.getElementById('modal_signoff_check');
+    const inp = document.getElementById('modal_signoff_reason');
     btn.disabled = true;
     btn.innerHTML = '<i class="fa fa-spinner fa-spin"></i> Discharging...';
 
     $.post('/nursing-workbench/admission/' + modalCurrentAdmissionId + '/complete-discharge', {
-        _token: '{{ csrf_token() }}'
+        _token: '{{ csrf_token() }}',
+        discharge_reason: document.getElementById('discharge_reason_category')?.value || '',
+        discharge_note: document.getElementById('discharge_note')?.value || '',
+        followup_instructions: document.getElementById('discharge_followup')?.value || '',
+        complete_checklist: 1,
+        pending_bills_signoff: (chk && chk.checked) ? 1 : 0,
+        pending_bills_signoff_reason: inp ? inp.value.trim() : '',
     }, function(response) {
         if (response.success) {
             admitDischargeShowMessage('modal_message', 'Patient fully discharged and bed released!', 'success');
             setTimeout(() => { location.reload(); }, 1500);
         } else {
-            admitDischargeShowMessage('modal_message', 'Failed to complete discharge.', 'error');
+            admitDischargeShowMessage('modal_message', response.message || 'Failed to complete discharge.', 'error');
             btn.disabled = false;
             btn.innerHTML = '<i class="fa fa-check"></i> Complete Discharge';
         }
+    }).fail(function(xhr) {
+        const msg = xhr.responseJSON?.message || 'Failed to complete discharge.';
+        admitDischargeShowMessage('modal_message', msg, 'error');
+        btn.disabled = false;
+        btn.innerHTML = '<i class="fa fa-check"></i> Complete Discharge';
+        modalSyncDischargeButton();
     });
 }
 </script>

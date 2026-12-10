@@ -535,6 +535,9 @@ class EmergencyIntakeController extends Controller
             $bed = Bed::find($request->bed_id);
             if ($bed && $bed->status == 1 && !$bed->occupant_id && (in_array($bed->bed_status, ['available', null]) || $bed->bed_status === Bed::STATUS_AVAILABLE)) {
                 $admission->bed_id = $bed->id;
+                $admission->service_id = $bed->service_id;
+                $admission->bed_assign_date = now();
+                $admission->bed_assigned_by = Auth::id();
                 $admission->admission_status = 'admitted';
                 $bed->assignPatient($patient->id);
             }

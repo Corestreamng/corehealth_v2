@@ -357,8 +357,10 @@
 
     .patient-header-top {
         display: flex;
+        flex-wrap: wrap;
         justify-content: space-between;
-        align-items: start;
+        align-items: flex-start;
+        gap: 0.75rem 1rem;
         margin-bottom: 1rem;
     }
 
@@ -370,7 +372,8 @@
 
     .patient-meta {
         display: flex;
-        gap: 1.5rem;
+        flex-wrap: wrap;
+        gap: 0.5rem 1rem;
         font-size: 0.95rem;
         opacity: 0.95;
     }

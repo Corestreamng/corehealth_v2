@@ -584,6 +584,14 @@ class AdmissionRequestController extends Controller
      */
     public function dischargePatientApi(Request $request, $admission_req_id)
     {
+        $user = Auth::user();
+        if ($user && !$user->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']) && !(bool) (appsettings('nurse_can_discharge') ?? true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Nurses and midwives are not permitted to initiate discharges in Hospital Configuration.',
+            ], 403);
+        }
+
         $request->validate([
             'discharge_reason' => 'required|string',
             'discharge_note' => 'required|string',
@@ -670,6 +678,16 @@ class AdmissionRequestController extends Controller
      */
     public function store(Request $request)
     {
+        $user = Auth::user();
+        if ($user && !$user->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']) && !(bool) (appsettings('nurse_can_admit') ?? true)) {
+            $msg = 'Nurses and midwives are not permitted to initiate admissions in Hospital Configuration.';
+            if ($request->expectsJson()) {
+                return response()->json(['success' => false, 'message' => $msg], 403);
+            }
+
+            return redirect()->back()->withMessage($msg)->withMessageType('error');
+        }
+
         $request->validate([
             'patient_id' => 'required|exists:patients,id',
             'note' => 'required|string',
@@ -700,6 +718,7 @@ class AdmissionRequestController extends Controller
                     $bed->assignPatient($request->patient_id);
                 }
                 $admissionRequest->update([
+                    'service_id' => $bed?->service_id,
                     'bed_assign_date' => now(),
                     'bed_assigned_by' => Auth::id(),
                 ]);

@@ -636,6 +636,21 @@
                     </div>
                 </div>
 
+                <!-- Synced Stay Folio Quick Chips, Daily Bed Monitor & Pending-Bill Release Sign-Off -->
+                <div class="adm-mod-sync-strip mb-3 p-2 bg-white border rounded small">
+                    <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-1">
+                        <span class="badge badge-info adm-mod-bed-status-badge">Bed Billing</span>
+                        <span class="text-muted adm-mod-bed-rate-meta"></span>
+                    </div>
+                    <div class="d-flex flex-wrap gap-2 adm-mod-folio-chips">
+                        <span class="badge badge-light border">Beds: <strong class="adm-mod-cat-beds">₦0.00</strong></span>
+                        <span class="badge badge-light border">Services: <strong class="adm-mod-cat-services">₦0.00</strong></span>
+                        <span class="badge badge-light border">Consumables: <strong class="adm-mod-cat-consumables">₦0.00</strong></span>
+                        <span class="badge badge-light border">Orders/Rx: <strong class="adm-mod-cat-orders">₦0.00</strong></span>
+                    </div>
+                    <div class="alert alert-warning py-1 px-2 mt-2 mb-0 adm-mod-signoff-banner" style="display:none;"></div>
+                </div>
+
                 <!-- HMO Claims Summary (shown only when HMO claims exist) -->
                 <div class="adm-hmo-claims-summary adm-mod-hmo-section" style="display: none;">
                     <h5><i class="mdi mdi-shield-check"></i> HMO Claims Summary</h5>

@@ -28,6 +28,12 @@ window.BILLING_KIT_CONFIG = Object.assign({
     removeBillBase: '/nursing-workbench/remove-bill',
     pendingBillsBase: '/nursing-workbench/patient',
     serviceRequestsBase: '/nursing-workbench/patient',
+    billingSheetBase: '/nursing-workbench/patient',
+    admissionBedBillingBase: '/nursing-workbench/admission',
+    signSheetRoute: '/nursing-workbench/billing/sign-sheet',
+    sheetItemsRoute: '/nursing-workbench/billing/sheet-items',
+    sheetScope: 'nursing',
+    billingMode: (window.BILLING_KIT_CONFIG && window.BILLING_KIT_CONFIG.billingMode) || 'sheet',
     searchServicesRoute: wbRoute('nursing-workbench.search-services', '/nursing-workbench/search-services'),
     searchProductsRoute: wbRoute('nursing-workbench.search-products', '/nursing-workbench/search-products'),
     productBatchesRoute: wbRoute('nursing-workbench.product-batches', '/nursing-workbench/product-batches'),
@@ -142,8 +148,8 @@ function hideQueue() {
 
     if (currentPatient) {
         // If patient was selected, show their workspace
-        $('#patient-header').addClass('active').show();
-        $('#workspace-content').show().addClass('active');
+        $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
+        $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
         $('#empty-state').hide();
     } else {
         $('#patient-header').removeClass('active').hide();
@@ -1187,8 +1193,9 @@ function loadPatient(patientId) {
     hideAllViews();
 
     // Show patient workspace
-    $('#workspace-content').show().addClass('active');
-    $('#patient-header').addClass('active');
+    $('#empty-state').hide();
+    $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
+    $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
 
     // Mobile: Switch to work pane
     $('#left-panel').addClass('hidden');
@@ -1209,6 +1216,7 @@ function loadPatient(patientId) {
             window.patientWeight = data.last_weight || null;
 
             displayPatientInfo(data);
+            updateNursingAdmissionHeader(data);
 
             // Load overview content using the already fetched data
             populateOverviewTab(data);
@@ -2680,6 +2688,64 @@ function displayPatientInfo(patient) {
     });
 }
 
+function updateNursingAdmissionHeader(patient) {
+    const $widget = $('#nursing-admission-widget-btn');
+    const $widgetText = $('#nursing-admission-widget-text');
+    const $btnAdmit = $('#btn-nurse-admit');
+
+    $widget.removeClass('d-inline-flex').addClass('d-none');
+    $btnAdmit.hide();
+
+    if (!patient || !patient.id) return;
+
+    const cfg = window.WORKBENCH_CONFIG || {};
+    const canAdmit = cfg.nurseCanAdmit !== false;
+    const canDischarge = cfg.nurseCanDischarge !== false;
+    const adm = patient.admission || null;
+
+    const onBedFlowDone = function () {
+        if (typeof loadQueueCounts === 'function') loadQueueCounts();
+        if (typeof loadPatient === 'function' && patient.id) loadPatient(patient.id);
+        if (window.BillingKit) BillingKit.refresh();
+    };
+
+    const overviewOptions = {
+        allowControls: true,
+        canDischarge: canDischarge,
+        onAssignBed: function (a, p) {
+            if (window.UnifiedBedFlow) window.UnifiedBedFlow.openAssignBed(a.id, p || patient, onBedFlowDone);
+        },
+        onTransferBed: function (a, p) {
+            if (window.UnifiedBedFlow) window.UnifiedBedFlow.openTransferBed(a.id, p || patient, onBedFlowDone);
+        },
+        onDischarge: function (a, p) {
+            if (window.UnifiedBedFlow) window.UnifiedBedFlow.openDischarge(a.id, p || patient, onBedFlowDone);
+        },
+        onOpenBilling: function () {
+            if (typeof switchWorkspaceTab === 'function') switchWorkspaceTab('billing');
+        },
+        onBillingChanged: onBedFlowDone,
+    };
+
+    if (adm && adm.id && !adm.discharged) {
+        const hasBed = !!adm.bed_id;
+        const baseText = hasBed
+            ? ((adm.bed_label || adm.bed || 'Bed Assigned') + (adm.days_admitted ? (' · Day ' + adm.days_admitted) : ''))
+            : ((adm.ward_name ? (adm.ward_name + ' · ') : '') + 'Bed Pending');
+        const extra = adm.auto_bed_billing_paused ? ' · Paused' : ((adm.status === 'discharge_requested' || adm.status === 'discharge_checklist') ? ' · Discharge Req' : '');
+        $widgetText.text(baseText + extra);
+        $widget.removeClass('d-none').addClass('d-inline-flex').off('click').on('click', function () {
+            if (typeof window.openAdmissionOverviewModal === 'function') {
+                window.openAdmissionOverviewModal(currentPatientData || patient, overviewOptions);
+            }
+        });
+    } else if (canAdmit) {
+        $btnAdmit.show().off('click').on('click', function () {
+            if (window.UnifiedBedFlow) window.UnifiedBedFlow.openAdmit(currentPatientData || patient, onBedFlowDone);
+        });
+    }
+}
+
 let currentPendingRequests = null;
 let currentPendingFilter = 'all';
 
@@ -3011,8 +3077,7 @@ function startQueueRefresh() {
 function refreshCurrentPatientData() {
     if (!currentPatient) return;
 
-    // Silently reload patient data
-    if (window.BillingKit) { BillingKit.refresh(); }
+    // Silently reload clinical logs (BillingKit only refreshes on completed actions)
     loadInjectionHistory(currentPatient);
     loadInjectionPrescriptions(true);
     loadImmunizationHistory(currentPatient);

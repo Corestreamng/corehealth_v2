@@ -8,6 +8,7 @@ use App\Models\LabServiceRequest;
 use App\Models\Patient;
 use App\Models\Product;
 use App\Models\ProductOrServiceRequest;
+use App\Models\ProductPackaging;
 use App\Models\ProductRequest;
 use App\Models\Service;
 use Illuminate\Support\Facades\Log;
@@ -172,6 +173,72 @@ class ClinicalOrderBillingService
     }
 
     /**
+     * Resolve quantity from either a multi-level `packaging_breakdown` payload OR a legacy single
+     * `packaging_id` + `qty` pair (used uniformly by Pharmacy, Consumables, and Medication Chart).
+     */
+    public static function resolvePackQuantityOrSingle(?int $productId, ?array $breakdown, ?int $packagingId = null, float $qty = 1.0): array
+    {
+        if (!empty($breakdown) && $productId) {
+            $resolved = self::resolvePackQuantity($productId, $breakdown);
+            if ($resolved) {
+                $resolved['label'] = self::formatPackBreakdownLabel($resolved['breakdown']);
+
+                return $resolved;
+            }
+        }
+
+        $product = $productId ? Product::withoutGlobalScope('active')->with('packagings')->find($productId) : null;
+        $packaging = ($packagingId && $product) ? $product->packagings->firstWhere('id', $packagingId) : null;
+        $baseQty = max(1, (int) ceil($packaging ? $packaging->toBaseUnits($qty) : $qty));
+        $rows = [];
+        if ($packaging) {
+            $rows[] = [
+                'packaging_id' => $packaging->id,
+                'name' => $packaging->name,
+                'count' => $qty,
+                'base_unit_qty' => max(1, (float) $packaging->base_unit_qty),
+            ];
+        }
+
+        return [
+            'qty' => $baseQty,
+            'packaging_id' => $packaging?->id,
+            'packaging_qty' => $packaging ? $qty : null,
+            'breakdown' => $rows,
+            'label' => self::formatPackBreakdownLabel($rows, $packaging, $qty),
+        ];
+    }
+
+    /**
+     * Human-readable summary like "1 Box + 2 Tablet" for multi-level packs.
+     */
+    public static function formatPackBreakdownLabel(?array $breakdown, ?ProductPackaging $packaging = null, ?float $packagingQty = null): ?string
+    {
+        if (!empty($breakdown)) {
+            $parts = [];
+            foreach ($breakdown as $row) {
+                $cnt = (float) ($row['count'] ?? 0);
+                if ($cnt <= 0) {
+                    continue;
+                }
+                $cntLabel = fmod($cnt, 1.0) === 0.0 ? (string) (int) $cnt : rtrim(rtrim(number_format($cnt, 2, '.', ''), '0'), '.');
+                $name = trim((string) ($row['name'] ?? 'unit'));
+                $parts[] = $cntLabel . ' ' . $name;
+            }
+            if (!empty($parts)) {
+                return implode(' + ', $parts);
+            }
+        }
+        if ($packaging && $packagingQty !== null && $packagingQty > 0) {
+            $cntLabel = fmod($packagingQty, 1.0) === 0.0 ? (string) (int) $packagingQty : rtrim(rtrim(number_format($packagingQty, 2, '.', ''), '0'), '.');
+
+            return $cntLabel . ' ' . $packaging->name;
+        }
+
+        return null;
+    }
+
+    /**
      * After an order is saved: when its department does not require billing, bill it now so it
      * skips the billing queue. Never breaks the clinical save; on failure the order stays unbilled.
      */
@@ -274,10 +341,62 @@ class ClinicalOrderBillingService
     }
 
     /**
-     * Price a product bill for $qty base units, respecting a pre-billing price override.
+     * Price a product bill for $qty base units, respecting a pre-billing price override,
+     * store-scoped consumable pricing, and whether HMO tariff pricing applies.
+     *
+     * When $useHmoTariff is false (consumable billing where is_medication is unchecked),
+     * HMO drug tariffs are bypassed even for drug-type products and the selected store's
+     * selling price (with fallback to global current_sale_price) is charged directly.
      */
-    public function priceProduct(ProductOrServiceRequest $billReq, Patient $patient, $productId, $product = null, $qty = 1, $priceOverride = null): void
-    {
+    public function priceProduct(
+        ProductOrServiceRequest $billReq,
+        Patient $patient,
+        $productId,
+        $product = null,
+        $qty = 1,
+        $priceOverride = null,
+        ?int $storeId = null,
+        bool $useHmoTariff = true
+    ): void {
+        $resolvedStoreId = $storeId ?? ($billReq->dispensed_from_store_id ? (int) $billReq->dispensed_from_store_id : null);
+
+        if (!$useHmoTariff) {
+            $product = $product ?: Product::withoutGlobalScope('active')->with(['price', 'storePrices'])->find($productId);
+            $unitPrice = $priceOverride !== null
+                ? (float) $priceOverride
+                : ($product ? $product->resolveSalePrice($resolvedStoreId) : 0.0);
+            $storeTotal = round($unitPrice * $qty, 2);
+
+            if (!HmoHelper::isPrivateHmo($patient->hmo_id)) {
+                try {
+                    $hmoData = HmoHelper::applyHmoTariff($patient->id, $productId, null);
+                    if ($hmoData) {
+                        $tariffTotal = (float) ($hmoData['payable_amount'] ?? 0) + (float) ($hmoData['claims_amount'] ?? 0);
+                        $claimsRatio = $tariffTotal > 0 ? ((float) $hmoData['claims_amount'] / $tariffTotal) : 0.0;
+                        $claimsAmount = round($storeTotal * $claimsRatio, 2);
+                        $billReq->payable_amount = round(max(0, $storeTotal - $claimsAmount), 2);
+                        $billReq->claims_amount = $claimsAmount;
+                        $billReq->coverage_mode = $hmoData['coverage_mode'];
+                        $billReq->validation_status = $hmoData['validation_status'] ?? 'pending';
+
+                        return;
+                    }
+                } catch (\Exception $e) {
+                    Log::warning('HMO tariff lookup failed for consumable store price', [
+                        'patient_id' => $patient->id,
+                        'product_id' => $productId,
+                        'error' => $e->getMessage(),
+                    ]);
+                }
+            }
+
+            $billReq->payable_amount = $storeTotal;
+            $billReq->claims_amount = 0;
+            $billReq->coverage_mode = 'none';
+
+            return;
+        }
+
         $insured = !HmoHelper::isPrivateHmo($patient->hmo_id);
 
         if ($priceOverride !== null) {
@@ -325,9 +444,9 @@ class ClinicalOrderBillingService
             }
         }
 
-        $product = $product ?: Product::with('price')->find($productId);
-        $price = optional(optional($product)->price)->current_sale_price ?? 0;
-        $billReq->payable_amount = $price * $qty;
+        $product = $product ?: Product::with(['price', 'storePrices'])->find($productId);
+        $price = $product ? $product->resolveSalePrice($resolvedStoreId) : 0.0;
+        $billReq->payable_amount = round($price * $qty, 2);
         $billReq->claims_amount = 0;
         $billReq->coverage_mode = 'none';
     }

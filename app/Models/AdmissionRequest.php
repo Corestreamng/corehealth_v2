@@ -35,6 +35,15 @@ class AdmissionRequest extends Model implements Auditable
         'billed_by',
         'billed_date',
         'service_id',
+        'auto_bed_billing_paused',
+        'bed_billing_paused_at',
+        'bed_billing_paused_by',
+        'bed_billing_pause_reason',
+        'bed_release_signoff',
+        'bed_release_signoff_reason',
+        'bed_release_signoff_by',
+        'bed_release_signoff_at',
+        'bed_release_unpaid_balance',
         'encounter_id',
         'patient_id',
         'bed_id',
@@ -65,11 +74,21 @@ class AdmissionRequest extends Model implements Auditable
         return $this->belongsTo(DeathRecord::class);
     }
 
+    public function bedReleaseSignoffUser()
+    {
+        return $this->belongsTo(User::class, 'bed_release_signoff_by');
+    }
+
     protected $casts = [
         'billed_date' => 'datetime',
         'bed_assign_date' => 'datetime',
+        'bed_billing_paused_at' => 'datetime',
+        'bed_release_signoff_at' => 'datetime',
         'discharge_date' => 'datetime',
         'discharged' => 'boolean',
+        'auto_bed_billing_paused' => 'boolean',
+        'bed_release_signoff' => 'boolean',
+        'bed_release_unpaid_balance' => 'float',
     ];
 
     public function treatmentPlan()
@@ -146,6 +165,11 @@ class AdmissionRequest extends Model implements Auditable
     public function discharger()
     {
         return $this->belongsTo(User::class, 'discharged_by', 'id');
+    }
+
+    public function bedBillingPausedBy()
+    {
+        return $this->belongsTo(User::class, 'bed_billing_paused_by', 'id');
     }
 
     public function bed()

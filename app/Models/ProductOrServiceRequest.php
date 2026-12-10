@@ -45,6 +45,7 @@ class ProductOrServiceRequest extends Model implements Auditable
         'hmo_submission_batch',
         'packaging_id',
         'packaging_qty',
+        'packaging_breakdown',
         'reception_validated',
         'reception_validated_by',
         'reception_validated_at',
@@ -60,6 +61,10 @@ class ProductOrServiceRequest extends Model implements Auditable
         'free_form_name',
         'free_form_description',
         'is_billable',
+    ];
+
+    protected $casts = [
+        'packaging_breakdown' => 'array',
     ];
 
     public function receptionValidator()

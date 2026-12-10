@@ -21,6 +21,13 @@ class MedicationSchedule extends Model implements Auditable
             'external_drug_name',
             'scheduled_date',
             'scheduled_time',
+            'dose',
+            'route',
+            'qty',
+            'packaging_id',
+            'packaging_qty',
+            'packaging_breakdown',
+            'packaging_label',
             'is_repeating',
             'repeat_until',
             'is_discontinued',
@@ -42,7 +49,13 @@ class MedicationSchedule extends Model implements Auditable
         'is_repeating' => 'boolean',
         'is_discontinued' => 'boolean',
         'is_resumed' => 'boolean',
+        'packaging_breakdown' => 'array',
     ];
+
+    public function packaging(): BelongsTo
+    {
+        return $this->belongsTo(ProductPackaging::class, 'packaging_id');
+    }
 
     /**
      * Get the patient that owns the schedule.

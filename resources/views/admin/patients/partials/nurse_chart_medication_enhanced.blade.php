@@ -838,6 +838,11 @@
                             <input type="text" class="form-control" id="schedule_dose" name="dose" required>
                         </div>
 
+                        <div class="mb-3" id="schedule-pack-stepper-wrap" style="display:none;">
+                            <label class="form-label fw-bold small mb-1"><i class="mdi mdi-package-variant"></i> Dose Quantity per Administration (Packaging Levels)</label>
+                            <div id="schedule-pack-stepper"></div>
+                        </div>
+
                         <div class="mb-3">
                             <label for="schedule_route" class="form-label">Route</label>
                             <select class="form-select" id="schedule_route" name="route" required>
@@ -962,6 +967,12 @@
                         <div class="mb-3" id="administer-source-badge">
                             <span class="badge bg-success"><i class="mdi mdi-pill"></i> Pharmacy Dispensed</span>
                             <small class="text-muted ms-2">Source is determined by the selected medication</small>
+                        </div>
+
+                        {{-- Multi-level Pack/Unit Stepper (synced cleanly to pharmacy_qty or ward_stock qty) --}}
+                        <div id="administer-pack-stepper-wrap" class="mb-3" style="display:none;">
+                            <label class="form-label fw-bold small mb-1"><i class="mdi mdi-package-variant"></i> Quantity Breakdown (Packaging Levels)</label>
+                            <div id="administer-pack-stepper"></div>
                         </div>
 
                         {{-- Pharmacy dispensed: qty per administration (hidden for direct entries) --}}
@@ -1463,8 +1474,12 @@
 
                         <div class="row g-3 mb-3">
                             <div class="col-md-4">
-                                <label for="ws_qty" class="form-label">Quantity <span class="text-danger">*</span></label>
+                                <label for="ws_qty" class="form-label">Quantity (Base Units) <span class="text-danger">*</span></label>
                                 <input type="number" class="form-control" id="ws_qty" name="qty" min="1" value="1" required>
+                            </div>
+                            <div class="col-md-8" id="ws-pack-stepper-wrap" style="display:none;">
+                                <label class="form-label fw-bold small mb-1"><i class="mdi mdi-package-variant"></i> Packaging Levels</label>
+                                <div id="ws-pack-stepper"></div>
                             </div>
                         </div>
 

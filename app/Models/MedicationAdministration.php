@@ -23,6 +23,10 @@ class MedicationAdministration extends Model implements Auditable
             'administered_at',
             'dose',
             'qty',
+            'packaging_id',
+            'packaging_qty',
+            'packaging_breakdown',
+            'packaging_label',
             'route',
             'comment',
             'administered_by',
@@ -42,6 +46,15 @@ class MedicationAdministration extends Model implements Auditable
             'deleted_by',
             'delete_reason',
         ];
+
+    protected $casts = [
+        'packaging_breakdown' => 'array',
+    ];
+
+    public function packaging()
+    {
+        return $this->belongsTo(ProductPackaging::class, 'packaging_id');
+    }
 
     public function patient()
     {

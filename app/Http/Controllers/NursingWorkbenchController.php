@@ -29,16 +29,20 @@ use App\Models\Procedure;
 use App\Models\Product;
 use App\Models\ProductCategory;
 use App\Models\ProductOrServiceRequest;
+use App\Models\ProductPackaging;
 use App\Models\ProductRequest;
 use App\Models\Service;
 use App\Models\ServiceCategory;
 use App\Models\StockBatch;
 use App\Models\Store;
 use App\Models\StoreContextRule;
+use App\Models\StoreProductPrice;
 use App\Models\StoreStock;
 use App\Models\VaccineProductMapping;
 use App\Models\VaccineScheduleTemplate;
 use App\Models\VitalSign;
+use App\Services\ClinicalOrderBillingService;
+use App\Services\NurseBillingSheetService;
 use App\Services\QueueStatusService;
 use App\Services\StockService;
 use App\Services\StoreContextResolver;
@@ -680,12 +684,8 @@ class NursingWorkbenchController extends Controller
             $clinic = Clinic::find(Auth::user()->staff->clinic_id);
         }
 
-        // Check admission status
-        $admission = AdmissionRequest::with('bed')
-            ->where('patient_id', $patientId)
-            ->where('discharged', 0)
-            ->whereNotNull('bed_id')
-            ->first();
+        // Check active admission & bed summary
+        $admissionSummary = $patient->activeAdmissionSummary();
 
         // Get recent vitals
         $lastVitals = VitalSign::where('patient_id', $patientId)
@@ -761,14 +761,8 @@ class NursingWorkbenchController extends Controller
             'allergies' => $patient->allergies ?? [],
             'medical_history' => $patient->medical_history ?? 'N/A',
             'misc' => $patient->misc ?? 'N/A',
-            'is_admitted' => $admission ? true : false,
-            'admission' => $admission ? [
-                'id' => $admission->id,
-                'bed' => $admission->bed ? $admission->bed->ward . ' - ' . $admission->bed->name : 'N/A',
-                'days_admitted' => $admission->bed_assign_date ? Carbon::parse($admission->bed_assign_date)->diffInDays(Carbon::now()) : 0,
-                'admitted_date' => $admission->bed_assign_date ? Carbon::parse($admission->bed_assign_date)->format('d M Y') : 'N/A',
-                'reason' => $admission->admission_reason ?? 'N/A',
-            ] : null,
+            'is_admitted' => (bool) ($admissionSummary && $admissionSummary['bed_id']),
+            'admission' => $admissionSummary,
             'last_weight' => $lastWeight ? (float) $lastWeight : null,
             'last_vitals' => $lastVitals ? [
                 'bp' => $lastVitals->blood_pressure ?? 'N/A',
@@ -1671,11 +1665,17 @@ class NursingWorkbenchController extends Controller
     {
         $term = $request->get('term', '');
         $categoryId = $request->get('category_id');
+        $productType = trim((string) $request->get('product_type', ''));
         $patientId = $request->get('patient_id');
+        $storeId = $request->filled('store_id') ? (int) $request->get('store_id') : null;
 
         $query = Product::with(['price', 'stock', 'category', 'packagings'])
             ->nurseBillable()
             ->where('status', 1);
+
+        if ($productType !== '' && $productType !== 'all') {
+            $query->where('product_type', $productType);
+        }
 
         if ($term) {
             ClinicalSearchHelper::applyProductSearch($query, $term, $categoryId);
@@ -1683,13 +1683,13 @@ class NursingWorkbenchController extends Controller
             $query->where('category_id', $categoryId);
         }
 
-        $products = $query->limit(15)->get();
+        $products = $query->limit(40)->get();
 
         // Also search consumable services (e.g. wound dressings, ward procedures, nursing care)
-        // when term is provided and no specific product category is forced
+        // when term is provided and no specific product category/non-consumable product_type is forced
         $consumableServices = collect();
-        if ($term && !$categoryId) {
-            $consumableServices = ClinicalSearchHelper::findConsumableServices($term, 10);
+        if ($term && !$categoryId && ($productType === '' || $productType === 'all' || $productType === 'consumable')) {
+            $consumableServices = ClinicalSearchHelper::findConsumableServices($term, 20);
         }
 
         // Batch-load HMO tariffs in one query instead of N+1
@@ -1734,7 +1734,14 @@ class NursingWorkbenchController extends Controller
             }
         }
 
-        $productResults = $products->map(function ($product) use ($hmoProductMap) {
+        $productIds = $products->pluck('id')->toArray();
+        $storePriceMap = StoreProductPrice::priceMapForStore($storeId, $productIds);
+
+        $productResults = $products->map(function ($product) use ($hmoProductMap, $storePriceMap) {
+            $globalPrice = $product->price ? (float) $product->price->current_sale_price : 0.0;
+            $hasStorePrice = array_key_exists($product->id, $storePriceMap);
+            $storeUnitPrice = $hasStorePrice ? (float) $storePriceMap[$product->id] : $globalPrice;
+
             return [
                 'id' => $product->id,
                 'name' => $product->product_name,
@@ -1742,7 +1749,10 @@ class NursingWorkbenchController extends Controller
                 'product_type' => $product->product_type ?? 'consumable',
                 'is_service' => false,
                 'base_unit_name' => $product->base_unit_name ?? 'Piece',
-                'price' => $product->price ? $product->price->current_sale_price : 0,
+                'price' => round($storeUnitPrice, 2),
+                'store_unit_price' => round($storeUnitPrice, 2),
+                'global_price' => round($globalPrice, 2),
+                'has_store_price' => $hasStorePrice,
                 'stock' => $product->stock ? $product->stock->current_quantity : 0,
                 'category' => $product->category ? $product->category->category_name : 'N/A',
                 'hmo' => $hmoProductMap[$product->id] ?? null,
@@ -1882,7 +1892,7 @@ class NursingWorkbenchController extends Controller
     public function getProductStockByStore($productId, $storeId)
     {
         try {
-            $product = Product::with('price')->findOrFail($productId);
+            $product = Product::with(['price', 'storePrices'])->findOrFail($productId);
             $stockService = app(StockService::class);
 
             $availableQty = $stockService->getAvailableStock($productId, $storeId);
@@ -1914,7 +1924,9 @@ class NursingWorkbenchController extends Controller
                         'is_expiring_soon' => $expiryDate && $expiryDate->isBetween(now(), now()->addDays(30)),
                     ];
                 }),
-                'price' => $product->price ? $product->price->current_sale_price : 0,
+                'price' => round($product->resolveSalePrice((int) $storeId), 2),
+                'global_price' => round((float) (optional($product->price)->current_sale_price ?? 0), 2),
+                'has_store_price' => $product->storePriceFor((int) $storeId) !== null,
             ]);
         } catch (\Exception $e) {
             return response()->json([
@@ -1988,11 +2000,11 @@ class NursingWorkbenchController extends Controller
                 'item_name' => $itemName,
                 'type' => $type,
                 'qty' => $bill->qty ?? 1,
-                'payable_amount' => $bill->payable_amount,
-                'claims_amount' => $bill->claims_amount,
+                'payable_amount' => round($bill->effectivePayable(), 2),
+                'claims_amount' => round((float) ($bill->claims_amount ?? 0), 2),
                 'coverage_mode' => $bill->coverage_mode,
                 'validation_status' => $bill->validation_status,
-                'created_at' => Carbon::parse($bill->created_at)->format('h:i a, d M Y'),
+                'created_at' => Carbon::parse($bill->order_date ?? $bill->created_at)->format('h:i a, d M Y'),
                 'added_by' => $bill->staff_user_id ? userfullname($bill->staff_user_id) : 'N/A',
                 'staff_user_id' => $bill->staff_user_id,
                 'delivered' => $delivered,
@@ -2004,6 +2016,210 @@ class NursingWorkbenchController extends Controller
     }
 
     /**
+     * Get the bedside Services Rendered billing sheet + real-time bill accumulation summary.
+     */
+    public function getBillingSheet($patientId, Request $request, NurseBillingSheetService $sheetService)
+    {
+        $storeId = $request->filled('store_id') ? (int) $request->input('store_id') : null;
+        $admissionId = $request->filled('admission_id') ? (int) $request->input('admission_id') : null;
+        $scope = $request->input('scope', 'all');
+        $date = $request->input('date');
+
+        $payload = $sheetService->getSheetPayload(
+            (int) $patientId,
+            $storeId,
+            $date,
+            $scope,
+            $admissionId,
+            Auth::id()
+        );
+
+        return response()->json($payload);
+    }
+
+    /**
+     * Sign and bill one or more services/consumables from the Services Rendered sheet in one transaction.
+     */
+    public function signBillingSheet(Request $request, NurseBillingSheetService $sheetService)
+    {
+        $validator = Validator::make($request->all(), [
+            'patient_id' => 'required|exists:patients,id',
+            'store_id' => 'nullable|exists:stores,id',
+            'service_date' => 'nullable|date|before_or_equal:today',
+            'admission_id' => 'nullable|exists:admission_requests,id',
+            'scope' => 'nullable|in:all,nursing,maternity',
+            'items' => 'required|array|min:1',
+            'items.*.item_type' => 'required|in:service,product',
+            'items.*.item_id' => 'required|integer|min:1',
+            'items.*.qty' => 'required_without:items.*.packaging_breakdown|numeric|min:0.01',
+            'items.*.packaging_id' => 'nullable|integer|exists:product_packagings,id',
+            'items.*.packaging_breakdown' => 'nullable|array',
+            'items.*.batch_id' => 'nullable|integer|exists:stock_batches,id',
+            'items.*.is_medication' => 'nullable|boolean',
+            'items.*.dose' => 'nullable|string|max:500',
+            'items.*.notes' => 'nullable|string|max:500',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            $result = $sheetService->signSheetBatch($validator->validated(), (int) Auth::id());
+
+            return response()->json($result);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\RuntimeException $e) {
+            $status = !empty($e->gateDenied) ? 403 : 422;
+
+            return response()->json([
+                'success' => false,
+                'message' => $e->getMessage(),
+                'gate_error' => !empty($e->gateDenied),
+            ], $status);
+        } catch (\Exception $e) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Error signing sheet items: ' . $e->getMessage(),
+            ], 500);
+        }
+    }
+
+    /**
+     * Pin a service or product to the ward Services Rendered sheet.
+     */
+    public function pinSheetItem(Request $request, NurseBillingSheetService $sheetService)
+    {
+        $validator = Validator::make($request->all(), [
+            'item_type' => 'required|in:service,product',
+            'item_id' => 'required|integer|min:1',
+            'scope' => 'nullable|in:all,nursing,maternity',
+            'group_label' => 'nullable|string|max:80',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'errors' => $validator->errors()], 422);
+        }
+
+        $item = $sheetService->pinSheetItem(
+            $request->input('item_type'),
+            (int) $request->input('item_id'),
+            $request->input('scope', 'all'),
+            $request->input('group_label'),
+            Auth::id()
+        );
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Item pinned to Services Rendered sheet',
+            'sheet_item_id' => $item->id,
+        ]);
+    }
+
+    /**
+     * Get live daily bed billing status, progress bar data, next bill drop timing, and bed bill history.
+     */
+    public function getBedBillingStatus($patientId, Request $request, \App\Services\DailyBedBillingService $bedBillingService, NurseBillingSheetService $sheetService)
+    {
+        $patient = Patient::with(['user', 'hmo.scheme'])->findOrFail($patientId);
+        $admissionId = $request->filled('admission_id') ? (int) $request->input('admission_id') : null;
+        $admission = $sheetService->resolveAdmission($patient->id, $admissionId);
+        $overview = $sheetService->getAdmissionOverview($patient, $admission);
+
+        return response()->json([
+            'success' => true,
+            'admission' => $overview['admission'],
+            'stay_summary' => $overview['stay_summary'],
+            'bed_billing' => $overview['bed_billing'],
+            'hmo_claims' => $overview['hmo_claims'],
+            'release_signoff' => $overview['release_signoff'],
+        ]);
+    }
+
+    /**
+     * Pause or resume daily auto-billing on an admitted patient's bed.
+     */
+    public function toggleBedBillingPause($admissionId, Request $request, \App\Services\DailyBedBillingService $bedBillingService)
+    {
+        $validator = Validator::make($request->all(), [
+            'paused' => 'required|boolean',
+            'reason' => 'nullable|string|max:255',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        try {
+            $paused = (bool) $request->boolean('paused');
+            $admission = $bedBillingService->togglePause(
+                (int) $admissionId,
+                $paused,
+                (int) Auth::id(),
+                $request->input('reason')
+            );
+            $patient = Patient::with(['user', 'hmo.scheme'])->findOrFail($admission->patient_id);
+
+            return response()->json([
+                'success' => true,
+                'message' => $paused ? 'Daily bed auto-billing paused for this admission.' : 'Daily bed auto-billing resumed for this admission.',
+                'bed_billing' => $bedBillingService->buildBedBillingStatus($patient, $admission),
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Could not update bed auto-billing: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Drop today's daily bed bill immediately for an occupied bed.
+     */
+    public function billBedToday($admissionId, \App\Services\DailyBedBillingService $bedBillingService)
+    {
+        try {
+            $res = $bedBillingService->billTodayNow((int) $admissionId, (int) Auth::id());
+            $admission = AdmissionRequest::with(['bed.wardRelation', 'bed.service.price', 'bedBillingPausedBy'])->findOrFail($admissionId);
+            $patient = Patient::with(['user', 'hmo.scheme'])->findOrFail($admission->patient_id);
+
+            return response()->json([
+                'success' => true,
+                'created' => $res['created'],
+                'message' => $res['created']
+                    ? 'Today\'s daily bed charge has been posted.'
+                    : 'Today\'s daily bed charge was already posted.',
+                'bed_billing' => $bedBillingService->buildBedBillingStatus($patient, $admission),
+            ]);
+        } catch (\InvalidArgumentException $e) {
+            return response()->json(['success' => false, 'message' => $e->getMessage()], 422);
+        } catch (\Exception $e) {
+            return response()->json(['success' => false, 'message' => 'Could not post bed bill: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Unpin a custom row from the ward Services Rendered sheet.
+     */
+    public function unpinSheetItem($id, NurseBillingSheetService $sheetService)
+    {
+        $sheetService->unpinSheetItem((int) $id);
+
+        return response()->json([
+            'success' => true,
+            'message' => 'Item removed from Services Rendered sheet',
+        ]);
+    }
+
+    /**
      * Add a service bill for a patient.
      */
     public function addServiceBill(Request $request)
@@ -2012,6 +2228,7 @@ class NursingWorkbenchController extends Controller
             'patient_id' => 'required|exists:patients,id',
             'service_id' => 'required|exists:services,id',
             'qty' => 'nullable|integer|min:1',
+            'service_date' => 'nullable|date|before_or_equal:today',
         ]);
 
         if ($validator->fails()) {
@@ -2021,30 +2238,25 @@ class NursingWorkbenchController extends Controller
         try {
             DB::beginTransaction();
 
+            $sheetService = app(NurseBillingSheetService::class);
             $patient = Patient::findOrFail($request->patient_id);
             $service = Service::with('price')->findOrFail($request->service_id);
             $qty = max(1, (int) ($request->input('qty', 1)));
+            $admission = $sheetService->resolveAdmission($patient->id);
+            $serviceDate = $request->filled('service_date') ? Carbon::parse($request->input('service_date')) : Carbon::today();
+            $orderTimestamp = $serviceDate->isSameDay(Carbon::today()) ? now() : $serviceDate->setTime(12, 0, 0);
 
             $billReq = new ProductOrServiceRequest();
             $billReq->user_id = $patient->user_id;
+            $billReq->patient_id = $patient->id;
+            $billReq->admission_request_id = $admission?->id;
             $billReq->staff_user_id = Auth::id();
+            $billReq->created_by = Auth::id();
             $billReq->service_id = $service->id;
             $billReq->qty = $qty;
+            $billReq->order_date = $orderTimestamp;
 
-            // Apply HMO tariff if applicable
-            try {
-                $hmoData = HmoHelper::applyHmoTariff($patient->id, null, $service->id);
-                if ($hmoData) {
-                    $billReq->payable_amount = $hmoData['payable_amount'] * $qty;
-                    $billReq->claims_amount = $hmoData['claims_amount'] * $qty;
-                    $billReq->coverage_mode = $hmoData['coverage_mode'];
-                    $billReq->validation_status = $hmoData['validation_status'];
-                }
-            } catch (\Exception $e) {
-                // If no HMO tariff, use regular price
-                $billReq->payable_amount = ($service->price ? $service->price->sale_price : 0) * $qty;
-            }
-
+            $sheetService->priceServiceForQty($billReq, $patient->id, $service, $qty);
             $billReq->save();
 
             DB::commit();
@@ -2074,10 +2286,13 @@ class NursingWorkbenchController extends Controller
             'patient_id' => 'required|exists:patients,id',
             'store_id' => 'required|exists:stores,id',
             'product_id' => 'required|exists:products,id',
-            'qty' => 'required|integer|min:1',
+            'qty' => 'required_without:packaging_breakdown|numeric|min:0.01',
+            'packaging_id' => 'nullable|integer|exists:product_packagings,id',
+            'packaging_breakdown' => 'nullable|array',
             'batch_id' => 'nullable|exists:stock_batches,id',
             'is_medication' => 'nullable|boolean',
             'dose' => 'nullable|string|max:500',
+            'service_date' => 'nullable|date|before_or_equal:today',
         ]);
 
         if ($validator->fails()) {
@@ -2103,41 +2318,60 @@ class NursingWorkbenchController extends Controller
         try {
             DB::beginTransaction();
 
+            $sheetService = app(NurseBillingSheetService::class);
+            $orderBilling = app(ClinicalOrderBillingService::class);
             $patient = Patient::findOrFail($request->patient_id);
-            $product = Product::with(['price', 'stock'])->findOrFail($request->product_id);
-            $storeId = $request->store_id;
-            $qty = $request->qty;
+            $product = Product::with(['price', 'stock', 'storePrices'])->findOrFail($request->product_id);
+            $storeId = (int) $request->store_id;
+            $isMed = $request->boolean('is_medication');
+            $inputQty = (float) ($request->input('qty') ?? 1);
+            $breakdownInput = $request->filled('packaging_breakdown') && is_array($request->input('packaging_breakdown'))
+                ? $request->input('packaging_breakdown')
+                : null;
+            $resolved = ClinicalOrderBillingService::resolvePackQuantityOrSingle(
+                $product->id,
+                $breakdownInput,
+                $request->filled('packaging_id') ? (int) $request->input('packaging_id') : null,
+                $inputQty
+            );
+            $baseQty = $resolved['qty'];
+            $packaging = $resolved['packaging_id']
+                ? ProductPackaging::where('product_id', $product->id)->find($resolved['packaging_id'])
+                : null;
             $batchId = $request->batch_id;
             $stockService = app(StockService::class);
+            $admission = $sheetService->resolveAdmission($patient->id);
+            $serviceDate = $request->filled('service_date') ? Carbon::parse($request->input('service_date')) : Carbon::today();
+            $orderTimestamp = $serviceDate->isSameDay(Carbon::today()) ? now() : $serviceDate->setTime(12, 0, 0);
 
             // Check stock availability using StockService
             $availableStock = $stockService->getAvailableStock($product->id, $storeId);
-            if ($availableStock < $qty) {
-                throw new \Exception("Insufficient stock for {$product->product_name} (need {$qty}, available: {$availableStock})");
+            if ($availableStock < $baseQty) {
+                throw new \Exception("Insufficient stock for {$product->product_name} (need {$baseQty}, available: {$availableStock})");
             }
 
             $billReq = new ProductOrServiceRequest();
             $billReq->user_id = $patient->user_id;
+            $billReq->patient_id = $patient->id;
+            $billReq->admission_request_id = $admission?->id;
             $billReq->staff_user_id = Auth::id();
+            $billReq->created_by = Auth::id();
             $billReq->product_id = $product->id;
             $billReq->dispensed_from_store_id = $storeId;
-            $billReq->qty = $request->qty;
-
-            // Apply HMO tariff if applicable
-            try {
-                $hmoData = HmoHelper::applyHmoTariff($patient->id, $product->id, null);
-                if ($hmoData) {
-                    $billReq->payable_amount = $hmoData['payable_amount'] * $request->qty;
-                    $billReq->claims_amount = $hmoData['claims_amount'] * $request->qty;
-                    $billReq->coverage_mode = $hmoData['coverage_mode'];
-                    $billReq->validation_status = $hmoData['validation_status'];
-                }
-            } catch (\Exception $e) {
-                // If no HMO tariff, use regular price
-                $unitPrice = $product->price ? $product->price->current_sale_price : 0;
-                $billReq->payable_amount = $unitPrice * $request->qty;
+            $billReq->qty = $baseQty;
+            $billReq->amount = $isMed
+                ? (float) ($product->price->current_sale_price ?? 0)
+                : $product->resolveSalePrice($storeId);
+            $billReq->order_date = $orderTimestamp;
+            if ($packaging) {
+                $billReq->packaging_id = $packaging->id;
+                $billReq->packaging_qty = $resolved['packaging_qty'];
+            }
+            if (!empty($resolved['breakdown'])) {
+                $billReq->packaging_breakdown = $resolved['breakdown'];
             }
 
+            $orderBilling->priceProduct($billReq, $patient, $product->id, $product, $baseQty, null, $storeId, $isMed);
             $billReq->save();
 
             // Deduct stock using batch-based system
@@ -2146,21 +2380,21 @@ class NursingWorkbenchController extends Controller
                 // Dispense from specific batch selected by user
                 $stockService->dispenseFromBatch(
                     $batchId,
-                    $qty,
+                    $baseQty,
                     ProductOrServiceRequest::class,
                     $billReq->id,
-                    "Consumable billed for patient (manual batch selection)"
+                    'Consumable billed for patient (manual batch selection)'
                 );
-                $dispensed = [$batchId => $qty];
+                $dispensed = [$batchId => $baseQty];
             } else {
                 // Use FIFO batch-based system
                 $dispensed = $stockService->dispenseStock(
                     $product->id,
                     $storeId,
-                    $qty,
+                    $baseQty,
                     ProductOrServiceRequest::class,
                     $billReq->id,
-                    "Consumable billed for patient (FIFO)"
+                    'Consumable billed for patient (FIFO)'
                 );
             }
 
@@ -2169,7 +2403,14 @@ class NursingWorkbenchController extends Controller
                 $prodReq = new ProductRequest();
                 $prodReq->product_id = $product->id;
                 $prodReq->dose = $request->input('dose', '');
-                $prodReq->qty = $qty;
+                $prodReq->qty = $baseQty;
+                if ($packaging) {
+                    $prodReq->packaging_id = $packaging->id;
+                    $prodReq->packaging_qty = $resolved['packaging_qty'];
+                }
+                if (!empty($resolved['breakdown'])) {
+                    $prodReq->packaging_breakdown = $resolved['breakdown'];
+                }
                 $prodReq->patient_id = $patient->id;
                 $prodReq->doctor_id = Auth::id();
                 $prodReq->product_request_id = $billReq->id;
@@ -2216,27 +2457,23 @@ class NursingWorkbenchController extends Controller
         try {
             DB::beginTransaction();
 
+            $sheetService = app(NurseBillingSheetService::class);
             $patient = Patient::findOrFail($request->patient_id);
             $service = Service::with('price')->findOrFail($request->service_id);
+            $admission = $sheetService->resolveAdmission($patient->id);
 
             // Create billing record (POSR)
             $billReq = new ProductOrServiceRequest();
             $billReq->user_id = $patient->user_id;
+            $billReq->patient_id = $patient->id;
+            $billReq->admission_request_id = $admission?->id;
             $billReq->staff_user_id = Auth::id();
+            $billReq->created_by = Auth::id();
             $billReq->service_id = $service->id;
+            $billReq->qty = 1;
+            $billReq->order_date = now();
 
-            try {
-                $hmoData = HmoHelper::applyHmoTariff($patient->id, null, $service->id);
-                if ($hmoData) {
-                    $billReq->payable_amount = $hmoData['payable_amount'];
-                    $billReq->claims_amount = $hmoData['claims_amount'];
-                    $billReq->coverage_mode = $hmoData['coverage_mode'];
-                    $billReq->validation_status = $hmoData['validation_status'];
-                }
-            } catch (\Exception $e) {
-                $billReq->payable_amount = $service->price ? $service->price->sale_price : 0;
-            }
-
+            $sheetService->priceServiceForQty($billReq, $patient->id, $service, 1);
             $billReq->save();
 
             // Create lab request linked to billing record (already billed)
@@ -2288,27 +2525,23 @@ class NursingWorkbenchController extends Controller
         try {
             DB::beginTransaction();
 
+            $sheetService = app(NurseBillingSheetService::class);
             $patient = Patient::findOrFail($request->patient_id);
             $service = Service::with('price')->findOrFail($request->service_id);
+            $admission = $sheetService->resolveAdmission($patient->id);
 
             // Create billing record (POSR)
             $billReq = new ProductOrServiceRequest();
             $billReq->user_id = $patient->user_id;
+            $billReq->patient_id = $patient->id;
+            $billReq->admission_request_id = $admission?->id;
             $billReq->staff_user_id = Auth::id();
+            $billReq->created_by = Auth::id();
             $billReq->service_id = $service->id;
+            $billReq->qty = 1;
+            $billReq->order_date = now();
 
-            try {
-                $hmoData = HmoHelper::applyHmoTariff($patient->id, null, $service->id);
-                if ($hmoData) {
-                    $billReq->payable_amount = $hmoData['payable_amount'];
-                    $billReq->claims_amount = $hmoData['claims_amount'];
-                    $billReq->coverage_mode = $hmoData['coverage_mode'];
-                    $billReq->validation_status = $hmoData['validation_status'];
-                }
-            } catch (\Exception $e) {
-                $billReq->payable_amount = $service->price ? $service->price->sale_price : 0;
-            }
-
+            $sheetService->priceServiceForQty($billReq, $patient->id, $service, 1);
             $billReq->save();
 
             // Create imaging request linked to billing record (already billed)
@@ -2400,7 +2633,10 @@ class NursingWorkbenchController extends Controller
                 ], 400);
             }
 
-            $bill->delete();
+            DB::transaction(function () use ($bill) {
+                app(NurseBillingSheetService::class)->reverseStockForBill($bill);
+                $bill->delete();
+            });
 
             return response()->json([
                 'success' => true,
@@ -5351,26 +5587,233 @@ class NursingWorkbenchController extends Controller
      */
     public function getAvailableBeds(Request $request)
     {
-        $query = Bed::whereDoesntHave('currentAdmission', function ($q) {
-            $q->where('discharged', 0);
-        })->where(function ($q) {
-            $q->where('bed_status', 'available')
-              ->orWhereNull('bed_status');
-        });
+        $query = Bed::with(['wardRelation', 'service.price'])
+            ->whereDoesntHave('currentAdmission', function ($q) {
+                $q->where('discharged', 0);
+            })->where(function ($q) {
+                $q->where('bed_status', 'available')
+                    ->orWhereNull('bed_status');
+            });
 
         if ($request->has('ward_id') && $request->ward_id) {
             $query->where('ward_id', $request->ward_id);
         }
 
-        $beds = $query->get();
+        $beds = $query->orderBy('ward')->orderBy('name')->get();
 
         return response()->json($beds->map(function ($bed) {
             return [
                 'id' => $bed->id,
                 'name' => $bed->name,
-                'ward_name' => $bed->ward ?? 'Unassigned',
+                'ward_id' => $bed->ward_id,
+                'ward_name' => $bed->wardRelation?->name ?? ($bed->ward ?? 'Unassigned'),
+                'unit' => $bed->unit,
+                'price' => round($bed->getBillingPrice(), 2),
             ];
         }));
+    }
+
+    /**
+     * Admit a patient directly from Nursing/Maternity header with optional checklist auto-completion
+     * and immediate ward bed assignment in a single transaction.
+     */
+    public function admitPatient(Request $request)
+    {
+        $user = Auth::user();
+        if ($user && !$user->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']) && !(bool) (appsettings('nurse_can_admit') ?? true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Nurses and midwives are not permitted to initiate admissions in Hospital Configuration.',
+            ], 403);
+        }
+
+        $validator = Validator::make($request->all(), [
+            'patient_id' => 'required|exists:patients,id',
+            'admission_reason' => 'required|string|max:255',
+            'note' => 'nullable|string|max:2000',
+            'priority' => 'nullable|in:routine,urgent,emergency',
+            'preferred_ward_id' => 'nullable|exists:wards,id',
+            'bed_id' => 'nullable|exists:beds,id',
+            'complete_checklist' => 'nullable|boolean',
+        ]);
+
+        if ($validator->fails()) {
+            return response()->json([
+                'success' => false,
+                'message' => $validator->errors()->first(),
+                'errors' => $validator->errors(),
+            ], 422);
+        }
+
+        $patient = Patient::findOrFail((int) $request->input('patient_id'));
+        $existing = AdmissionRequest::where('patient_id', $patient->id)->where('discharged', 0)->first();
+        if ($existing) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Patient already has an active admission request.',
+                'admission' => $patient->activeAdmissionSummary(),
+            ], 422);
+        }
+
+        DB::beginTransaction();
+
+        try {
+            $bed = $request->filled('bed_id') ? Bed::findOrFail((int) $request->input('bed_id')) : null;
+            if ($bed) {
+                $occupied = AdmissionRequest::where('bed_id', $bed->id)->where('discharged', 0)->exists()
+                    || ($bed->occupant_id && (int) $bed->occupant_id !== (int) $patient->id);
+                if ($occupied) {
+                    DB::rollBack();
+
+                    return response()->json(['success' => false, 'message' => 'Selected bed is already occupied.'], 422);
+                }
+            }
+
+            $admission = AdmissionRequest::create([
+                'patient_id' => $patient->id,
+                'doctor_id' => Auth::id(),
+                'admission_reason' => $request->input('admission_reason'),
+                'note' => $request->input('note') ?: $request->input('admission_reason'),
+                'priority' => $request->input('priority', 'routine'),
+                'preferred_ward_id' => $bed?->ward_id ?? $request->input('preferred_ward_id'),
+                'status' => 1,
+                'discharged' => 0,
+                'admission_status' => $bed ? 'admitted' : ($request->boolean('complete_checklist') ? 'checklist_complete' : 'pending_checklist'),
+            ]);
+
+            if (class_exists('\\App\\Models\\AdmissionChecklist')) {
+                $template = \App\Models\ChecklistTemplate::where('type', 'admission')->where('is_active', true)->first();
+                $checklist = $template
+                    ? \App\Models\AdmissionChecklist::createFromTemplate($admission->id, $template)
+                    : \App\Models\AdmissionChecklist::create(['admission_request_id' => $admission->id, 'created_by' => Auth::id()]);
+
+                if ($request->boolean('complete_checklist') && class_exists('\\App\\Models\\AdmissionChecklistItem')) {
+                    \App\Models\AdmissionChecklistItem::where('admission_checklist_id', $checklist->id)
+                        ->where('is_completed', 0)
+                        ->update(['is_completed' => 1, 'completed_by' => Auth::id(), 'completed_at' => now()]);
+                }
+            }
+
+            if ($bed) {
+                $bed->assignPatient($patient->id);
+                $bed->refresh();
+                $admission->update([
+                    'bed_id' => $bed->id,
+                    'service_id' => $bed->service_id,
+                    'bed_assign_date' => now(),
+                    'bed_assigned_by' => Auth::id(),
+                    'admission_status' => 'admitted',
+                ]);
+            }
+
+            DB::commit();
+
+            return response()->json([
+                'success' => true,
+                'message' => $bed ? 'Patient admitted and assigned to ' . ($bed->name ?? 'bed') . '.' : 'Admission created and queued for bed assignment.',
+                'admission' => $patient->activeAdmissionSummary(),
+            ], 201);
+        } catch (\Throwable $e) {
+            DB::rollBack();
+
+            return response()->json(['success' => false, 'message' => 'Could not admit patient: ' . $e->getMessage()], 500);
+        }
+    }
+
+    /**
+     * Pre-flight clearance & checklist snapshot before releasing a bed / completing discharge.
+     */
+    public function getDischargePreview($admissionId)
+    {
+        $admission = AdmissionRequest::with(['bed.wardRelation', 'patient.user', 'patient.hmo'])
+            ->findOrFail($admissionId);
+
+        $serviceId = $admission->service_id ?: $admission->bed?->service_id;
+        $sinceDate = $admission->bed_assign_date ?? $admission->created_at;
+        $unpaidBedBills = collect();
+        $invalidHmoCount = 0;
+
+        if ($admission->bed_id && $serviceId && $sinceDate && $admission->patient?->user) {
+            $bedQuery = ProductOrServiceRequest::where('user_id', $admission->patient->user->id)
+                ->where('is_bundle_item', false)
+                ->where(function ($q) use ($admission, $serviceId) {
+                    $q->where('admission_request_id', $admission->id)->where('service_id', $serviceId)
+                        ->orWhere('service_id', $serviceId);
+                })
+                ->whereDate(DB::raw('COALESCE(order_date, created_at)'), '>=', Carbon::parse($sinceDate)->toDateString());
+
+            $unpaidBedBills = (clone $bedQuery)->whereNull('payment_id')->get();
+            $invalidHmoCount = (clone $bedQuery)
+                ->where(fn ($q) => $q->where('validation_status', 'pending')->orWhere('validation_status', 'rejected'))
+                ->where('claims_amount', '>', 0)
+                ->count();
+        }
+
+        $totalUnpaidAll = 0.0;
+        $totalUnpaidCount = 0;
+        if ($admission->patient?->user && $sinceDate) {
+            $unpaidItems = ProductOrServiceRequest::where('user_id', $admission->patient->user->id)
+                ->where('is_bundle_item', false)
+                ->whereNull('payment_id')
+                ->where(function ($q) use ($admission, $sinceDate) {
+                    $q->where('admission_request_id', $admission->id)
+                        ->orWhereRaw('COALESCE(order_date, created_at) >= ?', [Carbon::parse($sinceDate)->startOfDay()]);
+                })
+                ->get();
+            $totalUnpaidCount = $unpaidItems->count();
+            $totalUnpaidAll = $unpaidItems->sum(fn ($b) => $b->effectivePayable());
+        }
+
+        $unpaidBedAmount = $unpaidBedBills->sum(fn ($b) => $b->effectivePayable());
+        $unpaidBedCount = $unpaidBedBills->count();
+        $unpaidOtherCount = max(0, $totalUnpaidCount - $unpaidBedCount);
+        $blockReasons = [];
+        if ($unpaidBedCount > 0) {
+            $blockReasons[] = "{$unpaidBedCount} unpaid bed bill(s) totaling " . number_format($unpaidBedAmount, 2) . ' pending — sign off to release bed before settlement.';
+        }
+        if ($invalidHmoCount > 0) {
+            $blockReasons[] = "{$invalidHmoCount} bed HMO claim(s) pending or rejected validation — sign off to release bed anyway.";
+        }
+
+        $checklistData = $this->getDischargeChecklist($admissionId)->getData(true);
+        $user = Auth::user();
+        $canNurseInitiate = ($user && $user->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']))
+            || (bool) (appsettings('nurse_can_discharge') ?? true)
+            || in_array($admission->admission_status, ['discharge_requested', 'discharge_checklist'], true);
+        $requiresSignoff = $unpaidBedCount > 0 || $invalidHmoCount > 0 || $totalUnpaidAll > 0 || $totalUnpaidCount > 0;
+
+        return response()->json([
+            'success' => true,
+            'admission' => [
+                'id' => $admission->id,
+                'patient_id' => $admission->patient_id,
+                'patient_name' => $admission->patient ? userfullname($admission->patient->user_id) : 'Patient',
+                'file_no' => $admission->patient?->file_no ?? 'N/A',
+                'ward_name' => $admission->bed?->wardRelation?->name ?? ($admission->bed?->ward ?? 'Ward'),
+                'bed_name' => $admission->bed?->name ?? 'Unassigned',
+                'admitted_at' => $admission->bed_assign_date ? $admission->bed_assign_date->format('d M Y, h:i A') : 'N/A',
+                'days_admitted' => $admission->bed_assign_date ? max(1, Carbon::parse($admission->bed_assign_date)->startOfDay()->diffInDays(Carbon::today()) + 1) : 1,
+                'daily_rate' => $admission->bed ? round($admission->bed->getBillingPrice(), 2) : 0.0,
+                'admission_status' => $admission->admission_status,
+                'discharge_reason' => $admission->discharge_reason,
+                'discharge_note' => $admission->discharge_note,
+                'followup_instructions' => $admission->followup_instructions,
+            ],
+            'clearance' => [
+                'unpaid_bed_bills_count' => $unpaidBedCount,
+                'unpaid_bed_bills_amount' => round($unpaidBedAmount, 2),
+                'invalid_hmo_bills_count' => $invalidHmoCount,
+                'unpaid_other_bills_count' => $unpaidOtherCount,
+                'total_unpaid_count' => $totalUnpaidCount,
+                'total_unpaid_amount' => round($totalUnpaidAll, 2),
+                'can_release_bed' => $unpaidBedCount === 0 && $invalidHmoCount === 0 && $canNurseInitiate,
+                'can_release_with_signoff' => $canNurseInitiate,
+                'requires_pending_bill_signoff' => $requiresSignoff,
+                'can_nurse_discharge' => $canNurseInitiate,
+                'block_reasons' => $blockReasons,
+            ],
+            'checklist' => $checklistData,
+        ]);
     }
 
     /**
@@ -5709,8 +6152,15 @@ class NursingWorkbenchController extends Controller
                 }
             }
 
-            // Assign new bed
+            // Assign new bed & keep daily bed billing metadata aligned
             $admission->bed_id = $newBed->id;
+            $admission->service_id = $newBed->service_id ?: $admission->service_id;
+            if (!$admission->bed_assign_date) {
+                $admission->bed_assign_date = now();
+            }
+            if (!$admission->bed_assigned_by) {
+                $admission->bed_assigned_by = Auth::id();
+            }
             $admission->admission_status = 'admitted';
             // Downgrade from emergency if moving to non-emergency ward
             if ($admission->priority === 'emergency') {
@@ -5766,11 +6216,15 @@ class NursingWorkbenchController extends Controller
         DB::beginTransaction();
 
         try {
+            $bed->assignPatient($admission->patient_id);
+            $bed->refresh();
+
             $admission->bed_id = $bed->id;
+            $admission->service_id = $bed->service_id ?: $admission->service_id;
+            $admission->bed_assign_date = $admission->bed_assign_date ?? now();
+            $admission->bed_assigned_by = $admission->bed_assigned_by ?? Auth::id();
             $admission->admission_status = 'admitted';
             $admission->save();
-
-            $bed->assignPatient($admission->patient_id);
 
             DB::commit();
 
@@ -5930,46 +6384,95 @@ class NursingWorkbenchController extends Controller
     {
         $admission = AdmissionRequest::with(['bed', 'patient.user'])->findOrFail($admissionId);
 
+        $user = Auth::user();
+        $doctorRequested = in_array($admission->admission_status, ['discharge_requested', 'discharge_checklist'], true);
+        if (!$doctorRequested && $user && !$user->hasAnyRole(['SUPERADMIN', 'ADMIN', 'DOCTOR']) && !(bool) (appsettings('nurse_can_discharge') ?? true)) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Direct discharge by nursing staff is disabled in Hospital Configuration. A doctor must request discharge first.',
+            ], 403);
+        }
+
         DB::beginTransaction();
 
         try {
-            // Check for unpaid/unvalidated bed bills before releasing
-            if ($admission->bed_id && $admission->service_id && $admission->bed_assign_date) {
-                // Check for unpaid bed bills
-                $unpaidBills = ProductOrServiceRequest::where('user_id', $admission->patient->user->id)
-                    ->where('service_id', $admission->service_id)
+            $serviceId = $admission->service_id ?: $admission->bed?->service_id;
+            $sinceDate = $admission->bed_assign_date ?? $admission->created_at;
+            $signoffRequested = $request->boolean('pending_bills_signoff');
+            $signoffReason = trim((string) $request->input('pending_bills_signoff_reason', ''));
+
+            $unpaidBedBills = 0;
+            $invalidBills = 0;
+            $unpaidAllAmount = 0.0;
+
+            if ($sinceDate && $admission->patient?->user) {
+                $unpaidAllAmount = ProductOrServiceRequest::where('user_id', $admission->patient->user->id)
+                    ->where('is_bundle_item', false)
                     ->whereNull('payment_id')
-            ->where('is_bundle_item', false)
-                    ->whereDate('created_at', '>=', $admission->bed_assign_date)
+                    ->where(function ($q) use ($admission, $sinceDate) {
+                        $q->where('admission_request_id', $admission->id)
+                            ->orWhereRaw('COALESCE(order_date, created_at) >= ?', [Carbon::parse($sinceDate)->startOfDay()]);
+                    })
+                    ->get()
+                    ->sum(fn ($b) => $b->effectivePayable());
+            }
+
+            // Check for unpaid/unvalidated bed bills before releasing (bypassed when explicitly signed off)
+            if ($admission->bed_id && $serviceId && $sinceDate && $admission->patient?->user) {
+                $unpaidBedBills = ProductOrServiceRequest::where('user_id', $admission->patient->user->id)
+                    ->where('service_id', $serviceId)
+                    ->whereNull('payment_id')
+                    ->where('is_bundle_item', false)
+                    ->whereDate(DB::raw('COALESCE(order_date, created_at)'), '>=', Carbon::parse($sinceDate)->toDateString())
                     ->count();
 
-                if ($unpaidBills > 0) {
-                    DB::rollBack();
-
-                    return response()->json([
-                        'success' => false,
-                        'message' => "Cannot discharge patient: {$unpaidBills} unpaid bed bill(s) found. Please process all payments before discharge.",
-                    ], 422);
-                }
-
-                // Check for pending/rejected HMO validations
                 $invalidBills = ProductOrServiceRequest::where('user_id', $admission->patient->user->id)
-                    ->where('service_id', $admission->service_id)
-                    ->whereDate('created_at', '>=', $admission->bed_assign_date)
+                    ->where('service_id', $serviceId)
+                    ->whereDate(DB::raw('COALESCE(order_date, created_at)'), '>=', Carbon::parse($sinceDate)->toDateString())
                     ->where(function ($q) {
                         $q->where('validation_status', 'pending')
-                          ->orWhere('validation_status', 'rejected');
+                            ->orWhere('validation_status', 'rejected');
                     })
                     ->where('claims_amount', '>', 0)
                     ->count();
 
-                if ($invalidBills > 0) {
+                if (!$signoffRequested && $unpaidBedBills > 0) {
                     DB::rollBack();
 
                     return response()->json([
                         'success' => false,
-                        'message' => "Cannot discharge patient: {$invalidBills} bed bill(s) require HMO validation. Please validate all claims before discharge.",
+                        'requires_signoff' => true,
+                        'message' => "Cannot discharge patient: {$unpaidBedBills} unpaid bed bill(s) found. Check pending-bill sign-off and provide a reason to release the bed anyway.",
                     ], 422);
+                }
+
+                if (!$signoffRequested && $invalidBills > 0) {
+                    DB::rollBack();
+
+                    return response()->json([
+                        'success' => false,
+                        'requires_signoff' => true,
+                        'message' => "Cannot discharge patient: {$invalidBills} bed bill(s) require HMO validation. Sign off with a reason to release the bed anyway.",
+                    ], 422);
+                }
+            }
+
+            if ($signoffRequested && mb_strlen($signoffReason) < 3) {
+                DB::rollBack();
+
+                return response()->json([
+                    'success' => false,
+                    'requires_signoff' => true,
+                    'message' => 'Please enter a brief sign-off reason (at least 3 characters) before releasing a bed with pending bills.',
+                ], 422);
+            }
+
+            if ($request->boolean('complete_checklist') && class_exists('\\App\\Models\\DischargeChecklist')) {
+                $checklist = \App\Models\DischargeChecklist::where('admission_request_id', $admission->id)->first();
+                if ($checklist && class_exists('\\App\\Models\\DischargeChecklistItem')) {
+                    \App\Models\DischargeChecklistItem::where('discharge_checklist_id', $checklist->id)
+                        ->where('is_completed', 0)
+                        ->update(['is_completed' => 1, 'completed_by' => Auth::id(), 'completed_at' => now()]);
                 }
             }
 
@@ -5978,11 +6481,27 @@ class NursingWorkbenchController extends Controller
                 $admission->bed->release();
             }
 
-            // Mark as discharged
+            // Mark as discharged (capture bedside reason/notes when initiated from Nursing/Maternity)
+            if ($request->filled('discharge_reason')) {
+                $admission->discharge_reason = $request->input('discharge_reason');
+            }
+            if ($request->filled('discharge_note')) {
+                $admission->discharge_note = $request->input('discharge_note');
+            }
+            if ($request->filled('followup_instructions')) {
+                $admission->followup_instructions = $request->input('followup_instructions');
+            }
             $admission->discharged = 1;
             $admission->admission_status = 'discharged';
             $admission->discharge_date = now();
             $admission->discharged_by = Auth::id();
+            if ($signoffRequested) {
+                $admission->bed_release_signoff = true;
+                $admission->bed_release_signoff_reason = $signoffReason;
+                $admission->bed_release_signoff_by = Auth::id();
+                $admission->bed_release_signoff_at = now();
+                $admission->bed_release_unpaid_balance = round($unpaidAllAmount, 2);
+            }
             $admission->save();
 
             DB::commit();

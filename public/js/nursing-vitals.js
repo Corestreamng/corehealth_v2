@@ -785,8 +785,8 @@ function hideWardDashboard() {
 
     // Show appropriate view based on patient selection state
     if (currentPatient) {
-        $('#patient-header').addClass('active');
-        $('#workspace-content').show().addClass('active');
+        $('#patient-header').removeClass('d-none hidden').css('display', '').addClass('active').show();
+        $('#workspace-content').removeClass('d-none hidden').css('display', '').addClass('active').show();
     } else {
         $('#empty-state').show();
     }

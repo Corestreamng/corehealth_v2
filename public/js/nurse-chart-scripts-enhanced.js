@@ -1604,6 +1604,13 @@
             if ($('#schedule-medication-name').length) {
                 $('#schedule-medication-name').text(drugName);
             }
+            if (productId && window.CoreHealth && window.CoreHealth.PackStepper) {
+                $('#schedule-pack-stepper-wrap').show();
+                window.CoreHealth.PackStepper.mount($('#schedule-pack-stepper'), productId, { preferDefaultDispense: true, emitInitial: true });
+            } else {
+                $('#schedule-pack-stepper-wrap').hide();
+                $('#schedule-pack-stepper').empty().removeData('pack-stepper-api');
+            }
         } else {
             // Standard POSR medication
             const medication = medications.find(m => m.id == selectedMedication);
@@ -1615,6 +1622,13 @@
             $('#schedule_external_drug_name').val('');
             if ($('#schedule-medication-name').length) {
                 $('#schedule-medication-name').text(medication.product.product_name);
+            }
+            if (medication.product.id && window.CoreHealth && window.CoreHealth.PackStepper) {
+                $('#schedule-pack-stepper-wrap').show();
+                window.CoreHealth.PackStepper.mount($('#schedule-pack-stepper'), medication.product.id, { preferDefaultDispense: true, emitInitial: true });
+            } else {
+                $('#schedule-pack-stepper-wrap').hide();
+                $('#schedule-pack-stepper').empty().removeData('pack-stepper-api');
             }
         }
 
@@ -1694,6 +1708,14 @@
             selected_days: selectedDays,
             duration_days: durationDays
         };
+        const schedPackApi = $('#schedule-pack-stepper').data('pack-stepper-api');
+        if (schedPackApi) {
+            const sst = schedPackApi.getState();
+            if (sst && sst.totalBaseQty > 0) {
+                scheduleData.qty = sst.totalBaseQty;
+                scheduleData.packaging_breakdown = sst.breakdown;
+            }
+        }
 
         $.ajax({
             url: medicationChartScheduleRoute,
@@ -1825,6 +1847,25 @@
                 // §6.5: Source is always pharmacy_dispensed for scheduled charting
                 setDrugSource('pharmacy_dispensed');
             }
+
+            const enhAdminProdId = $('#administer_product_id').val();
+            if (enhAdminProdId && scheduleDrugSource !== 'patient_own' && window.CoreHealth && window.CoreHealth.PackStepper) {
+                $('#administer-pack-stepper-wrap').show();
+                window.CoreHealth.PackStepper.mount($('#administer-pack-stepper'), enhAdminProdId, {
+                    initialQty: schedule.qty || 1,
+                    initialBreakdown: Array.isArray(schedule.packaging_breakdown) ? schedule.packaging_breakdown : null,
+                    emitInitial: true,
+                    onChange: function(st) {
+                        if (st.totalBaseQty > 0) {
+                            $('#administer_pharmacy_qty').val(st.totalBaseQty);
+                            $('#administer_qty').val(Math.max(1, Math.ceil(st.totalBaseQty)));
+                        }
+                    }
+                });
+            } else {
+                $('#administer-pack-stepper-wrap').hide();
+                $('#administer-pack-stepper').empty().removeData('pack-stepper-api');
+            }
         }
     });
 
@@ -1866,6 +1907,14 @@
             product_id: productId,
             product_request_id: productRequestId,
         };
+        const enhAdminPackApi = $('#administer-pack-stepper').data('pack-stepper-api');
+        if (enhAdminPackApi) {
+            const apst = enhAdminPackApi.getState();
+            if (apst && apst.totalBaseQty > 0) {
+                adminData.qty = apst.totalBaseQty;
+                adminData.packaging_breakdown = apst.breakdown;
+            }
+        }
 
         $.ajax({
             url: medicationChartAdministerRoute,
