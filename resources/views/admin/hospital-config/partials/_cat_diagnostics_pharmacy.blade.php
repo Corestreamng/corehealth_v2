@@ -238,6 +238,21 @@
                     </div>
                 </div>
 
+                <div class="hc-searchable-row" data-keywords="pharmacy default quantity 1 real qty dose string">
+                    <div class="feature-toggle-row">
+                        <div>
+                            <label for="pharmacy_default_qty_to_one" class="mb-0 font-weight-bold" style="cursor: pointer;">
+                                <i class="mdi mdi-numeric-1-box-outline text-info mr-1"></i>Default Pharmacy Quantity to 1
+                            </label>
+                            <small class="text-muted d-block">Keep the real prescription quantity at 1 by default in Pharmacy regardless of any quantity calculated inside the dosage string (unless packs/quantity are explicitly set).</small>
+                        </div>
+                        <label class="toggle-switch">
+                            <input type="checkbox" id="pharmacy_default_qty_to_one" name="pharmacy_default_qty_to_one" value="1" {{ ($config->pharmacy_default_qty_to_one ?? 1) ? 'checked' : '' }}>
+                            <span class="toggle-slider"></span>
+                        </label>
+                    </div>
+                </div>
+
                 <div class="hc-searchable-row" data-keywords="allow piece sale pharmacy individual">
                     <div class="feature-toggle-row">
                         <div>

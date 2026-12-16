@@ -818,7 +818,11 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
             var perDay = FREQ_MULTIPLIER_MAP[freq] || 1;
             var qty = Math.ceil(totalDays * perDay);
             $row.find(qtySel).val(qty);
-            fitPacksToQty($row.closest('tr'), qty);
+            // Hospital Config "Default Pharmacy Quantity to 1": the calculated Qty stays in the
+            // dose string; the real dispense quantity (pack steppers) is kept at its own value.
+            if (!pharmacyDefaultQtyToOne()) {
+                fitPacksToQty($row.closest('tr'), qty);
+            }
         }
     }
 
@@ -841,6 +845,12 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
     function pharmacyBillsAtOrdering() {
         var cfg = window.WORKBENCH_CONFIG || {};
         return cfg.pharmacyRequiresBilling === false;
+    }
+
+    /** Hospital Config "Default Pharmacy Quantity to 1" (on unless explicitly switched off). */
+    function pharmacyDefaultQtyToOne() {
+        var cfg = window.WORKBENCH_CONFIG || {};
+        return cfg.pharmacyDefaultQtyToOne !== false;
     }
 
     function loadPackagings(productId) {
@@ -880,6 +890,13 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
             var initial = {};
             (item.packaging_breakdown || []).forEach(function (r) { initial[r.packaging_id || ''] = r.count; });
             if (!item.packaging_breakdown && item.qty && item.status && item.status > 1) initial[''] = item.qty;
+            // Default Pharmacy Quantity to 1: a new prescription's real quantity starts at 1 base
+            // unit, regardless of any quantity calculated inside the dose string.
+            if (!(item.packaging_breakdown || []).length && pharmacyDefaultQtyToOne()) {
+                var defaultQty = parseFloat(item.qty) > 0 ? parseFloat(item.qty) : 1;
+                initial = {};
+                initial[''] = defaultQty;
+            }
 
             var html = '';
             levels.forEach(function (l) {
@@ -895,7 +912,7 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
 
         $strip.on('input change', '.co-pack-count', function () {
             _renderPackTotal($strip);
-            _syncQtyField($tr, $strip);
+            if (!pharmacyDefaultQtyToOne()) _syncQtyField($tr, $strip);
             if ($tr.hasClass('co-draft-row')) {
                 _placeDraftMedication($tr);
             } else {
@@ -932,14 +949,16 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
         $strip.toggleClass('co-pack-missing', total <= 0);
     }
 
-    /** Structured mode keeps "Qty to dispense" equal to the pack total. */
+    /** Structured mode keeps "Qty to dispense" equal to the pack total (unless the setting decouples them). */
     function _syncQtyField($tr, $strip) {
+        if (pharmacyDefaultQtyToOne()) return;
         var total = _packTotal($strip);
         $tr.find('.dose-qty, .cr-dose-qty').val(total > 0 ? total : '');
     }
 
     /** Fill the steppers from a base-unit quantity: whole default-dispense packs, rounded up. */
     function fitPacksToQty($tr, qty) {
+        if (pharmacyDefaultQtyToOne()) return;
         var $strip = $tr.find('.co-pack-qty');
         if (!$strip.length || !qty) return;
         var $inputs = $strip.find('.co-pack-count');
@@ -1220,9 +1239,11 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
                 }
                 if ($pack.length) {
                     $td.append($pack);
-                    // Structured mode: "Qty to dispense" mirrors the pack total
-                    var t = _packTotal($pack);
-                    if (t > 0) $td.find('.dose-qty, .cr-dose-qty').val(t);
+                    // Structured mode: "Qty to dispense" mirrors the pack total (unless decoupled)
+                    if (!pharmacyDefaultQtyToOne()) {
+                        var t = _packTotal($pack);
+                        if (t > 0) $td.find('.dose-qty, .cr-dose-qty').val(t);
+                    }
                 }
             });
         }
@@ -1509,7 +1530,7 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
 
         // Prescriptions billed at ordering need the quantity first: start a draft row and place the
         // order only once the prescriber enters a pack quantity (the server rejects it without one).
-        if (config.type === 'meds' && pharmacyBillsAtOrdering() && config.payload &&
+        if (config.type === 'meds' && pharmacyBillsAtOrdering() && !pharmacyDefaultQtyToOne() && config.payload &&
             String(config.payload.product_id).indexOf('FF_') !== 0 &&
             !config.payload.qty && !config.payload.packaging_breakdown) {
             _addDraftMedication(config);
@@ -2834,6 +2855,7 @@ window.ClinicalOrdersKit = jQuery.extend(window.ClinicalOrdersKit || {}, (functi
         attachPackQty: attachPackQty,
         packPayload: packPayload,
         fitPacksToQty: fitPacksToQty,
+        pharmacyDefaultQtyToOne: pharmacyDefaultQtyToOne,
         collapseStructuredDose: collapseStructuredDose,
         onDoseUpdate: onDoseUpdate,
         scheduleIdleUpdate: scheduleIdleUpdate,

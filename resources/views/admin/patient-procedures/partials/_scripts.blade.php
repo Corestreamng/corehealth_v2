@@ -32,6 +32,7 @@
         imagingHistoryRoute: '{{ route("patient-procedures.imaging-history", $procedure->id) }}',
         medicationHistoryRoute: '{{ route("patient-procedures.medication-history", $procedure->id) }}',
         isSurgical: {{ ($procedure->is_surgical ?? false) ? 'true' : 'false' }},
+        pharmacyDefaultQtyToOne: {{ (bool) (appsettings('pharmacy_default_qty_to_one') ?? true) ? 'true' : 'false' }},
     };
     window.BILLING_KIT_CONFIG = window.WORKBENCH_CONFIG;
 </script>

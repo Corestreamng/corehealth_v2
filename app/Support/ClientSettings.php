@@ -37,6 +37,7 @@ class ClientSettings
             // Prescribing and orders
             'enable_structured_dose' => $structured,
             'default_dose_mode' => $structured ? (appsettings('default_dose_mode') ?? 'structured') : 'simple',
+            'pharmacy_default_qty_to_one' => (bool) (appsettings('pharmacy_default_qty_to_one') ?? true),
             'allow_doctor_set_procedure_price' => (bool) (appsettings('allow_doctor_set_procedure_price') ?? 0),
             // "Requires billing" switches: off = orders are billed when placed and skip the billing queue
             'lab_requires_billing' => \App\Services\ClinicalOrderBillingService::requiresBilling('lab'),

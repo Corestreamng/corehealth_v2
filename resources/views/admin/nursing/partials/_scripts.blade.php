@@ -8,6 +8,7 @@
 <script>
 window.WORKBENCH_CONFIG = {
     pharmacyRequiresBilling: {{ \App\Services\ClinicalOrderBillingService::requiresBilling('pharmacy') ? 'true' : 'false' }},
+    pharmacyDefaultQtyToOne: {{ (bool) (appsettings('pharmacy_default_qty_to_one') ?? true) ? 'true' : 'false' }},
     csrf: '{{ csrf_token() }}',
     baseUrl: '{{ url("/") }}',
     labRequiresApproval: {{ (bool) appsettings('lab_results_require_approval') ? 'true' : 'false' }},

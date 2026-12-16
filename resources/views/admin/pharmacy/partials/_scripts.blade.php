@@ -15,6 +15,7 @@ window.WORKBENCH_CONFIG = {
     activeStoreName: '{{ addslashes($resolvedStore->store_name ?? "") }}',
     // Hospital Config "Prescriptions require billing": off = billed when the doctor orders.
     pharmacyRequiresBilling: {{ \App\Services\ClinicalOrderBillingService::requiresBilling('pharmacy') ? 'true' : 'false' }},
+    pharmacyDefaultQtyToOne: {{ (bool) (appsettings('pharmacy_default_qty_to_one') ?? true) ? 'true' : 'false' }},
     routes: {
         'pharmacy.queue-counts': '{{ route("pharmacy.queue-counts") }}',
         'pharmacy.dispense-free-form': '{{ route("pharmacy.dispense-free-form") }}',

@@ -16,8 +16,9 @@
 - `StoreStock`: Store-level batch quantity mappings (`store_stocks` table).
 - `DamageReport` & `DamageReportObserver`: Posts balancing JEs (`DR 5000 Expense, CR 1200 Inventory`).
 
-## Order billing switches (`lab_requires_billing`, `imaging_requires_billing`, `pharmacy_requires_billing`)
-- Columns on `application_status` (default `1`), toggled in Hospital Config → *Order Billing*, exposed as `requiresBilling` in `WORKBENCH_CONFIG` and in `ClientSettings::workbench()` (`GET /api/mobile/staff/settings`).
+## Order billing and quantity switches (`lab_requires_billing`, `imaging_requires_billing`, `pharmacy_requires_billing`, `pharmacy_default_qty_to_one`)
+- Columns on `application_status` (default `1`), toggled in Hospital Config → *Order Billing*, exposed as `requiresBilling` and `pharmacyDefaultQtyToOne` in `WORKBENCH_CONFIG` and in `ClientSettings::workbench()` (`GET /api/mobile/staff/settings`).
+- `pharmacy_default_qty_to_one` (default `true`): when enabled, the real prescription dispense quantity (`product_requests.qty`) defaults to 1 base unit regardless of any quantity calculated inside the structured dose string (`Qty: N`), while manual pack/quantity edits remain fully functional.
 - `App\Services\ClinicalOrderBillingService` is the single place that bills an order: `billServiceRequest()` (lab/imaging, 1 → 2), `billPrescription()` (1 → 2), `priceService()` / `priceProduct()` (tariff or standard price), `resolvePackQuantity()` (pack breakdown → base units, recomputed server-side).
 - `App\Observers\ClinicalOrderAutoBillObserver` (registered in `AppServiceProvider`) bills every new `LabServiceRequest`, `ImagingServiceRequest` and `ProductRequest` at creation when its switch is off, whatever created it. Free-form orders are skipped; prescriptions are billed only when the prescriber set the quantity (`ProductRequest::$qtyFromPrescriber`, set by `ClinicalOrdersTrait::applyPrescribedQuantity`). A billing failure is logged and leaves the order in the billing queue; it never breaks the clinical save.
 - Delivery still goes through `HmoHelper::canDeliverService()` (payment / HMO validation).

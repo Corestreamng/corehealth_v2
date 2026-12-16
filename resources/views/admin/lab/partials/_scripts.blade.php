@@ -14,6 +14,7 @@ window.WORKBENCH_CONFIG = {
     requiresApproval: {{ ($requiresApproval ?? false) ? 'true' : 'false' }},
     // Hospital Config: off = orders are billed when placed and skip the Billing stage
     requiresBilling: {{ \App\Services\ClinicalOrderBillingService::requiresBilling('lab') ? 'true' : 'false' }},
+    pharmacyDefaultQtyToOne: {{ (bool) (appsettings('pharmacy_default_qty_to_one') ?? true) ? 'true' : 'false' }},
     currentUserId: {{ Auth::id() ?? 'null' }},
     routes: {
         'lab.workbench': '{{ route("lab.workbench") }}',

@@ -84,6 +84,7 @@ An item with nothing to pay and nothing to claim (a ₦0 bill) is **Ready to Dis
 
 - **On (default):** the pharmacist sets the quantity and bills each prescription.
 - **Off:** the prescriber must set the quantity in packs (for example 2 Boxes + 3 Strips); a prescription without one is not accepted. It is billed when ordered and lands directly in **Dispense**. The **Billing** tab is renamed **Needs quantity** and hidden while empty: it only holds prescriptions copied in bulk (treatment plans, re-prescribe) that carry no quantity, and older requests. Set their quantity in the till, then bill them.
+- **Default quantity to 1**: Hospital Config → **Default Pharmacy Quantity to 1** (on by default). When enabled, the real prescription dispense quantity (`product_requests.qty`) defaults to 1 base unit regardless of any quantity calculated inside the structured dose string (`Qty: N`). Manual pack/quantity edits remain fully functional.
 - **Payment still comes first:** unpaid items and HMO items awaiting validation cannot be dispensed.
 
 ## Dismissed prescriptions (trash and restore)

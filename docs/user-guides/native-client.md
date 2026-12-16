@@ -313,7 +313,7 @@ Prescriptions are in the stages the web uses, grouped by the day they were presc
 
 ![Day groups with Mark all](/images/workbenches/native-phone-pharmacy-select.png)
 
-When your hospital bills prescriptions as they are ordered (Hospital Config → Order Billing), **To bill** is called **Needs quantity**: it only holds items the prescriber sent without a quantity, and it disappears when it is empty, so the patient opens on **Ready**.
+When your hospital bills prescriptions as they are ordered (Hospital Config → Order Billing), **To bill** is called **Needs quantity**: it only holds items the prescriber sent without a quantity, and it disappears when it is empty, so the patient opens on **Ready**. **Default Pharmacy Quantity to 1** (on by default): when enabled, the real dispense quantity (`product_requests.qty`) defaults to 1 base unit regardless of any quantity calculated inside the structured dose string (`Qty: N`), and manual pack/quantity edits remain fully functional.
 
 Each item's **⋮** menu has **Adjust price** (before billing, with a reason), **Quantity (packs)**: a stepper for each pack size of the product (for example *Pack (20)*) plus single tablets, with the total underneath; applying it re-prices a bill that is not yet paid (the reason is optional), **Adapt to another product** (with a note), print slip and dismiss. **Dispense** opens a sheet: the store, whether each item is in stock there, and the batch (oldest expiry first, or choose one). Nothing is sent until you confirm, and the server re-checks stock.
 

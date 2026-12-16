@@ -266,16 +266,27 @@ trait ClinicalOrdersTrait
     }
 
     /**
-     * Set qty / packaging on a prescription from request data.
-     * $extra['packaging_breakdown'] = [['packaging_id' => int|null, 'count' => n], ...] or $extra['qty'] (base units).
-     * Returns true when the prescriber supplied a quantity.
+     * Hospital Config "Default Pharmacy Quantity to 1" (on unless explicitly switched off).
+     * The dose string may carry a calculated Qty; the real dispense quantity defaults to 1
+     * unless the prescriber or pharmacist explicitly sets packs/quantity.
      */
+    protected function pharmacyDefaultQtyToOne(): bool
+    {
+        $value = appsettings('pharmacy_default_qty_to_one');
+
+        return $value === null || $value === '' ? true : (bool) $value;
+    }
+
     /**
      * With Hospital Config "Prescriptions require billing" off, the prescriber's quantity is what the
-     * patient is billed for, so it is required. Returns an error message, or null when the order may go ahead.
+     * patient is billed for, so it is required — unless "Default Pharmacy Quantity to 1" supplies the
+     * default real quantity of 1. Returns an error message, or null when the order may go ahead.
      */
     protected function missingPrescriberQuantity($productId, array $qtyInput): ?string
     {
+        if ($this->pharmacyDefaultQtyToOne()) {
+            return null;
+        }
         if (\App\Services\ClinicalOrderBillingService::requiresBilling('pharmacy')) {
             return null;
         }
@@ -313,6 +324,11 @@ trait ClinicalOrdersTrait
         return $out;
     }
 
+    /**
+     * Set qty / packaging on a prescription from request data.
+     * $extra['packaging_breakdown'] = [['packaging_id' => int|null, 'count' => n], ...] or $extra['qty'] (base units).
+     * Returns true when the prescriber supplied a quantity (or the default-to-1 setting supplied one).
+     */
     protected function applyPrescribedQuantity(ProductRequest $presc, array $extra): bool
     {
         if ($presc->is_free_form || !$presc->product_id) {
@@ -335,6 +351,14 @@ trait ClinicalOrdersTrait
         }
         if (isset($extra['qty']) && is_numeric($extra['qty']) && (float) $extra['qty'] > 0) {
             $presc->qty = (int) ceil((float) $extra['qty']);
+
+            return true;
+        }
+
+        // Default Pharmacy Quantity to 1: the dose string may have calculated a Qty, but the real
+        // dispense quantity starts at 1 until an explicit pack/unit quantity is supplied.
+        if ($this->pharmacyDefaultQtyToOne()) {
+            $presc->qty = 1;
 
             return true;
         }

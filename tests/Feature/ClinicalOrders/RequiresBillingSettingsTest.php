@@ -58,6 +58,7 @@ class RequiresBillingSettingsTest extends TestCase
         // transaction rolls back so later tests never see a switched-off department.
         if (isset($this->encounter)) {
             $this->setBilling(true, true, true);
+            $this->setDefaultQtyToOne(true);
         }
         parent::tearDown();
     }
@@ -71,6 +72,12 @@ class RequiresBillingSettingsTest extends TestCase
         ]);
         appsettings(null, true);
         HmoHelper::flushPrivateHmoCache();
+    }
+
+    private function setDefaultQtyToOne(bool $on): void
+    {
+        ApplicationStatu::first()->update(['pharmacy_default_qty_to_one' => $on]);
+        appsettings(null, true);
     }
 
     public function test_billing_on_keeps_orders_in_the_billing_queue(): void
@@ -144,6 +151,7 @@ class RequiresBillingSettingsTest extends TestCase
     public function test_quantity_is_required_when_prescriptions_are_billed_at_ordering(): void
     {
         $this->setBilling(true, true, false);
+        $this->setDefaultQtyToOne(false);
 
         $this->postJson("/encounters/{$this->encounter->id}/add-prescription", [
             'product_id' => $this->product->id,
@@ -222,6 +230,7 @@ class RequiresBillingSettingsTest extends TestCase
     public function test_batch_save_takes_a_quantity_per_row_and_requires_it_when_billing_is_off(): void
     {
         $this->setBilling(true, true, false);
+        $this->setDefaultQtyToOne(false);
         $url = "/encounters/{$this->encounter->id}/save-prescriptions";
         $drug = Product::query()->where('status', 1)->where('product_type', 'drug')->whereHas('price')->first();
         if (!$drug) {
@@ -259,13 +268,58 @@ class RequiresBillingSettingsTest extends TestCase
         $this->assertNull($resolved['packaging_id']);
     }
 
+    public function test_default_qty_to_one_keeps_real_quantity_at_one_regardless_of_dose_string(): void
+    {
+        $this->setBilling(true, true, false);
+        $this->setDefaultQtyToOne(true);
+        $this->assertTrue((bool) appsettings('pharmacy_default_qty_to_one'));
+
+        // Dose string carries a calculated Qty: 60, but the real quantity defaults to 1 and is billed.
+        $id = $this->postJson("/encounters/{$this->encounter->id}/add-prescription", [
+            'product_id' => $this->product->id,
+            'dose' => '1 tab BD | 30 days | Qty: 60',
+        ])->assertOk()->json('id');
+        $presc = ProductRequest::find($id);
+        $this->assertEquals(1, (int) $presc->qty);
+        $this->assertSame('1 tab BD | 30 days | Qty: 60', $presc->dose);
+        $this->assertEquals(2, (int) $presc->status, 'Billed at ordering with the default quantity');
+        $bill = ProductOrServiceRequest::find($presc->product_request_id);
+        $this->assertEquals(1, (int) $bill->qty);
+
+        // Batch save also defaults each billed prescription to 1.
+        $drug = Product::query()->where('status', 1)->where('product_type', 'drug')->whereHas('price')->first();
+        if ($drug) {
+            $this->postJson("/encounters/{$this->encounter->id}/save-prescriptions", [
+                'consult_presc_id' => [$drug->id],
+                'consult_presc_dose' => ['1 tab BD | Qty: 60'],
+            ])->assertOk();
+            $saved = ProductRequest::where('encounter_id', $this->encounter->id)
+                ->where('product_id', $drug->id)->orderByDesc('id')->first();
+            $this->assertEquals(1, (int) $saved->qty);
+            $this->assertEquals(2, (int) $saved->status);
+        }
+
+        // An explicit pack quantity is still honored.
+        $explicitId = $this->postJson("/encounters/{$this->encounter->id}/add-prescription", [
+            'product_id' => $this->product->id,
+            'dose' => '1 tab BD | Qty: 60',
+            'packaging_breakdown' => [['packaging_id' => '', 'count' => 12]],
+        ])->assertOk()->json('id');
+        $this->assertEquals(12, (int) ProductRequest::find($explicitId)->qty);
+    }
+
     public function test_settings_are_exposed_to_clients(): void
     {
         $this->setBilling(false, true, false);
+        $this->setDefaultQtyToOne(true);
         $settings = \App\Support\ClientSettings::workbench();
 
         $this->assertFalse($settings['lab_requires_billing']);
         $this->assertTrue($settings['imaging_requires_billing']);
         $this->assertFalse($settings['pharmacy_requires_billing']);
+        $this->assertTrue($settings['pharmacy_default_qty_to_one']);
+
+        $this->setDefaultQtyToOne(false);
+        $this->assertFalse(\App\Support\ClientSettings::workbench()['pharmacy_default_qty_to_one']);
     }
 }

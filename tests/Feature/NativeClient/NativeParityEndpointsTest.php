@@ -161,7 +161,7 @@ class NativeParityEndpointsTest extends TestCase
         $this->assertEquals(200, $resp->status());
         $data = $resp->json('data');
         $this->assertSame(\App\Support\ClientSettings::workbench()['default_dose_mode'], $data['default_dose_mode']);
-        foreach (['enable_structured_dose', 'default_dose_mode', 'require_diagnosis', 'note_edit_window', 'llm_enabled', 'enable_ei_doctor', 'allow_doctor_set_procedure_price'] as $key) {
+        foreach (['enable_structured_dose', 'default_dose_mode', 'pharmacy_default_qty_to_one', 'require_diagnosis', 'note_edit_window', 'llm_enabled', 'enable_ei_doctor', 'allow_doctor_set_procedure_price'] as $key) {
             $this->assertArrayHasKey($key, $data);
         }
         // Structured dosing off forces simple mode, exactly as the web encounter page does.

@@ -7421,6 +7421,8 @@ class NursingWorkbenchController extends Controller
                 'product_ids.*' => 'required',
                 'doses' => 'required|array',
                 'doses.*' => 'nullable|string',
+                'packs' => 'nullable|array',
+                'qty' => 'nullable|array',
             ]);
 
             if (count($request->product_ids) !== count($request->doses)) {
@@ -7439,6 +7441,10 @@ class NursingWorkbenchController extends Controller
                 $presc->dose = $request->doses[$i] ?? '';
                 $presc->patient_id = $patientId;
                 $presc->doctor_id = Auth::id();
+                $presc->qtyFromPrescriber = $this->applyPrescribedQuantity($presc, $this->prescribedQuantityInput([
+                    'packaging_breakdown' => $request->input("packs.{$i}"),
+                    'qty' => $request->input("qty.{$i}"),
+                ]));
                 $presc->save();
             }
 
