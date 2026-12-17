@@ -4,10 +4,13 @@ namespace App\Http\Controllers\HR;
 
 use App\Http\Controllers\Controller;
 use App\Models\Attendance\AttendanceCorrection;
+use App\Models\Attendance\AttendanceEvent;
+use App\Models\Attendance\StaffFingerprintTemplate;
 use App\Models\Staff;
+use App\Services\Attendance\FingerprintMatcher;
 use App\Services\AttendanceService;
-use Carbon\Carbon;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Support\Facades\Validator;
 
 /**
@@ -42,7 +45,9 @@ class EssAttendanceController extends Controller
             'first_in_at' => $summary->first_in_at?->copy()->timezone($tz)->format('H:i'),
             'last_out_at' => $summary->last_out_at?->copy()->timezone($tz)->format('H:i'),
             'clocked_in_since' => $open ? $open->event_at->copy()->timezone($tz)->format('H:i') : null,
+            'has_fingerprint' => StaffFingerprintTemplate::where('staff_id', $staff->id)->exists(),
         ];
+        $today['fingerprint_required'] = $today['has_fingerprint'];
 
         $corrections = AttendanceCorrection::where('staff_id', $staff->id)
             ->orderByDesc('work_date')
@@ -92,6 +97,8 @@ class EssAttendanceController extends Controller
         $summary = $this->attendance->getDaySummary($staff->id, $date);
         $open = $this->attendance->openSession($staff);
 
+        $hasFingerprint = StaffFingerprintTemplate::where('staff_id', $staff->id)->exists();
+
         return response()->json([
             'date' => $date,
             'status' => $open ? 'clocked_in' : $summary->status,
@@ -101,6 +108,8 @@ class EssAttendanceController extends Controller
             'total_minutes' => $open ? null : $summary->total_minutes,
             'late_minutes' => $summary->late_minutes,
             'clocked_in_since' => $open ? $open->event_at->copy()->timezone($tz)->format('H:i') : null,
+            'has_fingerprint' => $hasFingerprint,
+            'fingerprint_required' => $hasFingerprint,
         ]);
     }
 
@@ -159,34 +168,89 @@ class EssAttendanceController extends Controller
         return redirect()->route('hr.ess.my-attendance')->with('success', 'Correction request submitted to HR.');
     }
 
-    public function clockIn(Request $request)
+    public function clockIn(Request $request, FingerprintMatcher $matcher)
     {
-        return $this->punchSelf($request, \App\Models\Attendance\AttendanceEvent::TYPE_CLOCK_IN);
+        return $this->punchSelf($request, AttendanceEvent::TYPE_CLOCK_IN, $matcher);
     }
 
-    public function clockOut(Request $request)
+    public function clockOut(Request $request, FingerprintMatcher $matcher)
     {
-        return $this->punchSelf($request, \App\Models\Attendance\AttendanceEvent::TYPE_CLOCK_OUT);
+        return $this->punchSelf($request, AttendanceEvent::TYPE_CLOCK_OUT, $matcher);
     }
 
-    protected function punchSelf(Request $request, string $eventType)
+    protected function punchSelf(Request $request, string $eventType, FingerprintMatcher $matcher)
     {
         $staff = $this->staffForRequest($request);
         if (!$staff) {
             return response()->json(['success' => false, 'message' => 'No staff profile linked to this account.'], 403);
         }
 
+        $verificationMethod = AttendanceEvent::METHOD_PASSWORD;
+        $notes = null;
+
+        $template = StaffFingerprintTemplate::where('staff_id', $staff->id)->first();
+        if ($template) {
+            try {
+                $stored = Crypt::decryptString($template->template_data);
+            } catch (\Throwable $e) {
+                $stored = (string) $template->template_data;
+            }
+
+            $rawGrayscale = null;
+            if ($request->filled('image_base64')) {
+                $decoded = base64_decode((string) $request->input('image_base64'), true);
+                if ($decoded !== false && $decoded !== '') {
+                    $rawGrayscale = $decoded;
+                }
+            }
+
+            $match = $matcher->matchWithOptionalGrayscale(
+                $stored,
+                (string) $request->input('sample', ''),
+                $rawGrayscale,
+                (int) $request->input('width', 300),
+                (int) $request->input('height', 375)
+            );
+
+            if (!$match['sample_resolved']) {
+                $msg = 'Your fingerprint is enrolled. Scan your fingerprint to clock in or out (manual click is disabled).';
+                if ($request->expectsJson()) {
+                    return response()->json(['success' => false, 'code' => 'fingerprint_required', 'message' => $msg], 422);
+                }
+
+                return back()->with('error', $msg);
+            }
+
+            if (!$match['passed']) {
+                $msg = 'Fingerprint did not match your enrolled template (' . $match['confidence'] . '%). Clean the scanner prism and try again.';
+                if ($request->expectsJson()) {
+                    return response()->json([
+                        'success' => false,
+                        'code' => 'fingerprint_mismatch',
+                        'confidence' => $match['confidence'],
+                        'message' => $msg,
+                    ], 422);
+                }
+
+                return back()->with('error', $msg);
+            }
+
+            $verificationMethod = AttendanceEvent::METHOD_FINGERPRINT;
+            $notes = 'confidence:' . $match['confidence'];
+        }
+
         $data = [
             'event_at' => now(),
-            'source' => \App\Models\Attendance\AttendanceEvent::SOURCE_ESS,
-            'verification_method' => \App\Models\Attendance\AttendanceEvent::METHOD_PASSWORD,
+            'source' => AttendanceEvent::SOURCE_ESS,
+            'verification_method' => $verificationMethod,
             'verification_passed' => true,
             'ip_address' => $request->ip(),
             'idempotency_key' => $request->input('idempotency_key'),
+            'notes' => $notes,
         ];
 
         try {
-            $result = $eventType === \App\Models\Attendance\AttendanceEvent::TYPE_CLOCK_IN
+            $result = $eventType === AttendanceEvent::TYPE_CLOCK_IN
                 ? $this->attendance->clockIn($staff, $data)
                 : $this->attendance->clockOut($staff, $data);
         } catch (\App\Exceptions\AttendanceException $e) {
@@ -205,11 +269,12 @@ class EssAttendanceController extends Controller
             'success' => true,
             'event_id' => $result['event']->id,
             'idempotent' => $result['idempotent'],
-            'message' => $eventType === \App\Models\Attendance\AttendanceEvent::TYPE_CLOCK_IN
+            'verification_method' => $verificationMethod,
+            'message' => $eventType === AttendanceEvent::TYPE_CLOCK_IN
                 ? "Clocked in at {$time}."
                 : "Clocked out at {$time}.",
             'staff_name' => $name,
-            'status' => $eventType === \App\Models\Attendance\AttendanceEvent::TYPE_CLOCK_IN
+            'status' => $eventType === AttendanceEvent::TYPE_CLOCK_IN
                 ? ($summary->late_minutes > 0 ? 'late' : 'on_time')
                 : $summary->status,
             'total_minutes' => $summary->total_minutes,

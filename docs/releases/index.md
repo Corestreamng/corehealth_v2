@@ -11,6 +11,12 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.78 — ZKTeco Biometric Hardware Protocol, ESS Fingerprint Enforcement & Multi-Arch Release CI](/releases/v2.6.0.78)**  
+  Completes live Chrome WebUSB & native Windows/Linux/Android ZK9500 fingerprint scanning, disables click-only ESS clock-in/out for enrolled staff, aligns `ATTENDANCE` and `HR` terminal/biometric navigation, cross-matches WebUSB V2 and native SDK captures via grayscale extraction, and adds automated GitHub Release workflows for Laravel Web Docker, Flutter Web Docker, Android, Linux (`amd64`/`arm64`), and macOS (`arm64`/`intel-x64`).
+
+- **[v2.6.0.77 — Staff Attendance Clocking Module](/releases/v2.6.0.77)**  
+  Introduces immutable raw attendance events, daily summaries, terminal bearer authentication, ESS personal logs, HR exceptions/adjustments workbench, and policy/terminal administration across web and native staff apps.
+
 - **[v2.6.0.75 — Store, Accounts & Payroll Playbook and the Ledger Fixes It Exposed](/releases/v2.6.0.75)**  
   Tells one month of stock, billing, audit and payroll as a story with the figures, fixes pay-from-account, organisation settlement, PO return and payroll postings, recovers audited staff bills from salary, and corrects old narrations and checkouts on migrate.
 

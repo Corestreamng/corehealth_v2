@@ -1,7 +1,7 @@
 {{-- ========================================
-     ATTENDANCE TERMINAL (shared kiosk account)
+     ATTENDANCE TERMINAL (shared kiosk & HR access)
      ======================================== --}}
-@hasanyrole('ATTENDANCE')
+@hasanyrole('ATTENDANCE|HR MANAGER|ADMIN|SUPERADMIN')
 <li class="ch-sidebar-section-header pt-2 pb-1">
     <span class="nav-item-head">Attendance</span>
 </li>

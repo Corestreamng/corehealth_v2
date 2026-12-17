@@ -11,7 +11,8 @@ return [
      */
     'fingerprint' => [
         'library_path' => env('ZKFINGER_LIBRARY_PATH', ''),
-        'sdk_version' => env('ZKFINGER_SDK_VERSION', '9.2'),
+        'algorithm_library_path' => env('ZKFINGER_ALGO_LIBRARY_PATH', ''),
+        'sdk_version' => env('ZKFINGER_SDK_VERSION', '10.0'),
     ],
 
     /*

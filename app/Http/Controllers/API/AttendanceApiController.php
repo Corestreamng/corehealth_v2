@@ -6,7 +6,6 @@ use App\Exceptions\AttendanceException;
 use App\Http\Controllers\Controller;
 use App\Models\Attendance\AttendanceCorrection;
 use App\Models\Attendance\AttendanceEvent;
-use App\Models\Attendance\AttendancePolicy;
 use App\Models\Attendance\AttendanceTerminal;
 use App\Models\Attendance\StaffFingerprintTemplate;
 use App\Models\Staff;
@@ -15,7 +14,6 @@ use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Crypt;
-use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Facades\Validator;
 
@@ -135,6 +133,11 @@ class AttendanceApiController extends Controller
         }
 
         $terminal = $request->attributes->get('attendance_terminal');
+        if (!$terminal && $request->filled('terminal_id')) {
+            $terminal = AttendanceTerminal::where('id', (int) $request->input('terminal_id'))
+                ->where('is_active', true)
+                ->first();
+        }
         $method = $request->input('verification_method', AttendanceEvent::METHOD_PASSWORD);
         if (!in_array($method, [AttendanceEvent::METHOD_FINGERPRINT, AttendanceEvent::METHOD_PASSWORD, AttendanceEvent::METHOD_ADMIN], true)) {
             $method = AttendanceEvent::METHOD_PASSWORD;
@@ -209,7 +212,10 @@ class AttendanceApiController extends Controller
         }
 
         $tz = $this->attendance->facilityTimezone();
-        $results = $matches->map(function (Staff $member) use ($tz) {
+        $enrolledIds = StaffFingerprintTemplate::whereIn('staff_id', $matches->pluck('id'))
+            ->pluck('staff_id')
+            ->all();
+        $results = $matches->map(function (Staff $member) use ($tz, $enrolledIds) {
             $open = $this->attendance->openSession($member);
 
             return [
@@ -218,12 +224,63 @@ class AttendanceApiController extends Controller
                 'employee_id' => $member->employee_id,
                 'unit' => $member->unit?->name,
                 'photo_url' => $this->attendance->photoUrl($member),
+                'has_fingerprint' => in_array($member->id, $enrolledIds, true),
                 'current_status' => $open ? 'clocked_in' : 'clocked_out',
                 'clocked_in_since' => $open ? $open->event_at->copy()->timezone($tz)->format('H:i') : null,
             ];
         })->values();
 
         return response()->json(array_merge(['found' => true], $results->first(), ['results' => $results]));
+    }
+
+    public function terminalOverview(Request $request, FingerprintMatcher $matcher)
+    {
+        $tz = $this->attendance->facilityTimezone();
+        $policy = $this->attendance->getPolicy();
+        $terminals = AttendanceTerminal::where('is_active', true)
+            ->orderBy('name')
+            ->get(['id', 'name', 'terminal_code', 'platform', 'location_note', 'last_seen_at']);
+
+        $recent = AttendanceEvent::active()
+            ->with(['staff.user', 'staff.unit', 'terminal'])
+            ->whereDate('event_at', now()->toDateString())
+            ->orderByDesc('event_at')
+            ->orderByDesc('id')
+            ->limit(15)
+            ->get()
+            ->map(function (AttendanceEvent $ev) use ($tz) {
+                return [
+                    'id' => $ev->id,
+                    'staff_id' => $ev->staff_id,
+                    'staff_name' => $this->attendance->staffName($ev->staff),
+                    'employee_id' => $ev->staff?->employee_id,
+                    'event_type' => $ev->event_type,
+                    'label' => $ev->isClockIn() ? 'Clock In' : 'Clock Out',
+                    'time' => $ev->event_at->copy()->timezone($tz)->format('H:i'),
+                    'verification_method' => $ev->verification_method,
+                    'terminal' => $ev->terminal?->name ?? 'Terminal',
+                ];
+            })
+            ->values();
+
+        return response()->json([
+            'success' => true,
+            'facility_name' => appsettings('site_name', 'CoreHealth'),
+            'timezone' => $tz,
+            'server_time' => now($tz)->toIso8601String(),
+            'policy' => [
+                'name' => $policy->name,
+                'expected_in_time' => substr((string) $policy->expected_in_time, 0, 5),
+                'expected_out_time' => substr((string) $policy->expected_out_time, 0, 5),
+                'work_start_time' => substr((string) $policy->expected_in_time, 0, 5),
+                'work_end_time' => substr((string) $policy->expected_out_time, 0, 5),
+                'grace_period_minutes' => $policy->grace_period_minutes,
+            ],
+            'enrolled_count' => StaffFingerprintTemplate::count(),
+            'sdk_info' => $matcher->sdkInfo(),
+            'terminals' => $terminals,
+            'recent_events' => $recent,
+        ]);
     }
 
     // =========================================================================
@@ -234,7 +291,10 @@ class AttendanceApiController extends Controller
     {
         $validator = Validator::make($request->all(), [
             'staff_id' => 'required|integer',
-            'sample' => 'required|string',
+            'sample' => 'nullable|string',
+            'image_base64' => 'nullable|string',
+            'width' => 'nullable|integer|min:64|max:2000',
+            'height' => 'nullable|integer|min:64|max:2000',
         ]);
         if ($validator->fails()) {
             return response()->json(['passed' => false, 'confidence' => 0, 'message' => $validator->errors()->first()], 422);
@@ -254,13 +314,17 @@ class AttendanceApiController extends Controller
             ], 404);
         }
 
-        $sample = trim((string) $request->sample);
         $stored = $this->decryptTemplate($template->template_data);
-        if ($stored === null || $sample === '') {
-            return response()->json(['passed' => false, 'confidence' => 0, 'message' => 'Fingerprint did not match'], 401);
+        [$sampleInput, $rawGray, $width, $height] = $this->extractBioInputs($request);
+        if ($stored === null) {
+            return response()->json(['passed' => false, 'confidence' => 0, 'message' => 'Stored template could not be read. Re-enroll fingerprint.'], 422);
         }
 
-        $result = $matcher->match($stored, $sample);
+        $result = $matcher->matchWithOptionalGrayscale($stored, $sampleInput, $rawGray, $width, $height);
+        if (!$result['sample_resolved']) {
+            return response()->json(['passed' => false, 'confidence' => 0, 'message' => 'Fingerprint capture could not be read. Please place finger firmly and retry.'], 422);
+        }
+
         $staffName = $this->attendance->staffName($staff);
 
         if (!$result['passed']) {
@@ -277,6 +341,111 @@ class AttendanceApiController extends Controller
             'confidence' => $result['confidence'],
             'staff_name' => $staffName,
         ]);
+    }
+
+    public function identifyFingerprint(Request $request, FingerprintMatcher $matcher)
+    {
+        $validator = Validator::make($request->all(), [
+            'sample' => 'nullable|string',
+            'image_base64' => 'nullable|string',
+            'width' => 'nullable|integer|min:64|max:2000',
+            'height' => 'nullable|integer|min:64|max:2000',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['passed' => false, 'matched' => false, 'confidence' => 0, 'message' => $validator->errors()->first()], 422);
+        }
+
+        [$sampleInput, $rawGray, $width, $height] = $this->extractBioInputs($request);
+        if ($sampleInput === '' && $rawGray === null) {
+            return response()->json([
+                'passed' => false,
+                'matched' => false,
+                'confidence' => 0,
+                'message' => 'Fingerprint scan could not be extracted. Clean the sensor and press firmly.',
+            ], 422);
+        }
+
+        $records = StaffFingerprintTemplate::with(['staff.user', 'staff.unit'])->get();
+        $map = [];
+        $staffById = [];
+        foreach ($records as $record) {
+            if (!$record->staff) {
+                continue;
+            }
+            $plain = $this->decryptTemplate($record->template_data);
+            if ($plain !== null && $plain !== '') {
+                $map[$record->staff_id] = $plain;
+                $staffById[$record->staff_id] = $record->staff;
+            }
+        }
+
+        if (empty($map)) {
+            return response()->json([
+                'passed' => false,
+                'matched' => false,
+                'confidence' => 0,
+                'code' => 'no_enrolled_templates',
+                'message' => 'No staff fingerprints are enrolled yet.',
+            ], 404);
+        }
+
+        $match = $matcher->identifyWithOptionalGrayscale($map, $sampleInput, $rawGray, $width, $height);
+        if (!$match['sample_resolved']) {
+            return response()->json([
+                'passed' => false,
+                'matched' => false,
+                'confidence' => 0,
+                'message' => 'Fingerprint scan could not be extracted. Clean the sensor and press firmly.',
+            ], 422);
+        }
+
+        if (!$match['matched'] || !isset($staffById[$match['staff_id']])) {
+            return response()->json([
+                'passed' => false,
+                'matched' => false,
+                'confidence' => $match['confidence'],
+                'message' => 'No matching enrolled fingerprint found. Try again or search by Employee ID.',
+            ], 401);
+        }
+
+        $staff = $staffById[$match['staff_id']];
+        $tz = $this->attendance->facilityTimezone();
+        $open = $this->attendance->openSession($staff);
+
+        return response()->json([
+            'passed' => true,
+            'matched' => true,
+            'confidence' => $match['confidence'],
+            'staff_id' => $staff->id,
+            'staff_name' => $this->attendance->staffName($staff),
+            'employee_id' => $staff->employee_id,
+            'unit' => $staff->unit?->name,
+            'photo_url' => $this->attendance->photoUrl($staff),
+            'current_status' => $open ? 'clocked_in' : 'clocked_out',
+            'clocked_in_since' => $open ? $open->event_at->copy()->timezone($tz)->format('H:i') : null,
+            'sample' => $match['used_sample'],
+        ]);
+    }
+
+    /**
+     * @return array{0: string, 1: ?string, 2: int, 3: int}
+     */
+    protected function extractBioInputs(Request $request): array
+    {
+        $sample = trim((string) $request->input('sample', ''));
+        $imageB64 = trim((string) $request->input('image_base64', ''));
+        $width = (int) $request->input('width', 300);
+        $height = (int) $request->input('height', 375);
+
+        $raw = null;
+        if ($imageB64 !== '' && $width > 0 && $height > 0) {
+            $decoded = base64_decode($imageB64, true);
+            if ($decoded !== false && $decoded !== '') {
+                $raw = $decoded;
+            }
+        }
+
+        return [$sample, $raw, $width, $height];
     }
 
     public function enrollFingerprint(Request $request)
@@ -324,6 +493,7 @@ class AttendanceApiController extends Controller
         if (!$encrypted) {
             return null;
         }
+
         try {
             return Crypt::decryptString($encrypted);
         } catch (\Throwable $e) {

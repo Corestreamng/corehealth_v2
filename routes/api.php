@@ -2197,6 +2197,17 @@ Route::prefix('mobile/hr')->middleware(['auth:sanctum', 'native.workspace:hr', '
         Route::get('attendance/corrections', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'correctionsData']);
         Route::post('attendance/corrections/{correction}/review', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'reviewCorrection'])->whereNumber('correction');
     });
+    Route::get('attendance/staff-list', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'biometricsStaffDirectory'])
+        ->middleware('permission:attendance.view-all|attendance.workbench.access|attendance.fingerprint.enroll');
+    Route::get('attendance/biometrics/{staff}', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'biometricsStatus'])
+        ->whereNumber('staff')
+        ->middleware('permission:attendance.fingerprint.enroll|attendance.workbench.access|attendance.view-all');
+    Route::middleware('permission:attendance.fingerprint.enroll')->group(function () {
+        Route::post('attendance/biometrics/extract', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'extractFingerprintImage']);
+        Route::post('attendance/biometrics/merge', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'mergeFingerprintTemplates']);
+        Route::post('attendance/biometrics/{staff}/enroll', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'enrollFingerprint'])->whereNumber('staff');
+        Route::delete('attendance/biometrics/{staff}', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'removeFingerprint'])->whereNumber('staff');
+    });
     Route::get('salary-profiles', [\App\Http\Controllers\HR\SalaryProfileController::class, 'index'])->middleware('permission:salary-profile.view');
     Route::post('salary-profiles', [\App\Http\Controllers\HR\SalaryProfileController::class, 'store'])->middleware('permission:salary-profile.create');
     Route::get('salary-profiles/create', [\App\Http\Controllers\HR\SalaryProfileController::class, 'create'])->middleware('permission:salary-profile.create');
@@ -2321,6 +2332,15 @@ Route::prefix('mobile/admin/hospital-config')->middleware(['auth:sanctum', 'nati
     Route::post('sdk-tokens/{jti}/revoke', [$hc, 'revokeSdkToken']);
 });
 
+Route::prefix('mobile/attendance')->middleware(['auth:sanctum', 'native.workspace:attendance', 'mobile.json'])->group(function () {
+    Route::get('terminal-info', [AttendanceApiController::class, 'terminalOverview']);
+    Route::get('staff/lookup', [AttendanceApiController::class, 'staffLookup']);
+    Route::post('clock-in', [AttendanceApiController::class, 'clockIn']);
+    Route::post('clock-out', [AttendanceApiController::class, 'clockOut']);
+    Route::post('fingerprint/verify', [AttendanceApiController::class, 'verifyFingerprint']);
+    Route::post('fingerprint/identify', [AttendanceApiController::class, 'identifyFingerprint']);
+});
+
 /*
 |--------------------------------------------------------------------------
 | Attendance Clocking Module API
@@ -2342,6 +2362,7 @@ Route::prefix('attendance')->name('api.attendance.')->group(function () {
         Route::post('clock-out', [$attendanceApi, 'clockOut'])->name('clock-out');
         Route::get('staff/lookup', [$attendanceApi, 'staffLookup'])->name('staff.lookup');
         Route::post('fingerprint/verify', [$attendanceApi, 'verifyFingerprint'])->name('fingerprint.verify');
+        Route::post('fingerprint/identify', [$attendanceApi, 'identifyFingerprint'])->name('fingerprint.identify');
     });
 
     Route::middleware('auth:sanctum')->group(function () use ($attendanceApi) {

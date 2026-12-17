@@ -121,7 +121,7 @@
     </div>
 </li>
 @endcanany
-@canany(['attendance.workbench.access', 'attendance.view-all', 'attendance.policy.manage', 'attendance.terminal.manage', 'attendance.adjust'])
+@canany(['attendance.workbench.access', 'attendance.view-all', 'attendance.policy.manage', 'attendance.terminal.manage', 'attendance.adjust', 'attendance.fingerprint.enroll'])
 <li class="nav-item {{ request()->routeIs('hr.attendance.*') ? 'active' : '' }}">
     <a class="nav-link" data-toggle="collapse" data-bs-toggle="collapse" href="javascript:void(0);" data-target="#sidebar-hr-attendance" data-bs-target="#sidebar-hr-attendance" aria-expanded="{{ request()->routeIs('hr.attendance.*') ? 'true' : 'false' }}" aria-controls="sidebar-hr-attendance" id="sidebar-hr-attendance-toggle">
         <i class="mdi mdi-fingerprint menu-icon"></i>
@@ -137,6 +137,20 @@
                 </a>
             </li>
             @endcanany
+            @can('attendance.fingerprint.enroll')
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('hr.attendance.biometrics*') ? 'active' : '' }}" href="{{ route('hr.attendance.biometrics') }}" id="sidebar-hr-attendance-biometrics">
+                    Fingerprint Enrollment
+                </a>
+            </li>
+            @endcan
+            @hasanyrole('ATTENDANCE|HR MANAGER|ADMIN|SUPERADMIN')
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('hr.attendance.terminal') ? 'active' : '' }}" href="{{ route('hr.attendance.terminal') }}" id="sidebar-hr-attendance-terminal">
+                    Attendance Terminal
+                </a>
+            </li>
+            @endhasanyrole
             @can('attendance.view-all')
             <li class="nav-item">
                 <a class="nav-link {{ request()->routeIs('hr.attendance.staff-monthly.*') ? 'active' : '' }}" href="{{ route('hr.attendance.staff-monthly') }}" id="sidebar-hr-attendance-monthly">

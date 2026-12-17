@@ -496,8 +496,16 @@ Route::middleware(['auth', 'mobile.json'])->prefix('hr')->name('hr.')->group(fun
     // ATTENDANCE CLOCKING MODULE
     // ===========================================
     Route::prefix('attendance')->name('attendance.')->group(function () {
-        // Terminal welcome page (native client hosts the kiosk itself)
-        Route::get('/terminal', [AttendanceWorkbenchController::class, 'terminalKiosk'])->name('terminal');
+        // Terminal kiosk page (web WebUSB terminal + native terminal setup)
+        Route::middleware('role:ATTENDANCE|HR MANAGER|ADMIN|SUPERADMIN')->group(function () {
+            Route::get('/terminal', [AttendanceWorkbenchController::class, 'terminalKiosk'])->name('terminal');
+            Route::get('/terminal/info', [\App\Http\Controllers\API\AttendanceApiController::class, 'terminalOverview'])->name('terminal.info');
+            Route::get('/terminal/staff-lookup', [\App\Http\Controllers\API\AttendanceApiController::class, 'staffLookup'])->name('terminal.staff-lookup');
+            Route::post('/terminal/fingerprint/verify', [\App\Http\Controllers\API\AttendanceApiController::class, 'verifyFingerprint'])->name('terminal.verify');
+            Route::post('/terminal/fingerprint/identify', [\App\Http\Controllers\API\AttendanceApiController::class, 'identifyFingerprint'])->name('terminal.identify');
+            Route::post('/terminal/clock-in', [\App\Http\Controllers\API\AttendanceApiController::class, 'clockIn'])->name('terminal.clock-in');
+            Route::post('/terminal/clock-out', [\App\Http\Controllers\API\AttendanceApiController::class, 'clockOut'])->name('terminal.clock-out');
+        });
 
         // HR attendance dashboard + exceptions
         Route::middleware(['permission:attendance.workbench.access|attendance.view-all'])->group(function () {
@@ -548,8 +556,14 @@ Route::middleware(['auth', 'mobile.json'])->prefix('hr')->name('hr.')->group(fun
                 ->whereNumber('correction')->name('corrections.review');
         });
 
-        // Biometrics enrollment (staff profile Biometrics tab)
+        // Biometrics enrollment (HR Fingerprint Enrollment Hub, staff profile Biometrics tab & WebUSB extract/merge)
         Route::middleware('permission:attendance.fingerprint.enroll')->group(function () {
+            Route::get('/biometrics', [AttendanceWorkbenchController::class, 'biometricsIndex'])->name('biometrics');
+            Route::get('/biometrics/staff-data', [AttendanceWorkbenchController::class, 'biometricsStaffDirectory'])->name('biometrics.staff-data');
+            Route::post('/biometrics/extract', [AttendanceWorkbenchController::class, 'extractFingerprintImage'])->name('biometrics.extract');
+            Route::post('/biometrics/merge', [AttendanceWorkbenchController::class, 'mergeFingerprintTemplates'])->name('biometrics.merge');
+            Route::get('/biometrics/{staff}/status', [AttendanceWorkbenchController::class, 'biometricsStatus'])
+                ->whereNumber('staff')->name('biometrics.status');
             Route::post('/biometrics/{staff}/enroll', [AttendanceWorkbenchController::class, 'enrollFingerprint'])
                 ->whereNumber('staff')->name('biometrics.enroll');
             Route::delete('/biometrics/{staff}', [AttendanceWorkbenchController::class, 'removeFingerprint'])

@@ -16,7 +16,6 @@ use App\Models\User;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Log;
 use Illuminate\Support\Str;
 
 /**
@@ -209,6 +208,7 @@ class AttendanceService
 
             if ($eventType === AttendanceEvent::TYPE_CLOCK_IN && $open) {
                 $localTime = $open->event_at->copy()->timezone($this->facilityTimezone())->format('H:i');
+
                 throw new AttendanceException(
                     "{$this->staffName($staff)} is already clocked in since {$localTime}.",
                     'already_clocked_in'
@@ -558,22 +558,28 @@ class AttendanceService
             switch ($summary->status) {
                 case AttendanceDailySummary::STATUS_PRESENT:
                     $present++;
+
                     break;
                 case AttendanceDailySummary::STATUS_PRESENT_LATE:
                     $present++;
                     $late++;
+
                     break;
                 case AttendanceDailySummary::STATUS_HALF_DAY:
                     $present++;
+
                     break;
                 case AttendanceDailySummary::STATUS_INCOMPLETE:
                     $incomplete++;
+
                     break;
                 case AttendanceDailySummary::STATUS_ON_LEAVE:
                     $onLeave++;
+
                     break;
                 case AttendanceDailySummary::STATUS_WEEKEND:
                     $weekend++;
+
                     break;
             }
         }
@@ -675,18 +681,23 @@ class AttendanceService
                     if ($day->status === AttendanceDailySummary::STATUS_PRESENT_LATE) {
                         $counts['days_late']++;
                     }
+
                     break;
                 case AttendanceDailySummary::STATUS_HALF_DAY:
                     $counts['days_half']++;
+
                     break;
                 case AttendanceDailySummary::STATUS_INCOMPLETE:
                     $counts['days_incomplete']++;
+
                     break;
                 case AttendanceDailySummary::STATUS_ABSENT:
                     $counts['days_absent']++;
+
                     break;
                 case AttendanceDailySummary::STATUS_ON_LEAVE:
                     $counts['days_on_leave']++;
+
                     break;
             }
         }

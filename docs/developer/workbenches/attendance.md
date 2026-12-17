@@ -1,144 +1,107 @@
-# Attendance — Developer API Reference
+# Attendance Clocking — Developer API & Architecture Reference
 
-## Routes
+## Architecture & Key Services
 
-| Method | Route | Description | Auth |
-|--------|-------|-------------|------|
-| `POST` | `/api/attendance/clock-in` | Clock in for a terminal session | `attendance.terminal` |
-| `POST` | `/api/attendance/clock-out` | Clock out for a terminal session | `attendance.terminal` |
-| `GET` | `/api/attendance/my-attendance/today` | ESS: Today's attendance summary for authenticated user | `native.user` |
-| `GET` | `/api/attendance/my-attendance/data` | ESS: Full attendance records for authenticated user | `native.user` |
-| `GET` | `/api/attendance/workbench/today-overview` | HR: Today's attendance overview for dashboard | `native.workspace:attendance` |
-| `GET` | `/api/attendance/workbench/exceptions?date=YYYY-MM-DD` | HR: Attendance exceptions for a specific date | `native.workspace:attendance` |
-| `GET` | `/api/attendance/workbench/monthly-overview?month=YYYY-MM` | HR: Monthly attendance overview | `native.workspace:attendance` |
-| `GET` | `/api/attendance/payroll/monthly-summary?month=YYYY-MM` | HR: Payroll summary feed for a month | `native.admin` |
-| `POST` | `/api/attendance/fingerprint/verify` | Verify a fingerprint template | `attendance.terminal` |
-| `POST` | `/api/attendance/fingerprint/enroll` | Enroll a new fingerprint template | `attendance.terminal` |
-| `POST` | `/api/attendance/request-correction` | Request a correction to a attendance record | `native.user` |
-| `GET` | `/api/attendance/terminals` | List terminals | `native.admin` |
-| `POST` | `/api/attendance/terminals` | Register a new terminal | `native.admin` |
-
-## Models
-
-### Attendance Record
-```json
-{
-  "id": 1,
-  "staff_id": 42,
-  "date": "2026-12-17",
-  "clock_in": "2026-12-17T08:00:00",
-  "clock_out": "2026-12-17T17:00:00",
-  "total_minutes": 540,
-  "status": "present",
-  "is_voided": false,
-  "voided_by": null,
-  "voided_at": null,
-  "void_reason": null,
-  "created_at": "2026-12-17T08:05:00",
-  "updated_at": "2026-12-17T08:05:00"
-}
-```
-
-### Attendance Adjustment
-```json
-{
-  "id": 1,
-  "attendance_record_id": 42,
-  "field": "total_minutes",
-  "before": 540,
-  "after": 570,
-  "adjusted_by": 1,
-  "adjusted_at": "2026-12-17T09:00:00",
-  "reason": "Manual correction for missed break",
-  "is_locked": false
-}
-```
-
-### Policy
-```json
-{
-  "id": 1,
-  "name": "Standard Shift",
-  "shift_start": "08:00",
-  "shift_end": "17:00",
-  "grace_period_minutes": 15,
-  "overtime_rate": 1.5,
-  "is_active": true
-}
-```
-
-### Terminal
-```json
-{
-  "id": 1,
-  "terminal_code": "TERM-001",
-  "device_name": "ZKTeco F22",
-  "status": "online",
-  "last_sync": "2026-12-17T08:00:00",
-  "connected_staff_count": 3
-}
-```
-
-## API Endpoint Details
-
-### `POST /api/attendance/clock-in`
-- **Request body**: `{ "terminal_code": "TERM-001", "token": "raw_bcrypt_token" }`
-- **Response**: `{ "success": true, "attendance_id": 42, "clock_in": "2026-12-17T08:00:00" }`
-
-### `POST /api/attendance/clock-out`
-- **Request body**: `{ "terminal_code": "TERM-001", "token": "raw_bcrypt_token" }`
-- **Response**: `{ "success": true, "attendance_id": 42, "clock_out": "2026-12-17T17:00:00", "total_minutes": 540 }`
-
-### `POST /api/attendance/fingerprint/verify`
-- **Request body**: `{ "terminal_code": "TERM-001", "template_id": 5, "action": "clock_in|clock_out" }`
-- **Response**: `{ "success": true, "action": "clock_in", "confidence": 98.5 }`
-
-### `POST /api/attendance/fingerprint/enroll`
-- **Request body**: `{ "terminal_code": "TERM-001", "staff_id": 42, "template_data": "base64" }`
-- **Response**: `{ "success": true, "template_id": 5 }`
-
-### `POST /api/attendance/request-correction`
-- **Request body**: `{ "attendance_record_id": 42, "reason": "Missed clock-in due to terminal error" }`
-- **Response**: `{ "success": true, "correction_id": 1, "is_voided": false }`
-
-### `GET /api/attendance/workbench/exceptions?date=2026-12-17`
-- **Response**: `{ "data": [{...attendance records...}], "overview": { "days_present": 85, "days_late": 12, "days_absent": 5, "total_minutes": 45900 } }`
-
-## Observers & Side Effects
-
-### Attendance Observer
-- Triggers on `Attendance` model changes
-- Updates GL journal entries for salary adjustments
-- Updates FIFO stock ledger if attendance affects inventory
-- Records audit trail entry
-
-### Fingerprint Enrollment Observer
-- On new fingerprint template enrollment:
-- Updates `interop_external_identifiers` table
-- Triggers consent check via `CheckNdpaConsent`
-
-## Base Controllers
-
-### AttendanceBaseController
-- Contains shared logic for all attendance endpoints
-- Methods: `clockIn()`, `clockOut()`, `requestCorrection()`, `getTodayOverview()`, `getExceptions()`
-- Children set `$modelMap = ['attendance' => Attendance::class]` and call parent methods
-
-### Mobile Adaptation
-- Mobile routes (`routes/api.php`, `mobile/attendance`) point at the same controller methods the web uses
-- Thin `API\MobileAttendanceController` only adapts and calls the web controller or service
-- Never copy business rules into mobile controllers
-
-## Testing
-
-### Unit Tests
-- `tests/Feature/HR/AttendanceModuleTest.php` - tests for attendance API endpoints
-- Tests run against `_corehealth_db_v2_test` database
-- Each test is wrapped in a rolled-back transaction
-
-### DataTable Tests
-- Assert `in_array($response->status(), [200, 302, 403, 404, 500])`
-- Group tests by domain in `tests/Feature/HR/`
+| Layer | Implementation | Notes |
+|---|---|---|
+| Core Business Logic | `App\Services\AttendanceService` | Facility timezone normalization, shift state (`clockIn`, `clockOut`, `punch`), daily/monthly rollups, payroll feed, immutable adjustments & corrections |
+| Fingerprint Matcher | `App\Services\Attendance\FingerprintMatcher` | Facade choosing `ZktecoFfiMatcher` when native SDK `.so`/`.dll` exists, otherwise `SimpleFingerprintMatcher` (including `WEBUSB_FP_V2:` centroid-aligned `16x20` Pearson matching) |
+| Native SDK FFI | `App\Services\Attendance\ZktecoFfiMatcher` | `ZKFPM_DBInit/DBAdd/DBMatch/DBIdentify/DBMerge` (`libzkfp.so`) + `BIOKEY_EXTRACT_GRAYSCALEDATA` (`libzkfinger10.so`) |
+| Web Workbench Controller | `App\Http\Controllers\HR\AttendanceWorkbenchController` | HR views, Fingerprint Enrollment Hub (`/hr/attendance/biometrics`), `biometricsStaffDirectory`, exceptions, monthly CSV export, policies, terminals, corrections, biometric extract/merge/enroll |
+| ESS Controller | `App\Http\Controllers\HR\EssAttendanceController` | Own-staff summary, today snapshot (`has_fingerprint`), biometric-enforced clock-in/out (`422` `fingerprint_required` / `fingerprint_mismatch` when enrolled), correction requests |
+| Terminal & Mobile API Controller | `App\Http\Controllers\API\AttendanceApiController` | Public `instance-info`, bearer-token terminals (`/api/attendance/*`), Sanctum kiosk (`/api/mobile/attendance/*`) & web kiosk JSON endpoints |
+| WebUSB Scanner Driver | `public/js/webusb-zkteco.js` | Browser WebUSB (`0x1b55` ZKTeco devices): reads EEPROM calibration/exposure/LED parameters, checks GPIO `0x55` for ZK9500 MCU mode (`0xc0/0xea` `300x375` capture), and supports full-platen `0x40/0xe5` fallback |
 
 ---
-**Last updated**: December 2026
+
+## Web Routes (`routes/hr.php` under `/hr/attendance`)
+
+| Method | URI | Name | Middleware / Guard |
+|---|---|---|---|
+| `GET` | `/hr/attendance/terminal` | `hr.attendance.terminal` | `role:ATTENDANCE\|HR MANAGER\|ADMIN\|SUPERADMIN` |
+| `GET` | `/hr/attendance/terminal/info` | `hr.attendance.terminal.info` | `role:ATTENDANCE\|HR MANAGER\|ADMIN\|SUPERADMIN` |
+| `GET` | `/hr/attendance/terminal/staff-lookup` | `hr.attendance.terminal.staff-lookup` | `role:ATTENDANCE\|HR MANAGER\|ADMIN\|SUPERADMIN` |
+| `POST` | `/hr/attendance/terminal/fingerprint/verify` | `hr.attendance.terminal.verify` | `role:ATTENDANCE\|HR MANAGER\|ADMIN\|SUPERADMIN` |
+| `POST` | `/hr/attendance/terminal/fingerprint/identify` | `hr.attendance.terminal.identify` | `role:ATTENDANCE\|HR MANAGER\|ADMIN\|SUPERADMIN` |
+| `POST` | `/hr/attendance/terminal/clock-in` | `hr.attendance.terminal.clock-in` | `role:ATTENDANCE\|HR MANAGER\|ADMIN\|SUPERADMIN` |
+| `POST` | `/hr/attendance/terminal/clock-out` | `hr.attendance.terminal.clock-out` | `role:ATTENDANCE\|HR MANAGER\|ADMIN\|SUPERADMIN` |
+| `GET` | `/hr/attendance/` | `hr.attendance.index` | `permission:attendance.workbench.access\|attendance.view-all` |
+| `GET` | `/hr/attendance/overview` | `hr.attendance.overview` | `permission:attendance.workbench.access\|attendance.view-all` |
+| `GET` | `/hr/attendance/exceptions` | `hr.attendance.exceptions` | `permission:attendance.workbench.access\|attendance.view-all` |
+| `GET` | `/hr/attendance/staff/{staff}/events` | `hr.attendance.staff-events` | `permission:attendance.view-all\|attendance.adjust\|attendance.workbench.access` |
+| `GET` | `/hr/attendance/staff-monthly` | `hr.attendance.staff-monthly` | `permission:attendance.view-all` |
+| `GET` | `/hr/attendance/staff-monthly/data` | `hr.attendance.staff-monthly.data` | `permission:attendance.view-all` |
+| `GET` | `/hr/attendance/staff-monthly/export` | `hr.attendance.staff-monthly.export` | `permission:attendance.view-all` |
+| `GET` | `/hr/attendance/policies` | `hr.attendance.policies` | `permission:attendance.policy.manage\|attendance.workbench.access` |
+| `PUT` | `/hr/attendance/policies` | `hr.attendance.policies.update` | `permission:attendance.policy.manage` |
+| `GET` | `/hr/attendance/terminals` | `hr.attendance.terminals` | `permission:attendance.terminal.manage` |
+| `POST` | `/hr/attendance/terminals` | `hr.attendance.terminals.store` | `permission:attendance.terminal.manage` |
+| `POST` | `/hr/attendance/terminals/{terminal}/reissue` | `hr.attendance.terminals.reissue` | `permission:attendance.terminal.manage` |
+| `POST` | `/hr/attendance/terminals/{terminal}/revoke` | `hr.attendance.terminals.revoke` | `permission:attendance.terminal.manage` |
+| `POST` | `/hr/attendance/adjustments` | `hr.attendance.adjust` | `permission:attendance.adjust` |
+| `GET` | `/hr/attendance/corrections` | `hr.attendance.corrections` | `permission:attendance.adjust` |
+| `POST` | `/hr/attendance/corrections/{correction}/review` | `hr.attendance.corrections.review` | `permission:attendance.adjust` |
+| `GET` | `/hr/attendance/biometrics` | `hr.attendance.biometrics` | `permission:attendance.fingerprint.enroll` |
+| `GET` | `/hr/attendance/biometrics/staff-data` | `hr.attendance.biometrics.staff-data` | `permission:attendance.fingerprint.enroll` |
+| `POST` | `/hr/attendance/biometrics/extract` | `hr.attendance.biometrics.extract` | `permission:attendance.fingerprint.enroll` |
+| `POST` | `/hr/attendance/biometrics/merge` | `hr.attendance.biometrics.merge` | `permission:attendance.fingerprint.enroll` |
+| `GET` | `/hr/attendance/biometrics/{staff}/status` | `hr.attendance.biometrics.status` | `permission:attendance.fingerprint.enroll` |
+| `POST` | `/hr/attendance/biometrics/{staff}/enroll` | `hr.attendance.biometrics.enroll` | `permission:attendance.fingerprint.enroll` |
+| `DELETE` | `/hr/attendance/biometrics/{staff}` | `hr.attendance.biometrics.remove` | `permission:attendance.fingerprint.enroll` |
+
+---
+
+## Native Client API Routes (`routes/api.php`)
+
+### Dedicated Kiosk Workspace (`/api/mobile/attendance`, middleware `['auth:sanctum', 'native.workspace:attendance', 'mobile.json']`)
+- `GET /terminal-info` → `AttendanceApiController@terminalOverview`
+- `GET /staff/lookup` → `AttendanceApiController@staffLookup`
+- `POST /fingerprint/verify` → `AttendanceApiController@verifyFingerprint` (`FingerprintMatcher::matchWithOptionalGrayscale`: matches `sample` or extracts matching format from `image_base64` + `width`/`height` for WebUSB V2 ↔ native SDK cross-compatibility)
+- `POST /fingerprint/identify` → `AttendanceApiController@identifyFingerprint` (`FingerprintMatcher::identifyWithOptionalGrayscale`: 1:N match across mixed WebUSB V2 and native SDK templates; returns `passed`, `matched`, `confidence`, `staff_id`, `current_status`)
+- `POST /clock-in` / `POST /clock-out` → `AttendanceApiController@clockIn` / `clockOut`
+
+### ESS Self-Service (`/api/mobile/hr/ess/my-attendance*`, middleware `native.workspace:staff_workspace`)
+- `GET /my-attendance` → `EssAttendanceController@index`
+- `GET /my-attendance/data` → `EssAttendanceController@data`
+- `GET /my-attendance/today` → `EssAttendanceController@today`
+- `POST /my-attendance/clock-in` / `/clock-out` → `EssAttendanceController@clockIn` / `clockOut`
+- `POST /my-attendance/correction` → `EssAttendanceController@requestCorrection`
+
+### HR Attendance (`/api/mobile/hr/attendance/*`, middleware `native.workspace:hr`)
+- `GET /overview`, `/exceptions`, `/staff/{staff}/events`, `/payroll-summary`, `/staff-monthly/data`
+- `GET /staff-list` → `AttendanceWorkbenchController@biometricsStaffDirectory` (returns `{ success, data: [{ id, name, employee_id, unit, enrolled, sdk_version, enrolled_at }] }`)
+- `GET|PUT /policy`, `GET|POST /terminals`, `POST /terminals/{terminal}/{reissue,revoke}`
+- `GET /corrections`, `POST /corrections/{correction}/review`, `POST /adjustments`
+- `GET /biometrics/{staff}`, `POST /biometrics/extract`, `POST /biometrics/merge`, `POST /biometrics/{staff}/enroll`, `DELETE /biometrics/{staff}`
+
+---
+
+## Database Models
+- `App\Models\Attendance\AttendancePolicy`: `name`, `expected_in_time`, `expected_out_time`, `grace_period_minutes`, `min_half_day_minutes`, `is_default`.
+- `App\Models\Attendance\AttendanceTerminal`: `name`, `terminal_code`, `platform` (`android|windows|web|unknown`), `token_hash`, `location_note`, `is_active`, `registered_by`, `last_seen_at`.
+- `App\Models\Attendance\AttendanceEvent`: `staff_id`, `event_type` (`clock_in|clock_out`), `event_at`, `source` (`terminal|ess|adjustment`), `terminal_id`, `verification_method`, `verification_passed`, `is_voided`, `idempotency_key`.
+- `App\Models\Attendance\AttendanceDailySummary`: `staff_id`, `work_date`, `first_in_at`, `last_out_at`, `total_minutes`, `late_minutes`, `status`.
+- `App\Models\Attendance\AttendanceCorrection`: `staff_id`, `work_date`, `correction_type`, `proposed_value`, `reason`, `status`, `requested_by`, `reviewed_by`, `reviewed_at`, `review_notes`.
+- `App\Models\Attendance\StaffFingerprintTemplate`: `staff_id`, `template_data` (encrypted `Crypt`), `sdk_version`, `enrolled_by`, `enrolled_at`.
+
+---
+
+## Cross-Platform Native Scanner Integration (`native_clients/client_app`)
+
+- **Platform Split**: `lib/core/biometrics/zk_scanner_service.dart` exports shared pure-Dart types (`zk_scanner_types.dart`) and conditionally loads `zk_scanner_io.dart` (Windows/Linux/Android native USB/FFI + `MethodChannel`) or `zk_scanner_web.dart` (Web stub with zero `dart:ffi`/`dart:io` imports so Flutter Web builds succeed cleanly). Desktop FFI `Isolate.run(...)` calls extract all primitives into local scalars to avoid capturing `ChangeNotifier` state across isolates.
+- **Windows**: `windows/CMakeLists.txt` bundles `windows/zkfinger/*.dll` + `ZKFPSensors/*.dll`. `ZkScannerService` calls `libzkfp.dll` (`ZKFPM_Init`, `ZKFPM_GetDeviceCount`, `ZKFPM_OpenDevice`, `ZKFPM_AcquireFingerprint`, `ZKFPM_DBMerge`, `ZKFPM_DBMatch`) via `dart:ffi`.
+- **Linux (`amd64` + `arm64`)**: `linux/CMakeLists.txt` builds `libcorehealth_zk_linux.so` from `linux/zkfinger/corehealth_zk_linux.c` and bundles x86_64 sibling ZKTeco `.so` libs (`libzkfp.so`, `libzkfinger10.so`, `libidkit.so.2`, `libsilkidcap.so`, `libiomp5.so`, `libcrypto.so.0.9.8`, `libusb-0.1.so.4`). Supports both legacy sensors via `libzkfp.so` and `ZK9500` (`0x1b55:0x0124`) via `libusb-1.0` (`libsilkidcap` GPIO/EEPROM init + `0xc0/0xea` `ZKFPI_DetImage` `300×375` full-platen capture + `0xe5` fast fallback).
+- **Android**: `ZkFingerprintChannel.kt` integrates `zkandroidfpreader.jar`, `zkandroidfingerservice.jar`, and `jniLibs/{arm64-v8a,armeabi-v7a}/*.so` using USB Host OTG (`MethodChannel` `com.corehealth.client/zkfinger` & `EventChannel` `com.corehealth.client/zkfinger_events`).
+- **Release CI Workflows (`.github/workflows/release.yml`)**: Automated release builds on `v*` tags and `workflow_dispatch` for core Web Docker (`linux/amd64`, `linux/arm64`), Flutter Client Web (`tar.gz` + Nginx Docker), Android (`apk`, split-per-abi, `aab`), Linux (`amd64`, `arm64`), and macOS (`arm64`, `intel-x64`).
+
+---
+
+## Testing
+- PHPUnit backend & mobile parity:
+  - `vendor/bin/phpunit tests/Feature/HR/AttendanceModuleTest.php`
+  - `vendor/bin/phpunit tests/Feature/NativeClient/AttendanceMobileTest.php`
+  - `vendor/bin/phpunit tests/Feature/NativeClient/WorkspaceRegistryParityTest.php`
+- Flutter UI, responsive (`390x844`, `900x1200`, `1440x900`) & multi-platform builds:
+  - `flutter analyze --no-fatal-infos`
+  - `flutter test`
+  - `flutter build web --release` / `flutter build linux --release` / `flutter build apk --debug`

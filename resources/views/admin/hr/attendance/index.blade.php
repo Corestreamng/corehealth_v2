@@ -23,6 +23,12 @@
                 <input type="date" class="form-control form-control-sm" id="att-date" value="{{ $date }}">
             </div>
             <button type="button" class="btn btn-primary btn-sm att-btn-clock" id="att-refresh"><i class="mdi mdi-refresh mr-1"></i>Refresh</button>
+            @can('attendance.fingerprint.enroll')
+            <a href="{{ route('hr.attendance.biometrics') }}" class="btn btn-outline-primary btn-sm att-btn-clock"><i class="mdi mdi-fingerprint mr-1"></i>Enroll Fingerprints</a>
+            @endcan
+            @hasanyrole('ATTENDANCE|HR MANAGER|ADMIN|SUPERADMIN')
+            <a href="{{ route('hr.attendance.terminal') }}" class="btn btn-outline-dark btn-sm att-btn-clock"><i class="mdi mdi-monitor-dashboard mr-1"></i>Open Terminal</a>
+            @endhasanyrole
             @can('attendance.terminal.manage')
             <a href="{{ route('hr.attendance.terminals') }}" class="btn btn-outline-secondary btn-sm att-btn-clock"><i class="mdi mdi-devices mr-1"></i>Terminals</a>
             @endcan

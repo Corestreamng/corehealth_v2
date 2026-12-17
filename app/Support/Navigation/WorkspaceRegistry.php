@@ -220,6 +220,8 @@ class WorkspaceRegistry
                     ['key' => 'hr.cadres', 'label' => 'Cadres', 'route' => 'hr.cadres.index', 'guard' => ['permission' => 'hr-cadres.view']],
                     ['key' => 'hr.grade_levels', 'label' => 'Grade Levels', 'route' => 'hr.grade-levels.index', 'guard' => ['permission' => 'hr-grade-levels.view']],
                     ['key' => 'hr.attendance_dashboard', 'label' => 'Attendance Dashboard', 'route' => 'hr.attendance.index', 'guard' => ['any_permission' => ['attendance.workbench.access', 'attendance.view-all']]],
+                    ['key' => 'hr.attendance_biometrics', 'label' => 'Fingerprint Enrollment', 'route' => 'hr.attendance.biometrics', 'guard' => ['permission' => 'attendance.fingerprint.enroll']],
+                    ['key' => 'hr.attendance_terminal', 'label' => 'Attendance Terminal', 'route' => 'hr.attendance.terminal', 'guard' => ['roles' => ['ATTENDANCE', 'HR MANAGER', 'ADMIN', 'SUPERADMIN']]],
                     ['key' => 'hr.attendance_staff_monthly', 'label' => 'Staff Monthly', 'route' => 'hr.attendance.staff-monthly', 'guard' => ['permission' => 'attendance.view-all']],
                     ['key' => 'hr.attendance_policies', 'label' => 'Attendance Policies', 'route' => 'hr.attendance.policies', 'guard' => ['any_permission' => ['attendance.policy.manage', 'attendance.workbench.access']]],
                     ['key' => 'hr.attendance_terminals', 'label' => 'Terminals', 'route' => 'hr.attendance.terminals', 'guard' => ['permission' => 'attendance.terminal.manage']],
@@ -228,7 +230,7 @@ class WorkspaceRegistry
             ],
             [
                 'key' => 'attendance', 'partial' => '_nav-attendance', 'label' => 'Attendance Terminal', 'icon' => 'fingerprint',
-                'guard' => ['roles' => ['ATTENDANCE']],
+                'guard' => ['roles' => ['ATTENDANCE', 'HR MANAGER', 'ADMIN', 'SUPERADMIN']],
                 'items' => [
                     ['key' => 'attendance.terminal', 'label' => 'Attendance Terminal', 'route' => 'hr.attendance.terminal'],
                 ],

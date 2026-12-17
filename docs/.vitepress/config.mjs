@@ -389,6 +389,8 @@ export default defineConfig({
           text: 'Release Milestones',
           items: [
             { text: 'Release History Index', link: '/releases/index' },
+            { text: 'v2.6.0.78 (Biometric ESS, ZK9500 & Multi-Arch Release CI)', link: '/releases/v2.6.0.78' },
+            { text: 'v2.6.0.77 (Staff Attendance Clocking Module)', link: '/releases/v2.6.0.77' },
             { text: 'v2.6.0.75 (Store, Accounts & Payroll Playbook)', link: '/releases/v2.6.0.75' },
             { text: 'v2.6.0.74 (Staff App Reports, Print & Export, Demo Mode)', link: '/releases/v2.6.0.74' },
             { text: 'v2.6.0.73 (Finance Modules, Store Masters & Return Accounting)', link: '/releases/v2.6.0.73' },

@@ -12,6 +12,7 @@ use App\Models\Attendance\StaffFingerprintTemplate;
 use App\Models\HR\Cadre;
 use App\Models\HR\Unit;
 use App\Models\Staff;
+use App\Services\Attendance\FingerprintMatcher;
 use App\Services\AttendanceService;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
@@ -445,6 +446,70 @@ class AttendanceWorkbenchController extends Controller
         ]);
     }
 
+    public function biometricsIndex(Request $request)
+    {
+        $enrolledCount = StaffFingerprintTemplate::count();
+        $totalStaffCount = Staff::count();
+
+        return view('admin.hr.attendance.biometrics', compact('enrolledCount', 'totalStaffCount'));
+    }
+
+    public function biometricsStaffDirectory(Request $request)
+    {
+        $q = trim((string) $request->query('q', ''));
+        $filter = (string) $request->query('status', 'all');
+
+        $query = Staff::with(['user', 'unit', 'fingerprintTemplate.enrolledBy'])
+            ->whereHas('user', function ($uq) {
+                $uq->where('status', 1);
+            });
+
+        if ($q !== '') {
+            $query->where(function ($sub) use ($q) {
+                $sub->where('employee_id', 'like', "%{$q}%")
+                    ->orWhereHas('user', function ($uq) use ($q) {
+                        $uq->where('surname', 'like', "%{$q}%")
+                            ->orWhere('firstname', 'like', "%{$q}%")
+                            ->orWhere('othername', 'like', "%{$q}%")
+                            ->orWhere('email', 'like', "%{$q}%");
+                    })
+                    ->orWhereHas('unit', function ($unitQ) use ($q) {
+                        $unitQ->where('name', 'like', "%{$q}%");
+                    });
+            });
+        }
+
+        if ($filter === 'enrolled') {
+            $query->whereHas('fingerprintTemplate');
+        } elseif ($filter === 'pending') {
+            $query->whereDoesntHave('fingerprintTemplate');
+        }
+
+        $rows = $query->orderBy('id')->limit(200)->get()->map(function (Staff $member) {
+            $tpl = $member->fingerprintTemplate;
+            $enrolledBy = $tpl?->enrolledBy;
+
+            return [
+                'id' => $member->id,
+                'name' => $this->attendance->staffName($member),
+                'employee_id' => $member->employee_id ?: '—',
+                'unit' => $member->unit?->name ?: 'General',
+                'enrolled' => (bool) $tpl,
+                'sdk_version' => $tpl?->sdk_version,
+                'enrolled_at' => $tpl?->enrolled_at?->format('d M Y H:i'),
+                'enrolled_by' => $enrolledBy
+                    ? trim(($enrolledBy->surname ?? '') . ' ' . ($enrolledBy->firstname ?? '') . ($enrolledBy->othername ? ' ' . $enrolledBy->othername : ''))
+                    : null,
+                'profile_url' => route('hr.tracking.profile', $member->id) . '#biometrics',
+            ];
+        })->values();
+
+        return response()->json([
+            'success' => true,
+            'data' => $rows,
+        ]);
+    }
+
     public function enrollFingerprint(Request $request, Staff $staff)
     {
         $validator = Validator::make($request->all(), [
@@ -484,6 +549,84 @@ class AttendanceWorkbenchController extends Controller
         StaffFingerprintTemplate::where('staff_id', $staff->id)->delete();
 
         return response()->json(['success' => true, 'message' => 'Fingerprint template removed.']);
+    }
+
+    public function biometricsStatus(Staff $staff, FingerprintMatcher $matcher)
+    {
+        $template = StaffFingerprintTemplate::with('enrolledBy')->where('staff_id', $staff->id)->first();
+
+        return response()->json([
+            'success' => true,
+            'staff_id' => $staff->id,
+            'staff_name' => $this->attendance->staffName($staff),
+            'employee_id' => $staff->employee_id,
+            'enrolled' => (bool) $template,
+            'enrolled_at' => $template?->enrolled_at?->format('d M Y H:i'),
+            'enrolled_by' => $template?->enrolledBy
+                ? trim(($template->enrolledBy->surname ?? '') . ' ' . ($template->enrolledBy->firstname ?? ''))
+                : null,
+            'sdk_version' => $template?->sdk_version,
+            'sdk_info' => $matcher->sdkInfo(),
+        ]);
+    }
+
+    public function extractFingerprintImage(Request $request, FingerprintMatcher $matcher)
+    {
+        $validator = Validator::make($request->all(), [
+            'image_base64' => 'required|string',
+            'width' => 'required|integer|min:64|max:2000',
+            'height' => 'required|integer|min:64|max:2000',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        $raw = base64_decode((string) $request->input('image_base64'), true);
+        if ($raw === false || $raw === '') {
+            return response()->json(['success' => false, 'message' => 'Invalid fingerprint image payload.'], 422);
+        }
+
+        $extracted = $matcher->extractFromGrayscale($raw, (int) $request->input('width'), (int) $request->input('height'));
+        if (!$extracted) {
+            return response()->json([
+                'success' => false,
+                'message' => 'Could not extract a clear fingerprint template from the scan. Clean the prism and press firmly.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'template' => $extracted['template'],
+            'quality' => $extracted['quality'],
+            'sdk_mode' => $extracted['sdk_mode'],
+            'sdk_version' => (string) config('attendance.fingerprint.sdk_version', '10.0'),
+        ]);
+    }
+
+    public function mergeFingerprintTemplates(Request $request, FingerprintMatcher $matcher)
+    {
+        $validator = Validator::make($request->all(), [
+            'templates' => 'required|array|size:3',
+            'templates.*' => 'required|string',
+        ]);
+        if ($validator->fails()) {
+            return response()->json(['success' => false, 'message' => $validator->errors()->first()], 422);
+        }
+
+        $templates = array_values($request->input('templates', []));
+        $merged = $matcher->mergeTemplates((string) $templates[0], (string) $templates[1], (string) $templates[2]);
+        if ($merged === null || $merged === '') {
+            return response()->json([
+                'success' => false,
+                'message' => 'The 3 scans did not match closely enough. Please restart and use the same finger for all 3 scans.',
+            ], 422);
+        }
+
+        return response()->json([
+            'success' => true,
+            'template' => $merged,
+            'sdk_info' => $matcher->sdkInfo(),
+        ]);
     }
 
     // =========================================================================

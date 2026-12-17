@@ -33,9 +33,9 @@ class AuthenticateAttendanceTerminal
         }
 
         // Native staff client terminal login: a Sanctum token belonging to an active
-        // account with the ATTENDANCE role may use the same kiosk endpoints.
+        // account with the ATTENDANCE or HR/Admin role may use the same kiosk endpoints.
         $user = $this->resolveSanctumUser($bearer);
-        if ($user && (int) $user->status === 1 && method_exists($user, 'hasRole') && $user->hasRole('ATTENDANCE')) {
+        if ($user && (int) $user->status === 1 && method_exists($user, 'hasAnyRole') && $user->hasAnyRole(['ATTENDANCE', 'HR MANAGER', 'ADMIN', 'SUPERADMIN'])) {
             $request->setUserResolver(fn () => $user);
             $request->attributes->set('attendance_terminal', null);
 

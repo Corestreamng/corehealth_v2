@@ -744,18 +744,23 @@
                                 </div>
                                 <p class="text-muted small">Only the encrypted template is stored on the server. Staff verify at the terminal by sending a fresh scan to the server for matching.</p>
                                 @can('attendance.fingerprint.enroll')
-                                <button type="button" class="btn btn-outline-danger btn-sm" id="staff-biometrics-remove">
-                                    <i class="mdi mdi-delete-outline mr-1"></i>Remove fingerprint
-                                </button>
+                                <div class="d-flex flex-wrap gap-2">
+                                    <button type="button" class="btn btn-primary btn-sm" id="staff-biometrics-enroll">
+                                        <i class="mdi mdi-fingerprint mr-1"></i>Re-enroll via USB scanner
+                                    </button>
+                                    <button type="button" class="btn btn-outline-danger btn-sm" id="staff-biometrics-remove">
+                                        <i class="mdi mdi-delete-outline mr-1"></i>Remove fingerprint
+                                    </button>
+                                </div>
                                 @endcan
                             @else
                                 <div class="alert alert-warning">
                                     <i class="mdi mdi-fingerprint-off mr-1"></i> No fingerprint enrolled for this staff member.
                                 </div>
-                                <p class="text-muted small">Enrollment is done once by HR from this tab using a ZKTeco fingerprint scanner. Staff can still clock in with their employee ID and PIN fallback until enrolled.</p>
+                                <p class="text-muted small">Enrollment is done from this tab using any connected ZKTeco USB fingerprint scanner (WebUSB in Chrome/Edge) or from the native CoreHealth Staff app.</p>
                                 @can('attendance.fingerprint.enroll')
                                 <button type="button" class="btn btn-primary btn-sm" id="staff-biometrics-enroll">
-                                    <i class="mdi mdi-fingerprint mr-1"></i>Enroll fingerprint
+                                    <i class="mdi mdi-fingerprint mr-1"></i>Enroll fingerprint (USB scanner)
                                 </button>
                                 @endcan
                             @endif
@@ -778,34 +783,7 @@
 </div>
 
 @can('attendance.fingerprint.enroll')
-<div class="modal fade" id="staff-biometric-modal" tabindex="-1" aria-hidden="true">
-    <div class="modal-dialog modal-dialog-centered">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title"><i class="mdi mdi-fingerprint mr-1"></i>Enroll fingerprint</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-            </div>
-            <form id="staff-biometric-form">
-                <div class="modal-body">
-                    <p class="text-muted small">Capture the staff member's fingerprint with the ZKTeco enrollment scanner, then submit the captured template here. The template is transmitted over HTTPS and encrypted before storage.</p>
-                    <div class="mb-3">
-                        <label class="form-label fw-semibold" for="staff-biometric-template">Fingerprint template data <span class="text-danger">*</span></label>
-                        <textarea class="form-control font-monospace" id="staff-biometric-template" name="template" rows="5" required placeholder="ZKTeco SDK template (base64)"></textarea>
-                    </div>
-                    <div class="mb-0">
-                        <label class="form-label fw-semibold" for="staff-biometric-sdk">SDK version</label>
-                        <input type="text" class="form-control" id="staff-biometric-sdk" name="sdk_version" value="{{ config('attendance.fingerprint.sdk_version', '9.2') }}" maxlength="20">
-                    </div>
-                    <div id="staff-biometric-message" class="alert d-none mt-3 mb-0" role="alert"></div>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
-                    <button type="submit" class="btn btn-primary">Enroll fingerprint</button>
-                </div>
-            </form>
-        </div>
-    </div>
-</div>
+@include('admin.hr.attendance.partials._biometric-modal', ['defaultName' => trim(($staff->user?->surname ?? '') . ' ' . ($staff->user?->firstname ?? ''))])
 @endcan
 @endsection
 
@@ -816,9 +794,12 @@
     window.STAFF_BIOMETRICS_CONFIG = {
         staffId: {{ $staff->id }},
         enrollUrl: @json(route('hr.attendance.biometrics.enroll', ['staff' => $staff->id])),
-        removeUrl: @json(route('hr.attendance.biometrics.remove', ['staff' => $staff->id]))
+        removeUrl: @json(route('hr.attendance.biometrics.remove', ['staff' => $staff->id])),
+        extractUrl: @json(route('hr.attendance.biometrics.extract')),
+        mergeUrl: @json(route('hr.attendance.biometrics.merge'))
     };
 </script>
+<script src="{{ versioned_asset('js/webusb-zkteco.js') }}"></script>
 <script src="{{ versioned_asset('js/staff-biometrics.js') }}"></script>
 @endcan
 @endsection

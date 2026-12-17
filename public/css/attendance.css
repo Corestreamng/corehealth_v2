@@ -214,3 +214,97 @@
     .att-table th, .att-table td { padding: .5rem .45rem; font-size: .8rem; }
     .att-btn-clock { flex: 1; }
 }
+
+/* WebUSB Scanner & Guided Enrollment / Terminal UI */
+.att-scanner-bar {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: .65rem;
+    padding: .75rem 1rem;
+    border-radius: 10px;
+    background: #f8fafc;
+    border: 1px solid #e2e8f0;
+}
+
+.att-scanner-dot {
+    width: 10px;
+    height: 10px;
+    border-radius: 50%;
+    background: #94a3b8;
+    display: inline-block;
+    flex-shrink: 0;
+}
+
+.att-scanner-dot.is-connected { background: #16a34a; box-shadow: 0 0 0 3px rgba(22, 163, 74, .2); }
+.att-scanner-dot.is-busy { background: #2563eb; box-shadow: 0 0 0 3px rgba(37, 99, 235, .2); }
+.att-scanner-dot.is-error { background: #dc2626; box-shadow: 0 0 0 3px rgba(220, 38, 38, .2); }
+
+.att-fp-stage {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    border: 2px dashed #cbd5e1;
+    border-radius: 12px;
+    background: #f8fafc;
+    padding: 1rem;
+    min-height: 220px;
+}
+
+.att-fp-stage.is-active {
+    border-color: var(--primary-color, #011b33);
+    background: #eff6ff;
+}
+
+.att-fp-canvas {
+    width: 150px;
+    height: 188px;
+    border-radius: 8px;
+    background: #0f172a;
+    border: 1px solid #334155;
+    object-fit: contain;
+}
+
+.att-step-pills {
+    display: flex;
+    gap: .5rem;
+    flex-wrap: wrap;
+}
+
+.att-step-pill {
+    flex: 1 1 90px;
+    text-align: center;
+    padding: .45rem .6rem;
+    border-radius: 8px;
+    font-size: .78rem;
+    font-weight: 600;
+    background: #f1f5f9;
+    color: #64748b;
+    border: 1px solid #e2e8f0;
+}
+
+.att-step-pill.is-active {
+    background: #dbeafe;
+    color: #1d4ed8;
+    border-color: #93c5fd;
+}
+
+.att-step-pill.is-done {
+    background: #dcfce7;
+    color: #15803d;
+    border-color: #86efac;
+}
+
+.att-terminal-grid {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 1rem;
+}
+
+@media (max-width: 991.98px) {
+    .att-terminal-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
