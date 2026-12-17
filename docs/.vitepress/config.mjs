@@ -389,6 +389,7 @@ export default defineConfig({
           text: 'Release Milestones',
           items: [
             { text: 'Release History Index', link: '/releases/index' },
+            { text: 'v2.6.0.79 (Release CI Fixes & Attendance Permission Seeding)', link: '/releases/v2.6.0.79' },
             { text: 'v2.6.0.78 (Biometric ESS, ZK9500 & Multi-Arch Release CI)', link: '/releases/v2.6.0.78' },
             { text: 'v2.6.0.77 (Staff Attendance Clocking Module)', link: '/releases/v2.6.0.77' },
             { text: 'v2.6.0.75 (Store, Accounts & Payroll Playbook)', link: '/releases/v2.6.0.75' },

@@ -5,10 +5,12 @@ namespace Tests\Feature\NativeClient;
 use App\Models\Attendance\StaffFingerprintTemplate;
 use App\Models\Staff;
 use App\Models\User;
+use Database\Seeders\AttendancePermissionsSeeder;
 use Illuminate\Support\Facades\Crypt;
 use Laravel\Sanctum\Sanctum;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 /**
@@ -18,6 +20,13 @@ use Tests\TestCase;
 class AttendanceMobileTest extends TestCase
 {
     private const AJAX = ['X-Requested-With' => 'XMLHttpRequest', 'Accept' => 'application/json'];
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(AttendancePermissionsSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
 
     public function test_dedicated_attendance_role_terminal_endpoints_work_and_forbid_regular_staff(): void
     {

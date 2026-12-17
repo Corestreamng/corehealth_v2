@@ -11,10 +11,34 @@ permissions:
   packages: write
 
 env:
-  FLUTTER_VERSION: '3.27.4'
   APP_DIR: native_clients/client_app
 
 jobs:
+  check-client:
+    name: Check Native Client Submodule Access
+    runs-on: ubuntu-latest
+    outputs:
+      available: ${{ steps.chk.outputs.available }}
+    steps:
+      - uses: actions/checkout@v4
+      - id: chk
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          URL="$(git config --file .gitmodules --get submodule.native_clients/client_app.url)"
+          if [ -n "${SUBMODULE_TOKEN:-}" ]; then
+            AUTH_URL="${URL/https:\/\//https:\/\/x-access-token:${SUBMODULE_TOKEN}@}"
+            if git ls-remote "$AUTH_URL" HEAD >/dev/null 2>&1; then
+              echo "available=true" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
+          elif GIT_TERMINAL_PROMPT=0 git ls-remote "$URL" HEAD >/dev/null 2>&1; then
+            echo "available=true" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          echo "available=false" >> "$GITHUB_OUTPUT"
+          echo "Submodule native_clients/client_app is private and SUBMODULE_TOKEN is not configured; Flutter builds run in corehealth-client-app directly."
+
   web-docker:
     name: Web Docker (Laravel Core, amd64 + arm64)
     runs-on: ubuntu-latest
@@ -22,7 +46,7 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
+          submodules: false
 
       - name: Setup Node.js and build frontend + VitePress assets
         uses: actions/setup-node@v4
@@ -40,7 +64,6 @@ jobs:
         uses: docker/setup-buildx-action@v3
 
       - name: Log in to GitHub Container Registry
-        if: github.event_name != 'pull_request'
         uses: docker/login-action@v3
         with:
           registry: ghcr.io
@@ -63,7 +86,7 @@ jobs:
           context: .
           file: ./Dockerfile
           platforms: linux/amd64,linux/arm64
-          push: ${{ github.event_name != 'pull_request' }}
+          push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
           cache-from: type=gha
@@ -92,12 +115,15 @@ jobs:
 
   client-web-docker:
     name: Flutter Client Web & Nginx Docker (amd64 + arm64)
+    needs: check-client
+    if: needs.check-client.outputs.available == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -154,12 +180,15 @@ jobs:
 
   android:
     name: Android APK & AppBundle
+    needs: check-client
+    if: needs.check-client.outputs.available == 'true'
     runs-on: ubuntu-latest
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -174,7 +203,6 @@ jobs:
           cache: true
 
       - name: Configure optional release keystore
-        if: ${{ secrets.ANDROID_KEYSTORE_BASE64 != '' }}
         working-directory: ${{ env.APP_DIR }}/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
@@ -182,9 +210,13 @@ jobs:
           ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
-          echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/upload-keystore.jks
-          printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
-            "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > key.properties
+          if [ -n "${ANDROID_KEYSTORE_BASE64:-}" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > app/upload-keystore.jks
+            printf 'storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=upload-keystore.jks\n' \
+              "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > key.properties
+          else
+            echo "No release keystore secret configured; using Gradle default debug signing config."
+          fi
 
       - name: Analyze, test, and build Android APK & AAB
         working-directory: ${{ env.APP_DIR }}
@@ -210,6 +242,8 @@ jobs:
 
   linux:
     name: Linux (${{ matrix.arch }})
+    needs: check-client
+    if: needs.check-client.outputs.available == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -226,11 +260,12 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
       - name: Install Linux desktop & USB SDK build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libstdc++-12-dev libusb-1.0-0-dev
+          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libusb-1.0-0-dev
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -257,6 +292,8 @@ jobs:
 
   macos:
     name: macOS (${{ matrix.arch }})
+    needs: check-client
+    if: needs.check-client.outputs.available == 'true'
     runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
@@ -273,6 +310,7 @@ jobs:
         uses: actions/checkout@v4
         with:
           submodules: recursive
+          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -298,8 +336,16 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [web-docker, client-web-docker, android, linux, macos]
-    if: startsWith(github.ref, 'refs/tags/v')
+    needs: [web-docker, check-client, client-web-docker, android, linux, macos]
+    if: >-
+      always() &&
+      startsWith(github.ref, 'refs/tags/v') &&
+      needs.web-docker.result == 'success' &&
+      (needs.check-client.outputs.available != 'true' ||
+        (needs.client-web-docker.result == 'success' &&
+         needs.android.result == 'success' &&
+         needs.linux.result == 'success' &&
+         needs.macos.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts

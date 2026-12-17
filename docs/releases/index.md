@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.79 — Release CI Fixes & Attendance CI Permission Seeding](/releases/v2.6.0.79)**  
+  Fixes `release.yml` workflow expression parsing (removes `secrets.*` from step `if:`), decouples Laravel Web Docker (`web-docker`) from private client submodule checkout unless `SUBMODULE_TOKEN` is configured, switches Linux desktop C++ tooling to `build-essential`, adds `client_app/.dockerignore`, and seeds `AttendancePermissionsSeeder` in `AttendanceModuleTest` & `AttendanceMobileTest`.
+
 - **[v2.6.0.78 — ZKTeco Biometric Hardware Protocol, ESS Fingerprint Enforcement & Multi-Arch Release CI](/releases/v2.6.0.78)**  
   Completes live Chrome WebUSB & native Windows/Linux/Android ZK9500 fingerprint scanning, disables click-only ESS clock-in/out for enrolled staff, aligns `ATTENDANCE` and `HR` terminal/biometric navigation, cross-matches WebUSB V2 and native SDK captures via grayscale extraction, and adds automated GitHub Release workflows for Laravel Web Docker, Flutter Web Docker, Android, Linux (`amd64`/`arm64`), and macOS (`arm64`/`intel-x64`).
 

@@ -7,13 +7,22 @@ use App\Models\Attendance\AttendanceTerminal;
 use App\Models\Attendance\StaffFingerprintTemplate;
 use App\Models\Staff;
 use App\Models\User;
+use Database\Seeders\AttendancePermissionsSeeder;
 use Illuminate\Support\Facades\Crypt;
 use Spatie\Permission\Models\Permission;
 use Spatie\Permission\Models\Role;
+use Spatie\Permission\PermissionRegistrar;
 use Tests\TestCase;
 
 class AttendanceModuleTest extends TestCase
 {
+    protected function setUp(): void
+    {
+        parent::setUp();
+        $this->seed(AttendancePermissionsSeeder::class);
+        app(PermissionRegistrar::class)->forgetCachedPermissions();
+    }
+
     private function hrAdmin(): User
     {
         $user = User::factory()->create(['status' => 1]);
