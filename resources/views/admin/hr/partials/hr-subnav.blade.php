@@ -29,6 +29,15 @@
             ['route' => 'hr.follow-ups.index', 'icon' => 'mdi-clipboard-check-outline', 'label' => 'Follow-ups'],
             ['route' => 'hr.tracking.calendar', 'icon' => 'mdi-calendar-month', 'label' => 'Calendar'],
         ]],
+        'attendance' => ['match' => ['hr.attendance.*'], 'icon' => 'mdi-fingerprint', 'label' => 'Attendance', 'items' => [
+            ['route' => 'hr.attendance.index', 'icon' => 'mdi-view-dashboard-outline', 'label' => 'Today'],
+            ['route' => 'hr.attendance.biometrics', 'icon' => 'mdi-card-account-details-outline', 'label' => 'Fingerprint Enrollment'],
+            ['route' => 'hr.attendance.terminal', 'icon' => 'mdi-fingerprint', 'label' => 'Attendance Terminal'],
+            ['route' => 'hr.attendance.staff-monthly', 'icon' => 'mdi-calendar-month-outline', 'label' => 'Staff Monthly'],
+            ['route' => 'hr.attendance.policies', 'icon' => 'mdi-clock-cog', 'label' => 'Policies'],
+            ['route' => 'hr.attendance.terminals', 'icon' => 'mdi-devices', 'label' => 'Terminals'],
+            ['route' => 'hr.attendance.corrections', 'icon' => 'mdi-clipboard-check-outline', 'label' => 'Corrections'],
+        ]],
         'config' => ['match' => ['hr.units.*','hr.cadres.*','hr.grade-levels.*'], 'icon' => 'mdi-cog', 'label' => 'Config', 'items' => [
             ['route' => 'hr.units.index', 'icon' => 'mdi-office-building', 'label' => 'Units'],
             ['route' => 'hr.cadres.index', 'icon' => 'mdi-account-group', 'label' => 'Cadres'],
@@ -86,6 +95,7 @@
                 <a class="dropdown-item" href="{{ route('hr.ess.my-disciplinary') }}"><i class="mdi mdi-alert mr-2"></i>My Disciplinary</a>
                 <a class="dropdown-item" href="{{ route('hr.ess.my-profile') }}"><i class="mdi mdi-account-edit mr-2"></i>My Profile</a>
                 <a class="dropdown-item" href="{{ route('hr.ess.my-calendar') }}"><i class="mdi mdi-calendar mr-2"></i>My Calendar</a>
+                <a class="dropdown-item" href="{{ route('hr.ess.my-attendance') }}"><i class="mdi mdi-fingerprint mr-2"></i>My Attendance</a>
                 @can('leave-request.supervisor-approve')
                 <div class="dropdown-divider"></div>
                 <a class="dropdown-item" href="{{ route('hr.ess.team-approvals.index') }}"><i class="mdi mdi-check-decagram mr-2"></i>Team Approvals</a>

@@ -5,8 +5,10 @@
  * HR Routes - All Human Resources Management Routes
  */
 
+use App\Http\Controllers\HR\AttendanceWorkbenchController;
 use App\Http\Controllers\HR\CadreController;
 use App\Http\Controllers\HR\DisciplinaryQueryController;
+use App\Http\Controllers\HR\EssAttendanceController;
 use App\Http\Controllers\HR\EssController;
 use App\Http\Controllers\HR\GradeLevelController;
 use App\Http\Controllers\HR\HrWorkbenchController;
@@ -361,6 +363,18 @@ Route::middleware(['auth', 'mobile.json'])->prefix('hr')->name('hr.')->group(fun
         Route::get('/my-disciplinary/{disciplinaryQuery}', [EssController::class, 'showDisciplinaryQuery'])->name('my-disciplinary.show');
         Route::post('/my-disciplinary/{disciplinaryQuery}/respond', [EssController::class, 'respondToDisciplinaryQuery'])->name('my-disciplinary.respond');
 
+        // My Attendance
+        Route::middleware('permission:ess.attendance.view-own')->group(function () {
+            Route::get('/my-attendance', [EssAttendanceController::class, 'index'])->name('my-attendance');
+            Route::get('/my-attendance/data', [EssAttendanceController::class, 'data'])->name('my-attendance.data');
+            Route::get('/my-attendance/today', [EssAttendanceController::class, 'today'])->name('my-attendance.today');
+            Route::post('/my-attendance/clock-in', [EssAttendanceController::class, 'clockIn'])->name('my-attendance.clock-in');
+            Route::post('/my-attendance/clock-out', [EssAttendanceController::class, 'clockOut'])->name('my-attendance.clock-out');
+        });
+        Route::post('/my-attendance/correction', [EssAttendanceController::class, 'requestCorrection'])
+            ->middleware('permission:ess.attendance.request-correction')
+            ->name('my-attendance.correction');
+
         // My Profile
         Route::get('/my-profile', [EssController::class, 'myProfile'])->name('my-profile');
         Route::put('/my-profile', [EssController::class, 'updateProfile'])->name('my-profile.update');
@@ -476,5 +490,84 @@ Route::middleware(['auth', 'mobile.json'])->prefix('hr')->name('hr.')->group(fun
         Route::get('/', [StaffMasterImportController::class, 'showForm'])->name('index');
         Route::get('/template', [StaffMasterImportController::class, 'importTemplate'])->name('template');
         Route::post('/import', [StaffMasterImportController::class, 'import'])->name('import');
+    });
+
+    // ===========================================
+    // ATTENDANCE CLOCKING MODULE
+    // ===========================================
+    Route::prefix('attendance')->name('attendance.')->group(function () {
+        // Terminal kiosk page (web WebUSB terminal + native terminal setup)
+        Route::middleware('role:ATTENDANCE|HR MANAGER|ADMIN|SUPERADMIN')->group(function () {
+            Route::get('/terminal', [AttendanceWorkbenchController::class, 'terminalKiosk'])->name('terminal');
+            Route::get('/terminal/info', [\App\Http\Controllers\API\AttendanceApiController::class, 'terminalOverview'])->name('terminal.info');
+            Route::get('/terminal/staff-lookup', [\App\Http\Controllers\API\AttendanceApiController::class, 'staffLookup'])->name('terminal.staff-lookup');
+            Route::post('/terminal/fingerprint/verify', [\App\Http\Controllers\API\AttendanceApiController::class, 'verifyFingerprint'])->name('terminal.verify');
+            Route::post('/terminal/fingerprint/identify', [\App\Http\Controllers\API\AttendanceApiController::class, 'identifyFingerprint'])->name('terminal.identify');
+            Route::post('/terminal/clock-in', [\App\Http\Controllers\API\AttendanceApiController::class, 'clockIn'])->name('terminal.clock-in');
+            Route::post('/terminal/clock-out', [\App\Http\Controllers\API\AttendanceApiController::class, 'clockOut'])->name('terminal.clock-out');
+        });
+
+        // HR attendance dashboard + exceptions
+        Route::middleware(['permission:attendance.workbench.access|attendance.view-all'])->group(function () {
+            Route::get('/', [AttendanceWorkbenchController::class, 'index'])->name('index');
+            Route::get('/overview', [AttendanceWorkbenchController::class, 'overviewData'])->name('overview');
+            Route::get('/exceptions', [AttendanceWorkbenchController::class, 'exceptionsData'])->name('exceptions');
+            Route::get('/staff/{staff}/events', [AttendanceWorkbenchController::class, 'staffEvents'])
+                ->whereNumber('staff')
+                ->middleware('permission:attendance.view-all|attendance.adjust|attendance.workbench.access')
+                ->name('staff-events');
+        });
+
+        // Staff monthly view + CSV export
+        Route::middleware('permission:attendance.view-all')->group(function () {
+            Route::get('/staff-monthly', [AttendanceWorkbenchController::class, 'staffMonthly'])->name('staff-monthly');
+            Route::get('/staff-monthly/data', [AttendanceWorkbenchController::class, 'staffMonthlyData'])->name('staff-monthly.data');
+            Route::get('/staff-monthly/export', [AttendanceWorkbenchController::class, 'staffMonthlyExport'])->name('staff-monthly.export');
+        });
+
+        // Payroll reference summary (informational, read-only)
+        Route::get('/payroll-summary', [AttendanceWorkbenchController::class, 'payrollSummary'])
+            ->middleware('permission:attendance.payroll-summary.view')
+            ->name('payroll-summary');
+
+        // Policy management
+        Route::get('/policies', [AttendanceWorkbenchController::class, 'policies'])
+            ->middleware('permission:attendance.policy.manage|attendance.workbench.access')
+            ->name('policies');
+        Route::put('/policies', [AttendanceWorkbenchController::class, 'updatePolicy'])
+            ->middleware('permission:attendance.policy.manage')
+            ->name('policies.update');
+
+        // Terminal management
+        Route::middleware('permission:attendance.terminal.manage')->group(function () {
+            Route::get('/terminals', [AttendanceWorkbenchController::class, 'terminals'])->name('terminals');
+            Route::post('/terminals', [AttendanceWorkbenchController::class, 'registerTerminal'])->name('terminals.store');
+            Route::post('/terminals/{terminal}/reissue', [AttendanceWorkbenchController::class, 'reissueTerminal'])
+                ->whereNumber('terminal')->name('terminals.reissue');
+            Route::post('/terminals/{terminal}/revoke', [AttendanceWorkbenchController::class, 'revokeTerminal'])
+                ->whereNumber('terminal')->name('terminals.revoke');
+        });
+
+        // Adjustments and ESS correction review
+        Route::middleware('permission:attendance.adjust')->group(function () {
+            Route::post('/adjustments', [AttendanceWorkbenchController::class, 'adjust'])->name('adjust');
+            Route::get('/corrections', [AttendanceWorkbenchController::class, 'corrections'])->name('corrections');
+            Route::post('/corrections/{correction}/review', [AttendanceWorkbenchController::class, 'reviewCorrection'])
+                ->whereNumber('correction')->name('corrections.review');
+        });
+
+        // Biometrics enrollment (HR Fingerprint Enrollment Hub, staff profile Biometrics tab & WebUSB extract/merge)
+        Route::middleware('permission:attendance.fingerprint.enroll')->group(function () {
+            Route::get('/biometrics', [AttendanceWorkbenchController::class, 'biometricsIndex'])->name('biometrics');
+            Route::get('/biometrics/staff-data', [AttendanceWorkbenchController::class, 'biometricsStaffDirectory'])->name('biometrics.staff-data');
+            Route::post('/biometrics/extract', [AttendanceWorkbenchController::class, 'extractFingerprintImage'])->name('biometrics.extract');
+            Route::post('/biometrics/merge', [AttendanceWorkbenchController::class, 'mergeFingerprintTemplates'])->name('biometrics.merge');
+            Route::get('/biometrics/{staff}/status', [AttendanceWorkbenchController::class, 'biometricsStatus'])
+                ->whereNumber('staff')->name('biometrics.status');
+            Route::post('/biometrics/{staff}/enroll', [AttendanceWorkbenchController::class, 'enrollFingerprint'])
+                ->whereNumber('staff')->name('biometrics.enroll');
+            Route::delete('/biometrics/{staff}', [AttendanceWorkbenchController::class, 'removeFingerprint'])
+                ->whereNumber('staff')->name('biometrics.remove');
+        });
     });
 });

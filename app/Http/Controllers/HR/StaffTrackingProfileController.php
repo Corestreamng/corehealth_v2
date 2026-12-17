@@ -27,12 +27,15 @@ class StaffTrackingProfileController extends Controller
             'salaryProfiles',
             'leaveRequests',
             'disciplinaryQueries',
+            'fingerprintTemplate.enrolledBy',
         ]);
 
         if (request()->expectsJson()) {
             return response()->json(compact('staff'));
         }
 
-        return view('admin.hr.tracking.profile', compact('staff'));
+        $fingerprintTemplate = $staff->fingerprintTemplate;
+
+        return view('admin.hr.tracking.profile', compact('staff', 'fingerprintTemplate'));
     }
 }

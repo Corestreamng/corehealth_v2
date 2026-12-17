@@ -230,6 +230,7 @@ export default defineConfig({
             { text: 'Internal Audit & OpsAudit', link: '/user-guides/workbenches/ops-audit' },
             { text: 'Human Resources & ESS', link: '/user-guides/workbenches/hr' },
             { text: 'Operational Cockpit & Dashboards', link: '/user-guides/workbenches/cockpit' },
+            { text: 'Staff Attendance', link: '/user-guides/workbenches/attendance', },
           ]
         },
         {
@@ -340,6 +341,7 @@ export default defineConfig({
             },
             { text: 'OpsAudit Verification API', link: '/developer/workbenches/ops-audit' },
             { text: 'Mortuary Records API', link: '/developer/workbenches/mortuary' },
+            { text: 'Attendance API', link: '/developer/workbenches/attendance', },
             { text: 'HRMS & Locum Passes API', link: '/developer/workbenches/hr' },
             { text: 'Cockpit & Telemetry API', link: '/developer/workbenches/cockpit' },
           ]
@@ -387,6 +389,8 @@ export default defineConfig({
           text: 'Release Milestones',
           items: [
             { text: 'Release History Index', link: '/releases/index' },
+            { text: 'v2.6.0.78 (Biometric ESS, ZK9500 & Multi-Arch Release CI)', link: '/releases/v2.6.0.78' },
+            { text: 'v2.6.0.77 (Staff Attendance Clocking Module)', link: '/releases/v2.6.0.77' },
             { text: 'v2.6.0.75 (Store, Accounts & Payroll Playbook)', link: '/releases/v2.6.0.75' },
             { text: 'v2.6.0.74 (Staff App Reports, Print & Export, Demo Mode)', link: '/releases/v2.6.0.74' },
             { text: 'v2.6.0.73 (Finance Modules, Store Masters & Return Accounting)', link: '/releases/v2.6.0.73' },

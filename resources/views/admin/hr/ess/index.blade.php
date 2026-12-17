@@ -127,6 +127,11 @@
                     </h6>
                 </div>
                 <div class="card-body">
+                    @can('ess.attendance.view-own')
+                    <a href="{{ route('hr.ess.my-attendance') }}" class="btn btn-primary btn-block mb-3 py-3" style="border-radius: 8px;">
+                        <i class="mdi mdi-fingerprint mr-2"></i>My Attendance (Clock In / Out)
+                    </a>
+                    @endcan
                     <a href="{{ route('hr.ess.my-leave') }}" class="btn btn-outline-primary btn-block mb-3 py-3" style="border-radius: 8px;">
                         <i class="mdi mdi-calendar-plus mr-2"></i>Request Leave
                     </a>
