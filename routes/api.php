@@ -2,6 +2,7 @@
 
 use App\Http\Controllers\AdmissionModuleController;
 use App\Http\Controllers\AdmissionRequestController;
+use App\Http\Controllers\API\AttendanceApiController;
 use App\Http\Controllers\API\DataEndpoint;
 use App\Http\Controllers\API\MobileAuthController;
 use App\Http\Controllers\API\MobileChatController;
@@ -2051,6 +2052,12 @@ Route::prefix('mobile/hr/ess')->middleware(['auth:sanctum', 'native.workspace:st
     Route::post('my-leave/request', [\App\Http\Controllers\HR\EssController::class, 'storeLeaveRequest'])->middleware('permission:ess.access');
     Route::post('my-leave/{leaveRequest}/cancel', [\App\Http\Controllers\HR\EssController::class, 'cancelLeaveRequest'])->whereNumber('leaveRequest')->middleware('permission:ess.access');
     Route::get('my-payslips', [\App\Http\Controllers\HR\EssController::class, 'myPayslips'])->middleware('permission:ess.access')->middleware('permission:ess.view-payslips');
+    Route::get('my-attendance', [\App\Http\Controllers\HR\EssAttendanceController::class, 'index'])->middleware('permission:ess.attendance.view-own');
+    Route::get('my-attendance/data', [\App\Http\Controllers\HR\EssAttendanceController::class, 'data'])->middleware('permission:ess.attendance.view-own');
+    Route::get('my-attendance/today', [\App\Http\Controllers\HR\EssAttendanceController::class, 'today'])->middleware('permission:ess.attendance.view-own');
+    Route::post('my-attendance/clock-in', [\App\Http\Controllers\HR\EssAttendanceController::class, 'clockIn'])->middleware('permission:ess.attendance.view-own');
+    Route::post('my-attendance/clock-out', [\App\Http\Controllers\HR\EssAttendanceController::class, 'clockOut'])->middleware('permission:ess.attendance.view-own');
+    Route::post('my-attendance/correction', [\App\Http\Controllers\HR\EssAttendanceController::class, 'requestCorrection'])->middleware('permission:ess.attendance.request-correction');
     Route::get('my-payslips/{payrollItem}/download', [\App\Http\Controllers\HR\EssController::class, 'downloadPayslip'])->whereNumber('payrollItem')->middleware('permission:ess.access')->middleware('permission:ess.view-payslips');
     Route::get('my-payslips/{payrollItem}/print', [\App\Http\Controllers\HR\EssController::class, 'printPayslip'])->whereNumber('payrollItem')->middleware('permission:ess.access')->middleware('permission:ess.view-payslips')->middleware('native.document');
     Route::get('my-profile', [\App\Http\Controllers\HR\EssController::class, 'myProfile'])->middleware('permission:ess.access');
@@ -2165,6 +2172,31 @@ Route::prefix('mobile/hr')->middleware(['auth:sanctum', 'native.workspace:hr', '
     Route::delete('qualifications/{qualification}', [\App\Http\Controllers\HR\StaffQualificationController::class, 'destroy'])->whereNumber('qualification')->middleware('permission:hr-qualifications.view');
     Route::post('qualifications/{qualification}/verify', [\App\Http\Controllers\HR\StaffQualificationController::class, 'verify'])->whereNumber('qualification')->middleware('permission:hr-qualifications.view')->middleware('permission:hr-qualifications.verify');
     Route::get('reports', [\App\Http\Controllers\HR\HrWorkbenchController::class, 'reports'])->middleware('permission:hr-workbench.access');
+
+    // Attendance workbench (native HR screens call the same controller methods as the web)
+    Route::middleware('permission:attendance.workbench.access|attendance.view-all')->group(function () {
+        Route::get('attendance/overview', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'overviewData']);
+        Route::get('attendance/exceptions', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'exceptionsData']);
+        Route::get('attendance/staff/{staff}/events', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'staffEvents'])->whereNumber('staff');
+        Route::get('attendance/payroll-summary', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'payrollSummary'])->middleware('permission:attendance.payroll-summary.view');
+    });
+    Route::middleware('permission:attendance.view-all')->group(function () {
+        Route::get('attendance/staff-monthly/data', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'staffMonthlyData']);
+        Route::get('attendance/staff-monthly/export', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'staffMonthlyExport']);
+    });
+    Route::get('attendance/policy', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'policyData'])->middleware('permission:attendance.policy.manage|attendance.workbench.access');
+    Route::put('attendance/policy', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'updatePolicy'])->middleware('permission:attendance.policy.manage');
+    Route::middleware('permission:attendance.terminal.manage')->group(function () {
+        Route::get('attendance/terminals', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'terminalsData']);
+        Route::post('attendance/terminals', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'registerTerminal']);
+        Route::post('attendance/terminals/{terminal}/reissue', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'reissueTerminal'])->whereNumber('terminal');
+        Route::post('attendance/terminals/{terminal}/revoke', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'revokeTerminal'])->whereNumber('terminal');
+    });
+    Route::middleware('permission:attendance.adjust')->group(function () {
+        Route::post('attendance/adjustments', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'adjust']);
+        Route::get('attendance/corrections', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'correctionsData']);
+        Route::post('attendance/corrections/{correction}/review', [\App\Http\Controllers\HR\AttendanceWorkbenchController::class, 'reviewCorrection'])->whereNumber('correction');
+    });
     Route::get('salary-profiles', [\App\Http\Controllers\HR\SalaryProfileController::class, 'index'])->middleware('permission:salary-profile.view');
     Route::post('salary-profiles', [\App\Http\Controllers\HR\SalaryProfileController::class, 'store'])->middleware('permission:salary-profile.create');
     Route::get('salary-profiles/create', [\App\Http\Controllers\HR\SalaryProfileController::class, 'create'])->middleware('permission:salary-profile.create');
@@ -2287,4 +2319,59 @@ Route::prefix('mobile/admin/hospital-config')->middleware(['auth:sanctum', 'nati
     Route::post('sdk-clients/{id}/rotate', [$hc, 'rotateSdkClientSecret'])->whereNumber('id');
     Route::delete('sdk-clients/{id}', [$hc, 'deleteSdkClient'])->whereNumber('id');
     Route::post('sdk-tokens/{jti}/revoke', [$hc, 'revokeSdkToken']);
+});
+
+/*
+|--------------------------------------------------------------------------
+| Attendance Clocking Module API
+|--------------------------------------------------------------------------
+| Terminal app: public bootstrap + bearer-token punches and fingerprint verification.
+| ESS and HR workbench: Sanctum-authenticated endpoints.
+| See docs_archive/ATTENDANCE_CLOCKING_MODULE_PLAN.md §5.
+*/
+Route::prefix('attendance')->name('api.attendance.')->group(function () {
+    $attendanceApi = AttendanceApiController::class;
+
+    Route::middleware('throttle:60,1')->group(function () use ($attendanceApi) {
+        Route::get('instance-info', [$attendanceApi, 'instanceInfo'])->name('instance-info');
+        Route::post('terminal/verify', [$attendanceApi, 'verifyTerminal'])->name('terminal.verify');
+    });
+
+    Route::middleware(['attendance.terminal', 'throttle:120,1'])->group(function () use ($attendanceApi) {
+        Route::post('clock-in', [$attendanceApi, 'clockIn'])->name('clock-in');
+        Route::post('clock-out', [$attendanceApi, 'clockOut'])->name('clock-out');
+        Route::get('staff/lookup', [$attendanceApi, 'staffLookup'])->name('staff.lookup');
+        Route::post('fingerprint/verify', [$attendanceApi, 'verifyFingerprint'])->name('fingerprint.verify');
+    });
+
+    Route::middleware('auth:sanctum')->group(function () use ($attendanceApi) {
+        Route::middleware('permission:ess.attendance.view-own')->group(function () use ($attendanceApi) {
+            Route::get('me/today', [$attendanceApi, 'meToday'])->name('me.today');
+            Route::get('me/history', [$attendanceApi, 'meHistory'])->name('me.history');
+        });
+
+        Route::middleware('permission:attendance.workbench.access|attendance.view-all')->group(function () use ($attendanceApi) {
+            Route::get('workbench/today-overview', [$attendanceApi, 'workbenchTodayOverview'])->name('workbench.today-overview');
+            Route::get('workbench/exceptions', [$attendanceApi, 'workbenchExceptions'])->name('workbench.exceptions');
+        });
+        Route::get('workbench/staff-list', [$attendanceApi, 'workbenchStaffList'])
+            ->middleware('permission:attendance.view-all')
+            ->name('workbench.staff-list');
+
+        Route::post('adjustments', [$attendanceApi, 'adjust'])
+            ->middleware('permission:attendance.adjust')
+            ->name('adjustments.store');
+        Route::post('corrections/{correction}/review', [$attendanceApi, 'correctionReview'])
+            ->whereNumber('correction')
+            ->middleware('permission:attendance.adjust')
+            ->name('corrections.review');
+
+        Route::get('payroll/monthly-summary', [$attendanceApi, 'payrollMonthlySummary'])
+            ->middleware('permission:attendance.payroll-summary.view')
+            ->name('payroll.monthly-summary');
+
+        Route::post('fingerprint/enroll', [$attendanceApi, 'enrollFingerprint'])
+            ->middleware('permission:attendance.fingerprint.enroll')
+            ->name('fingerprint.enroll');
+    });
 });

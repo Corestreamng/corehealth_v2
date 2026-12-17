@@ -43,6 +43,7 @@
         }
     </style>
     <link rel="stylesheet" href="{{ asset('css/modern-forms.css') }}">
+    <link rel="stylesheet" href="{{ versioned_asset('css/attendance.css') }}">
 @endsection
 
 @section('content')
@@ -219,6 +220,11 @@
                 <li class="nav-item">
                     <a class="nav-link" id="leave-disc-tab" data-bs-toggle="tab" href="#leave-disc" role="tab">
                         <i class="mdi mdi-calendar-account mr-1"></i> Leave & Disciplinary
+                    </a>
+                </li>
+                <li class="nav-item">
+                    <a class="nav-link" id="biometrics-tab" data-bs-toggle="tab" href="#biometrics" role="tab">
+                        <i class="mdi mdi-fingerprint mr-1"></i> Biometrics
                     </a>
                 </li>
             </ul>
@@ -718,8 +724,101 @@
                     </div>
                 </div>
 
+                {{-- ========== BIOMETRICS TAB ========== --}}
+                <div class="tab-pane fade" id="biometrics" role="tabpanel">
+                    <div class="row g-3">
+                        <div class="col-lg-7">
+                            <div class="bio-section-title"><i class="mdi mdi-fingerprint mr-1"></i> Fingerprint enrollment</div>
+                            @if($fingerprintTemplate)
+                                <div class="alert alert-success d-flex align-items-start gap-2">
+                                    <i class="mdi mdi-check-decagram fs-4"></i>
+                                    <div>
+                                        <strong>Fingerprint enrolled</strong><br>
+                                        <small>Enrolled {{ $fingerprintTemplate->enrolled_at?->format('d M Y H:i') ?? '—' }}
+                                            @if($fingerprintTemplate->enrolledBy)
+                                                by {{ trim(($fingerprintTemplate->enrolledBy->surname ?? '') . ' ' . ($fingerprintTemplate->enrolledBy->firstname ?? '')) }}
+                                            @endif
+                                            · SDK {{ $fingerprintTemplate->sdk_version ?: '—' }}
+                                        </small>
+                                    </div>
+                                </div>
+                                <p class="text-muted small">Only the encrypted template is stored on the server. Staff verify at the terminal by sending a fresh scan to the server for matching.</p>
+                                @can('attendance.fingerprint.enroll')
+                                <button type="button" class="btn btn-outline-danger btn-sm" id="staff-biometrics-remove">
+                                    <i class="mdi mdi-delete-outline mr-1"></i>Remove fingerprint
+                                </button>
+                                @endcan
+                            @else
+                                <div class="alert alert-warning">
+                                    <i class="mdi mdi-fingerprint-off mr-1"></i> No fingerprint enrolled for this staff member.
+                                </div>
+                                <p class="text-muted small">Enrollment is done once by HR from this tab using a ZKTeco fingerprint scanner. Staff can still clock in with their employee ID and PIN fallback until enrolled.</p>
+                                @can('attendance.fingerprint.enroll')
+                                <button type="button" class="btn btn-primary btn-sm" id="staff-biometrics-enroll">
+                                    <i class="mdi mdi-fingerprint mr-1"></i>Enroll fingerprint
+                                </button>
+                                @endcan
+                            @endif
+                        </div>
+                        <div class="col-lg-5">
+                            <div class="att-card">
+                                <div class="att-card-label">Biometric verification</div>
+                                <p class="small text-muted mb-2">Templates are encrypted at rest with Laravel Crypt and never returned to terminals.</p>
+                                <div class="d-flex justify-content-between py-1"><span>Stored template</span><strong>{{ $fingerprintTemplate ? 'Encrypted' : 'None' }}</strong></div>
+                                <div class="d-flex justify-content-between py-1"><span>Matching</span><strong>Server-side ZKTeco SDK</strong></div>
+                                <div class="d-flex justify-content-between py-1"><span>Fallback</span><strong>Employee ID / PIN</strong></div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
             </div>
         </div>
     </div>
 </div>
+
+@can('attendance.fingerprint.enroll')
+<div class="modal fade" id="staff-biometric-modal" tabindex="-1" aria-hidden="true">
+    <div class="modal-dialog modal-dialog-centered">
+        <div class="modal-content">
+            <div class="modal-header">
+                <h5 class="modal-title"><i class="mdi mdi-fingerprint mr-1"></i>Enroll fingerprint</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
+            </div>
+            <form id="staff-biometric-form">
+                <div class="modal-body">
+                    <p class="text-muted small">Capture the staff member's fingerprint with the ZKTeco enrollment scanner, then submit the captured template here. The template is transmitted over HTTPS and encrypted before storage.</p>
+                    <div class="mb-3">
+                        <label class="form-label fw-semibold" for="staff-biometric-template">Fingerprint template data <span class="text-danger">*</span></label>
+                        <textarea class="form-control font-monospace" id="staff-biometric-template" name="template" rows="5" required placeholder="ZKTeco SDK template (base64)"></textarea>
+                    </div>
+                    <div class="mb-0">
+                        <label class="form-label fw-semibold" for="staff-biometric-sdk">SDK version</label>
+                        <input type="text" class="form-control" id="staff-biometric-sdk" name="sdk_version" value="{{ config('attendance.fingerprint.sdk_version', '9.2') }}" maxlength="20">
+                    </div>
+                    <div id="staff-biometric-message" class="alert d-none mt-3 mb-0" role="alert"></div>
+                </div>
+                <div class="modal-footer">
+                    <button type="button" class="btn btn-light" data-bs-dismiss="modal">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Enroll fingerprint</button>
+                </div>
+            </form>
+        </div>
+    </div>
+</div>
+@endcan
+@endsection
+
+
+@section('scripts')
+@can('attendance.fingerprint.enroll')
+<script>
+    window.STAFF_BIOMETRICS_CONFIG = {
+        staffId: {{ $staff->id }},
+        enrollUrl: @json(route('hr.attendance.biometrics.enroll', ['staff' => $staff->id])),
+        removeUrl: @json(route('hr.attendance.biometrics.remove', ['staff' => $staff->id]))
+    };
+</script>
+<script src="{{ versioned_asset('js/staff-biometrics.js') }}"></script>
+@endcan
 @endsection

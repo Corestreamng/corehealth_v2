@@ -230,6 +230,7 @@ export default defineConfig({
             { text: 'Internal Audit & OpsAudit', link: '/user-guides/workbenches/ops-audit' },
             { text: 'Human Resources & ESS', link: '/user-guides/workbenches/hr' },
             { text: 'Operational Cockpit & Dashboards', link: '/user-guides/workbenches/cockpit' },
+            { text: 'Staff Attendance', link: '/user-guides/workbenches/attendance', },
           ]
         },
         {
@@ -340,6 +341,7 @@ export default defineConfig({
             },
             { text: 'OpsAudit Verification API', link: '/developer/workbenches/ops-audit' },
             { text: 'Mortuary Records API', link: '/developer/workbenches/mortuary' },
+            { text: 'Attendance API', link: '/developer/workbenches/attendance', },
             { text: 'HRMS & Locum Passes API', link: '/developer/workbenches/hr' },
             { text: 'Cockpit & Telemetry API', link: '/developer/workbenches/cockpit' },
           ]

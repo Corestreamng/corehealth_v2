@@ -121,6 +121,54 @@
     </div>
 </li>
 @endcanany
+@canany(['attendance.workbench.access', 'attendance.view-all', 'attendance.policy.manage', 'attendance.terminal.manage', 'attendance.adjust'])
+<li class="nav-item {{ request()->routeIs('hr.attendance.*') ? 'active' : '' }}">
+    <a class="nav-link" data-toggle="collapse" data-bs-toggle="collapse" href="javascript:void(0);" data-target="#sidebar-hr-attendance" data-bs-target="#sidebar-hr-attendance" aria-expanded="{{ request()->routeIs('hr.attendance.*') ? 'true' : 'false' }}" aria-controls="sidebar-hr-attendance" id="sidebar-hr-attendance-toggle">
+        <i class="mdi mdi-fingerprint menu-icon"></i>
+        <span class="menu-title">Attendance</span>
+        <i class="mdi mdi-chevron-right menu-arrow"></i>
+    </a>
+    <div class="collapse {{ request()->routeIs('hr.attendance.*') ? 'show' : '' }}" id="sidebar-hr-attendance">
+        <ul class="nav flex-column sub-menu">
+            @canany(['attendance.workbench.access', 'attendance.view-all'])
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('hr.attendance.index') ? 'active' : '' }}" href="{{ route('hr.attendance.index') }}" id="sidebar-hr-attendance-dashboard">
+                    Dashboard
+                </a>
+            </li>
+            @endcanany
+            @can('attendance.view-all')
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('hr.attendance.staff-monthly.*') ? 'active' : '' }}" href="{{ route('hr.attendance.staff-monthly') }}" id="sidebar-hr-attendance-monthly">
+                    Staff Monthly
+                </a>
+            </li>
+            @endcan
+            @canany(['attendance.policy.manage', 'attendance.workbench.access'])
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('hr.attendance.policies.*') ? 'active' : '' }}" href="{{ route('hr.attendance.policies') }}" id="sidebar-hr-attendance-policies">
+                    Policies
+                </a>
+            </li>
+            @endcanany
+            @can('attendance.terminal.manage')
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('hr.attendance.terminals.*') ? 'active' : '' }}" href="{{ route('hr.attendance.terminals') }}" id="sidebar-hr-attendance-terminals">
+                    Terminals
+                </a>
+            </li>
+            @endcan
+            @can('attendance.adjust')
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('hr.attendance.corrections.*') ? 'active' : '' }}" href="{{ route('hr.attendance.corrections') }}" id="sidebar-hr-attendance-corrections">
+                    Corrections
+                </a>
+            </li>
+            @endcan
+        </ul>
+    </div>
+</li>
+@endcanany
 @can('hr-staff-registry.view')
 <li class="nav-item {{ request()->routeIs('hr.staff-registry.*') ? 'active' : '' }}">
     <a class="nav-link {{ request()->routeIs('hr.staff-registry.*') ? 'active' : '' }}" href="{{ route('hr.staff-registry.index') }}" id="sidebar-hr-staff-registry">

@@ -21,6 +21,7 @@ class DatabaseSeeder extends Seeder
 
             // Permissions & Roles
             HrPermissionsSeeder::class,
+            AttendancePermissionsSeeder::class,
             AccountingPermissionSeeder::class,
             InventoryPermissionsSeeder::class,
             HmoExecutiveRoleSeeder::class,

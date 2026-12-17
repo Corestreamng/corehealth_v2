@@ -76,6 +76,16 @@
                     <span>{{ __('sidebar.my_disciplinary') }}</span>
                 </a>
             </li>
+            @can('ess.attendance.view-own')
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('hr.ess.my-attendance.*') ? 'active' : '' }}"
+                   href="{{ route('hr.ess.my-attendance') }}"
+                   id="sidebar-ess-my-attendance">
+                    <i class="mdi mdi-fingerprint mr-2"></i>
+                    <span>My Attendance</span>
+                </a>
+            </li>
+            @endcan
             <li class="ch-sidebar-sub-divider"></li>
             @endif
 

@@ -86,5 +86,6 @@ class Kernel extends HttpKernel
         'interop.auth' => \App\Interoperability\Http\Middleware\AuthenticateInterop::class,
         'interop.ndpa' => \App\Interoperability\Http\Middleware\CheckNdpaConsent::class,
         'interop.sdk' => \App\Interoperability\Http\Middleware\AuthenticateSdkToken::class,
+        'attendance.terminal' => \App\Http\Middleware\AuthenticateAttendanceTerminal::class,
     ];
 }

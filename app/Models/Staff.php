@@ -377,6 +377,50 @@ class Staff extends Model implements Auditable
     }
 
     // ====================
+    // ATTENDANCE RELATIONSHIPS
+    // ====================
+
+    /**
+     * Get attendance punch events for this staff
+     */
+    public function attendanceEvents()
+    {
+        return $this->hasMany(\App\Models\Attendance\AttendanceEvent::class);
+    }
+
+    /**
+     * Get daily attendance summaries for this staff
+     */
+    public function attendanceDailySummaries()
+    {
+        return $this->hasMany(\App\Models\Attendance\AttendanceDailySummary::class);
+    }
+
+    /**
+     * Get attendance adjustment audit records for this staff
+     */
+    public function attendanceAdjustments()
+    {
+        return $this->hasMany(\App\Models\Attendance\AttendanceAdjustment::class);
+    }
+
+    /**
+     * Get ESS attendance correction requests for this staff
+     */
+    public function attendanceCorrections()
+    {
+        return $this->hasMany(\App\Models\Attendance\AttendanceCorrection::class);
+    }
+
+    /**
+     * Get this staff's fingerprint template
+     */
+    public function fingerprintTemplate()
+    {
+        return $this->hasOne(\App\Models\Attendance\StaffFingerprintTemplate::class);
+    }
+
+    // ====================
     // ENHANCED HR RELATIONSHIPS
     // ====================
 

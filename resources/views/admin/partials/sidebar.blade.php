@@ -63,6 +63,9 @@
             {{-- Human Resources --}}
             @include('admin.partials.sidebar._nav-hr')
 
+            {{-- Attendance Terminal --}}
+            @include('admin.partials.sidebar._nav-attendance')
+
             {{-- Internal Audit --}}
             @include('admin.partials.sidebar._nav-audit')
 
