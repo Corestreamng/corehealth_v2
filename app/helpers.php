@@ -267,13 +267,23 @@ if (!function_exists('appsettings')) {
 
     function appsettings($key = null, $default = null, $forceRefresh = false)
     {
+        // Internal reset sentinel used by forgetAppSettingsCache() to drop static cache without querying DB.
+        static $app = null;
+
+        if ($default === '__FORGET_ONLY__') {
+            $app = null;
+            if (function_exists('app') && app()->bound('cache')) {
+                Cache::forget('app_settings');
+            }
+
+            return null;
+        }
+
         // Backward compatibility: if 2nd parameter is boolean, treat as $forceRefresh
         if (is_bool($default)) {
             $forceRefresh = $default;
             $default = null;
         }
-
-        static $app = null;
 
         if ($forceRefresh) {
             $app = null;
@@ -361,6 +371,13 @@ if (!function_exists('clearAppSettingsCache')) {
     function clearAppSettingsCache()
     {
         appsettings(null, true);
+    }
+}
+
+if (!function_exists('forgetAppSettingsCache')) {
+    function forgetAppSettingsCache()
+    {
+        appsettings(null, '__FORGET_ONLY__');
     }
 }
 

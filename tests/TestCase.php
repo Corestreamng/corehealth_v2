@@ -9,4 +9,22 @@ abstract class TestCase extends BaseTestCase
 {
     use CreatesApplication;
     use DatabaseTransactions;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        if (function_exists('forgetAppSettingsCache')) {
+            forgetAppSettingsCache();
+        }
+    }
+
+    protected function tearDown(): void
+    {
+        if (function_exists('forgetAppSettingsCache')) {
+            forgetAppSettingsCache();
+        }
+
+        parent::tearDown();
+    }
 }
