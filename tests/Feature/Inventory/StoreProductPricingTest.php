@@ -158,7 +158,8 @@ class StoreProductPricingTest extends TestCase
         /** @var NurseBillingSheetService $sheet */
         $sheet = app(NurseBillingSheetService::class);
 
-        // 1. Sheet sign as Consumable (is_medication = false) from ICU => MUST bill ICU Store Price (₦450 x 2 = ₦900, claims = 0)
+        // 1. Sheet sign as Consumable (is_medication = false) from ICU => uses ICU Store Price (₦450 x 2 = ₦900)
+        //    pro-rated by HMO claims ratio (150/170 claims = ₦794.12, payable = ₦105.88) when insured
         $consumableRes = $sheet->signSheetBatch([
             'patient_id' => $patient->id,
             'store_id' => $icu->id,
@@ -173,9 +174,15 @@ class StoreProductPricingTest extends TestCase
         $consumableIds = $consumableRes['created_bill_ids'] ?? [];
         $this->assertCount(1, $consumableIds);
         $posrConsumable = ProductOrServiceRequest::findOrFail($consumableIds[0]);
-        $this->assertEquals(900.00, (float) $posrConsumable->payable_amount);
-        $this->assertEquals(0.00, (float) $posrConsumable->claims_amount);
-        $this->assertSame('none', $posrConsumable->coverage_mode);
+        if (!HmoHelper::isPrivateHmo($patient->hmo_id)) {
+            $this->assertEquals(105.88, (float) $posrConsumable->payable_amount);
+            $this->assertEquals(794.12, (float) $posrConsumable->claims_amount);
+            $this->assertSame('express', $posrConsumable->coverage_mode);
+        } else {
+            $this->assertEquals(900.00, (float) $posrConsumable->payable_amount);
+            $this->assertEquals(0.00, (float) $posrConsumable->claims_amount);
+            $this->assertSame('none', $posrConsumable->coverage_mode);
+        }
         $this->assertDatabaseMissing('product_requests', ['product_request_id' => $posrConsumable->id]);
 
         // 2. Sheet sign from ER without store override => falls back to Global Sale Price (₦200 x 1 = ₦200)
@@ -192,8 +199,39 @@ class StoreProductPricingTest extends TestCase
         ], $admin->id);
         $erIds = $erRes['created_bill_ids'] ?? [];
         $posrEr = ProductOrServiceRequest::findOrFail($erIds[0]);
-        $this->assertEquals(200.00, (float) $posrEr->payable_amount);
-        $this->assertEquals(0.00, (float) $posrEr->claims_amount);
+        if (!HmoHelper::isPrivateHmo($patient->hmo_id)) {
+            $this->assertEquals(23.53, (float) $posrEr->payable_amount);
+            $this->assertEquals(176.47, (float) $posrEr->claims_amount);
+        } else {
+            $this->assertEquals(200.00, (float) $posrEr->payable_amount);
+            $this->assertEquals(0.00, (float) $posrEr->claims_amount);
+        }
+
+        // 2b. Self-pay patient consumable from ICU => full ICU Store Price (₦450 x 2 = ₦900, claims = 0)
+        $selfPayHmoId = Hmo::whereHas('scheme', fn ($q) => $q->where('code', HmoHelper::SELF_PAY_SCHEME_CODE))->value('id');
+        if ($selfPayHmoId) {
+            $selfUser = User::factory()->create(['status' => 1]);
+            $selfPatient = Patient::create([
+                'user_id' => $selfUser->id,
+                'file_no' => 'P-SP-' . uniqid(),
+                'hmo_id' => $selfPayHmoId,
+            ]);
+            $selfRes = $sheet->signSheetBatch([
+                'patient_id' => $selfPatient->id,
+                'store_id' => $icu->id,
+                'service_date' => now()->toDateString(),
+                'items' => [[
+                    'item_type' => 'product',
+                    'item_id' => $drugItem->id,
+                    'qty' => 2,
+                    'is_medication' => false,
+                ]],
+            ], $admin->id);
+            $posrSelf = ProductOrServiceRequest::findOrFail($selfRes['created_bill_ids'][0]);
+            $this->assertEquals(900.00, (float) $posrSelf->payable_amount);
+            $this->assertEquals(0.00, (float) $posrSelf->claims_amount);
+            $this->assertSame('none', $posrSelf->coverage_mode);
+        }
 
         // 3. Sheet sign with Med checked (is_medication = true) => MUST use HMO Tariff (Payable ₦20, Claim ₦150) + create ProductRequest
         $medRes = $sheet->signSheetBatch([

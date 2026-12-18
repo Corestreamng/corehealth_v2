@@ -126,12 +126,17 @@ class PdfRenderer
         $browser = null;
 
         try {
+            $noSandbox = (bool) config('print.no_sandbox');
+            $flags = ['--host-resolver-rules=MAP * ~NOTFOUND', '--disable-gpu', '--disable-dev-shm-usage'];
+            if ($noSandbox) {
+                $flags[] = '--disable-setuid-sandbox';
+            }
             $browser = (new BrowserFactory($binary))->createBrowser([
                 'headless' => true,
-                'noSandbox' => (bool) config('print.no_sandbox'),
+                'noSandbox' => $noSandbox,
                 'startupTimeout' => 20,
                 // Every name resolves to nothing: a page can never reach out while it is being printed
-                'customFlags' => ['--host-resolver-rules=MAP * ~NOTFOUND', '--disable-gpu', '--disable-dev-shm-usage'],
+                'customFlags' => $flags,
             ]);
             $page = $browser->createPage();
             $page->setHtml($html, $timeout);

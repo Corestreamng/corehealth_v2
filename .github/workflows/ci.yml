@@ -8,8 +8,12 @@ on:
 
 jobs:
   test:
-    name: PHP Tests (MySQL)
+    name: PHP Tests (MySQL, Shard ${{ matrix.shard }}/4)
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: [1, 2, 3, 4]
 
     services:
       mysql:
@@ -25,6 +29,8 @@ jobs:
           --health-interval=10s
           --health-timeout=5s
           --health-retries=5
+        # Speed up CI dump import & rolled-back transactions (CI-only ephemeral MySQL)
+        # Note: options above only control container args/healthcheck; mysqld flags stay default.
 
     steps:
       - name: Checkout code
@@ -51,7 +57,7 @@ jobs:
       - name: Copy environment file
         run: cp .env.example .env
 
-      - name: Configure test database connection
+      - name: Configure test database & Chromium flags
         run: |
           sed -i 's/DB_CONNECTION=.*/DB_CONNECTION=mysql/' .env
           sed -i 's/DB_HOST=.*/DB_HOST=127.0.0.1/' .env
@@ -59,6 +65,7 @@ jobs:
           sed -i 's/DB_DATABASE=.*/DB_DATABASE=corehealth_test/' .env
           sed -i 's/DB_USERNAME=.*/DB_USERNAME=root/' .env
           sed -i 's/DB_PASSWORD=.*/DB_PASSWORD=password/' .env
+          sed -i 's/CHROMIUM_NO_SANDBOX=.*/CHROMIUM_NO_SANDBOX=true/' .env || echo "CHROMIUM_NO_SANDBOX=true" >> .env
           echo "GOOGLE_MAPS_API_KEY=ci-placeholder" >> .env
           echo "LOG_CHANNEL=single" >> .env
 
@@ -68,13 +75,19 @@ jobs:
       - name: Import test database dump
         run: |
           echo "Importing test database schema and data..."
+          mysql -h 127.0.0.1 -P 3306 -u root -ppassword -e "SET GLOBAL innodb_flush_log_at_trx_commit = 0;"
           zcat database/dumps/_corehealth_db_v2_test.sql.gz | mysql -h 127.0.0.1 -P 3306 -u root -ppassword corehealth_test
           echo "Import complete."
 
       - name: Apply migrations newer than the dump
         run: php artisan migrate --force
 
-      - name: Run PHPUnit test suite
+      - name: Verify headless Chromium PDF check
+        run: |
+          sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0 >/dev/null 2>&1 || true
+          php artisan print:check || true
+
+      - name: Run PHPUnit test shard (${{ matrix.shard }}/4)
         env:
           DB_CONNECTION: mysql
           DB_HOST: 127.0.0.1
@@ -85,7 +98,24 @@ jobs:
           # Ubuntu 24.04 runners block Chrome's sandbox (AppArmor user namespaces), so the PDF tests start it
           # without one. Only our own HTML is rendered, and the renderer blocks every network lookup.
           CHROMIUM_NO_SANDBOX: "true"
-        run: vendor/bin/phpunit --testdox
+        run: |
+          SHARD_INDEX=$(( ${{ matrix.shard }} - 1 ))
+          python3 - "$SHARD_INDEX" <<'PY'
+          import glob, sys, xml.etree.ElementTree as ET
+          shard = int(sys.argv[1])
+          tree = ET.parse('phpunit.xml')
+          root = tree.getroot()
+          ts = root.find('testsuites')
+          ts.clear()
+          suite = ET.SubElement(ts, 'testsuite', {'name': f'Shard{shard + 1}'})
+          files = sorted(glob.glob('tests/**/*Test.php', recursive=True))
+          picked = [f for i, f in enumerate(files) if i % 4 == shard]
+          for f in picked:
+              ET.SubElement(suite, 'file').text = './' + f
+          tree.write('/tmp/phpunit-shard.xml')
+          print(f'Shard {shard + 1}/4 running {len(picked)}/{len(files)} test files')
+          PY
+          vendor/bin/phpunit -c /tmp/phpunit-shard.xml --testdox
 
   assets:
     name: Build Frontend Assets

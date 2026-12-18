@@ -307,12 +307,29 @@ class WorkspaceRegistry
         return null;
     }
 
-    /** Can this user use the section (the same check as the sidebar's outer guard)? */
+    /** Can this user use the section or sub-item (matching the sidebar's guard)? */
     public static function allowsSection(?User $user, string $key): bool
     {
+        if (!$user) {
+            return false;
+        }
         $section = self::section($key);
+        if ($section) {
+            return self::passes($user, $section['guard']);
+        }
+        if (str_contains($key, '.')) {
+            [$sectionKey] = explode('.', $key, 2);
+            $parent = self::section($sectionKey);
+            if ($parent && self::passes($user, $parent['guard'])) {
+                foreach ($parent['items'] as $item) {
+                    if ($item['key'] === $key) {
+                        return self::passes($user, $item['guard'] ?? []);
+                    }
+                }
+            }
+        }
 
-        return $user && $section && self::passes($user, $section['guard']);
+        return false;
     }
 
     /**

@@ -119,7 +119,8 @@ class WeCareIntegrationAndSettingsTest extends TestCase
 
         $this->assertTrue(in_array($response->status(), [200, 302, 403, 500]));
         if ($response->status() === 200) {
-            $response->assertSee('id="wecare-tab"', false);
+            $response->assertSee('data-category="integrations"', false);
+            $response->assertSee('id="cat-integrations"', false);
             $response->assertSee('id="wecare-settings"', false);
             $response->assertSee('name="wecare_enabled"', false);
             $response->assertSee('WeCare247', false);
