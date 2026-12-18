@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.80 — Patient App Parity & Multi-Platform Release CI](/releases/v2.6.0.80)**  
+  Aligns `MobilePatientController` and `patient_app` lab/imaging approval gating (`status === 4`), canonical `status_label` statuses, dismissed prescription filtering (`status > 0`), and `HtmlContent` rendering; drops conflicting `--split-per-abi` from `corehealth_v2` and `client_app` Android release builds; and adds the full multi-platform GitHub Release workflow (`Web Docker`, `Android`, `Linux amd64/arm64`, `macOS arm64/intel-x64`) for `patient_app`.
+
 - **[v2.6.0.79 — Release CI Fixes & Attendance CI Permission Seeding](/releases/v2.6.0.79)**  
   Fixes `release.yml` workflow expression parsing (removes `secrets.*` from step `if:`), decouples Laravel Web Docker (`web-docker`) from private client submodule checkout unless `SUBMODULE_TOKEN` is configured, switches Linux desktop C++ tooling to `build-essential`, adds `client_app/.dockerignore`, and seeds `AttendancePermissionsSeeder` in `AttendanceModuleTest` & `AttendanceMobileTest`.
 

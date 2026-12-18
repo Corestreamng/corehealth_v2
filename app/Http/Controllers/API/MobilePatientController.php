@@ -179,38 +179,14 @@ class MobilePatientController extends Controller
                 ->where('status', '>', 0)
                 ->orderBy('created_at', 'DESC')
                 ->get()
-                ->map(fn ($lab) => [
-                    'id' => $lab->id,
-                    'service_name' => $lab->service->service_name ?? 'Unknown',
-                    'status' => (int) $lab->status,
-                    'status_label' => $this->labStatusLabel($lab->status),
-                    'result' => $lab->result,
-                    'result_data' => $lab->result_data,
-                    'result_date' => $lab->result_date,
-                    'note' => $lab->note,
-                    'priority' => $lab->priority,
-                    'attachments' => $lab->attachments ?? [],
-                    'created_at' => $lab->created_at->toIso8601String(),
-                ]);
+                ->map(fn ($lab) => $this->serializeLabRequest($lab));
 
             $imaging = ImagingServiceRequest::with('service')
                 ->where('encounter_id', $encounter->id)
                 ->where('status', '>', 0)
                 ->orderBy('created_at', 'DESC')
                 ->get()
-                ->map(fn ($img) => [
-                    'id' => $img->id,
-                    'service_name' => $img->service->service_name ?? 'Unknown',
-                    'status' => (int) $img->status,
-                    'status_label' => $this->imagingStatusLabel($img->status),
-                    'result' => $img->result,
-                    'result_data' => $img->result_data,
-                    'result_date' => $img->result_date,
-                    'note' => $img->note,
-                    'priority' => $img->priority,
-                    'attachments' => $img->attachments ?? [],
-                    'created_at' => $img->created_at->toIso8601String(),
-                ]);
+                ->map(fn ($img) => $this->serializeImagingRequest($img));
 
             $prescriptions = ProductRequest::with('product')
                 ->where('encounter_id', $encounter->id)
@@ -405,15 +381,7 @@ class MobilePatientController extends Controller
                 ->orderBy('created_at', 'DESC')
                 ->paginate($this->perPage($request));
 
-            $items = $labs->getCollection()->map(fn ($lab) => [
-                'id' => $lab->id,
-                'service_name' => $lab->service->service_name ?? 'Unknown',
-                'status' => (int) $lab->status,
-                'status_label' => $this->labStatusLabel($lab->status),
-                'result' => $lab->result,
-                'result_date' => $lab->result_date,
-                'created_at' => $lab->created_at->toIso8601String(),
-            ]);
+            $items = $labs->getCollection()->map(fn ($lab) => $this->serializeLabRequest($lab));
 
             return response()->json([
                 'status' => true,
@@ -449,15 +417,7 @@ class MobilePatientController extends Controller
                 ->orderBy('created_at', 'DESC')
                 ->paginate($this->perPage($request));
 
-            $items = $imaging->getCollection()->map(fn ($img) => [
-                'id' => $img->id,
-                'service_name' => $img->service->service_name ?? 'Unknown',
-                'status' => (int) $img->status,
-                'status_label' => $this->imagingStatusLabel($img->status),
-                'result' => $img->result,
-                'result_date' => $img->result_date,
-                'created_at' => $img->created_at->toIso8601String(),
-            ]);
+            $items = $imaging->getCollection()->map(fn ($img) => $this->serializeImagingRequest($img));
 
             return response()->json([
                 'status' => true,
@@ -489,6 +449,7 @@ class MobilePatientController extends Controller
 
             $prescriptions = ProductRequest::with('product')
                 ->where('patient_id', $patient->id)
+                ->where('status', '>', 0)
                 ->orderBy('created_at', 'DESC')
                 ->paginate($this->perPage($request));
 
@@ -732,13 +693,56 @@ class MobilePatientController extends Controller
         return Patient::where('user_id', $user->id)->first();
     }
 
+    private function serializeLabRequest(LabServiceRequest $lab): array
+    {
+        $approved = (int) $lab->status === 4;
+
+        return [
+            'id' => $lab->id,
+            'service_name' => $lab->service->service_name ?? 'Unknown',
+            'status' => (int) $lab->status,
+            'status_label' => $this->labStatusLabel($lab->status),
+            'result' => $approved ? $lab->result : null,
+            'result_data' => $approved ? $lab->result_data : null,
+            'result_date' => $approved ? $lab->result_date : null,
+            'note' => $lab->note,
+            'priority' => $lab->priority,
+            'rejection_reason' => (int) $lab->status === 6 ? $lab->rejection_reason : null,
+            'attachments' => $approved ? ($lab->attachments ?? []) : [],
+            'created_at' => $lab->created_at->toIso8601String(),
+        ];
+    }
+
+    private function serializeImagingRequest(ImagingServiceRequest $img): array
+    {
+        $approved = (int) $img->status === 4;
+
+        return [
+            'id' => $img->id,
+            'service_name' => $img->service->service_name ?? 'Unknown',
+            'status' => (int) $img->status,
+            'status_label' => $this->imagingStatusLabel($img->status),
+            'result' => $approved ? $img->result : null,
+            'result_data' => $approved ? $img->result_data : null,
+            'result_date' => $approved ? $img->result_date : null,
+            'note' => $img->note,
+            'priority' => $img->priority,
+            'rejection_reason' => (int) $img->status === 6 ? $img->rejection_reason : null,
+            'attachments' => $approved ? ($img->attachments ?? []) : [],
+            'created_at' => $img->created_at->toIso8601String(),
+        ];
+    }
+
     private function labStatusLabel($status): string
     {
         return match ((int) $status) {
             0 => 'Dismissed',
             1 => 'Requested',
-            2 => 'Billed/Sample',
-            3 => 'Results Ready',
+            2 => 'Billed',
+            3 => 'Sample Taken',
+            4 => 'Results Ready',
+            5 => 'Pending Approval',
+            6 => 'Rejected',
             default => 'Unknown',
         };
     }
@@ -749,7 +753,10 @@ class MobilePatientController extends Controller
             0 => 'Dismissed',
             1 => 'Requested',
             2 => 'Billed',
-            3 => 'Results Ready',
+            3 => 'In Progress',
+            4 => 'Results Ready',
+            5 => 'Pending Approval',
+            6 => 'Rejected',
             default => 'Unknown',
         };
     }
@@ -758,7 +765,7 @@ class MobilePatientController extends Controller
     {
         return match ((int) $status) {
             0 => 'Dismissed',
-            1 => 'Requested',
+            1 => 'Prescribed',
             2 => 'Billed',
             3 => 'Dispensed',
             default => 'Unknown',

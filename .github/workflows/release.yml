@@ -11,6 +11,7 @@ permissions:
   packages: write
 
 env:
+  FLUTTER_VERSION: '3.41.6'
   APP_DIR: native_clients/client_app
 
 jobs:
@@ -129,6 +130,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Build Flutter Web release bundle
@@ -200,6 +202,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           cache: true
 
       - name: Configure optional release keystore
@@ -225,7 +228,6 @@ jobs:
           flutter analyze --no-fatal-infos
           flutter test test/attendance_mobile_test.dart test/design_guard_test.dart
           flutter build apk --release
-          flutter build apk --split-per-abi --release
           flutter build appbundle --release
 
       - name: Stage Android artifacts
@@ -265,14 +267,27 @@ jobs:
       - name: Install Linux desktop & USB SDK build dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libusb-1.0-0-dev
+          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libusb-1.0-0-dev
 
-      - name: Setup Flutter
+      - name: Setup Flutter (amd64)
+        if: matrix.flutter_arch == 'x64'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
-          architecture: ${{ matrix.flutter_arch }}
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          architecture: x64
           cache: true
+
+      - name: Setup Flutter (arm64)
+        if: matrix.flutter_arch == 'arm64'
+        run: |
+          FLUTTER_DIR="${RUNNER_TOOL_CACHE}/flutter-${FLUTTER_VERSION}-arm64"
+          if [ ! -x "${FLUTTER_DIR}/bin/flutter" ]; then
+            rm -rf "${FLUTTER_DIR}"
+            git clone --depth 1 --branch "${FLUTTER_VERSION}" https://github.com/flutter/flutter.git "${FLUTTER_DIR}"
+          fi
+          echo "${FLUTTER_DIR}/bin" >> "$GITHUB_PATH"
+          "${FLUTTER_DIR}/bin/flutter" --version
 
       - name: Build Linux release bundle
         working-directory: ${{ env.APP_DIR }}
@@ -316,6 +331,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
           architecture: ${{ matrix.flutter_arch }}
           cache: true
 
@@ -324,6 +340,7 @@ jobs:
         run: |
           flutter config --enable-macos-desktop
           flutter pub get
+          find "${PUB_CACHE:-$HOME/.pub-cache}" -path "*/speech_to_text-*/darwin/speech_to_text/Package.swift" -exec sed -i '' 's/\.macOS("10\.14")/.macOS("10.15")/g' {} + || true
           flutter build macos --release
           APP_PATH="$(ls -d build/macos/Build/Products/Release/*.app | head -n 1)"
           ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "${GITHUB_WORKSPACE}/corehealth-macos-${{ matrix.arch }}.zip"
@@ -351,6 +368,7 @@ jobs:
       - name: Download all build artifacts
         uses: actions/download-artifact@v4
         with:
+          pattern: corehealth-*
           path: artifacts
 
       - name: Collect release files
