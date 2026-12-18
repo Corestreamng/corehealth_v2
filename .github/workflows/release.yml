@@ -422,24 +422,215 @@ jobs:
           architecture: ${{ matrix.target.flutter_arch }}
           cache: true
 
-      - name: Build macOS release bundle
+      - name: Build macOS release bundle (.dmg)
         working-directory: ${{ matrix.app.dir }}
         run: |
           flutter config --enable-macos-desktop
           flutter pub get
           flutter build macos --release
           APP_PATH="$(ls -d build/macos/Build/Products/Release/*.app | head -n 1)"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "${GITHUB_WORKSPACE}/corehealth-${{ matrix.app.name }}-macos-${{ matrix.target.arch }}.zip"
+          APP_NAME="$(basename "$APP_PATH")"
+          STAGE_DIR="/tmp/dmg-stage-${{ matrix.app.name }}-${{ matrix.target.arch }}"
+          DMG_OUT="${GITHUB_WORKSPACE}/corehealth-${{ matrix.app.name }}-macos-${{ matrix.target.arch }}.dmg"
+          rm -rf "$STAGE_DIR" "$DMG_OUT"
+          mkdir -p "$STAGE_DIR"
+          ditto "$APP_PATH" "$STAGE_DIR/$APP_NAME"
+          ln -s /Applications "$STAGE_DIR/Applications"
+          for attempt in 1 2 3; do
+            if hdiutil create -volname "CoreHealth ${{ matrix.app.label }}" -srcfolder "$STAGE_DIR" -ov -format UDZO "$DMG_OUT"; then
+              break
+            fi
+            if [ "$attempt" -eq 3 ]; then exit 1; fi
+            sleep 3
+          done
 
       - name: Upload macOS ${{ matrix.target.arch }} artifact
         uses: actions/upload-artifact@v4
         with:
           name: corehealth-${{ matrix.app.name }}-macos-${{ matrix.target.arch }}
-          path: corehealth-${{ matrix.app.name }}-macos-${{ matrix.target.arch }}.zip
+          path: corehealth-${{ matrix.app.name }}-macos-${{ matrix.target.arch }}.dmg
+
+  flutter-windows:
+    name: Windows (${{ matrix.label }})
+    needs: check-native
+    if: needs.check-native.outputs.available == 'true'
+    runs-on: ${{ matrix.runner }}
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: client
+            label: Staff App, amd64
+            dir: native_clients/client_app
+            arch: amd64
+            runner: windows-latest
+            wix_arch: x64
+            exe_name: corehealth_doctor.exe
+            product_name: CoreHealth Staff
+            upgrade_code: 9C6E8F12-4D3A-4B8E-9A21-100000000001
+            check_zk: 'true'
+          - app: patient
+            label: Patient App, amd64
+            dir: native_clients/patient_app
+            arch: amd64
+            runner: windows-latest
+            wix_arch: x64
+            exe_name: corehealth_patient.exe
+            product_name: CoreHealth Patient
+            upgrade_code: 9C6E8F12-4D3A-4B8E-9A21-100000000002
+            check_zk: 'false'
+          - app: patient
+            label: Patient App, arm64
+            dir: native_clients/patient_app
+            arch: arm64
+            runner: windows-11-arm
+            wix_arch: arm64
+            exe_name: corehealth_patient.exe
+            product_name: CoreHealth Patient
+            upgrade_code: 9C6E8F12-4D3A-4B8E-9A21-100000000002
+            check_zk: 'false'
+    steps:
+      - name: Checkout core repository
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+          persist-credentials: false
+
+      - name: Checkout native submodule
+        shell: pwsh
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          git config --local --unset-all http.https://github.com/.extraheader 2>$null
+          if ($env:SUBMODULE_TOKEN) {
+            git config --global "url.https://x-access-token:$($env:SUBMODULE_TOKEN)@github.com/.insteadOf" "https://github.com/"
+          }
+          git submodule update --init "${{ matrix.dir }}"
+
+      - name: Setup .NET 8 SDK for WiX MSI
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+
+      - name: Setup Flutter (amd64)
+        if: matrix.arch == 'amd64'
+        uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+          architecture: x64
+          cache: true
+
+      - name: Setup Flutter (arm64)
+        if: matrix.arch == 'arm64'
+        shell: pwsh
+        run: |
+          $flutterDir = Join-Path $env:RUNNER_TOOL_CACHE "flutter-$($env:FLUTTER_VERSION)-arm64"
+          if (-not (Test-Path (Join-Path $flutterDir "bin\flutter.bat"))) {
+            if (Test-Path $flutterDir) { Remove-Item -Recurse -Force $flutterDir }
+            git clone --depth 1 --branch "$($env:FLUTTER_VERSION)" https://github.com/flutter/flutter.git $flutterDir
+          }
+          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $flutterDir "bin")
+          & (Join-Path $flutterDir "bin\flutter.bat") --version
+
+      - name: Build Windows release & MSI installer
+        shell: pwsh
+        run: |
+          $ErrorActionPreference = "Stop"
+          $appDir = Join-Path $env:GITHUB_WORKSPACE "${{ matrix.dir }}"
+          Push-Location $appDir
+          flutter config --enable-windows-desktop
+          flutter pub get
+          flutter build windows --release
+          $bundle = Get-ChildItem -Path "build\windows" -Directory |
+            ForEach-Object { Join-Path $_.FullName "runner\Release" } |
+            Where-Object { Test-Path $_ } |
+            Select-Object -First 1
+          if (-not $bundle) { throw "Windows release bundle directory not found." }
+          if ("${{ matrix.check_zk }}" -eq "true") {
+            foreach ($dll in @("libzkfp.dll", "zkfinger10.dll")) {
+              if (-not (Test-Path (Join-Path $bundle $dll))) { throw "Missing expected ZKTeco DLL: $dll" }
+            }
+          }
+          $pubspec = Get-Content "pubspec.yaml" -Raw
+          if ($pubspec -match 'version:\s*([0-9]+\.[0-9]+\.[0-9]+)\+([0-9]+)') {
+            $msiVersion = "$($matches[1]).$($matches[2])"
+          } else {
+            $msiVersion = "1.0.0.0"
+          }
+          Pop-Location
+
+          $wixDir = Join-Path $env:RUNNER_TEMP "wix-${{ matrix.app }}-${{ matrix.arch }}"
+          $outDir = Join-Path $env:GITHUB_WORKSPACE "dist-windows-${{ matrix.app }}-${{ matrix.arch }}"
+          New-Item -ItemType Directory -Force -Path $wixDir, $outDir | Out-Null
+
+          $wixProj = "
+          <Project Sdk='WixToolset.Sdk/5.0.2'>
+            <PropertyGroup>
+              <OutputType>Package</OutputType>
+              <OutputName>corehealth-${{ matrix.app }}-windows-${{ matrix.arch }}</OutputName>
+              <InstallerPlatform>${{ matrix.wix_arch }}</InstallerPlatform>
+              <SuppressIces>ICE61</SuppressIces>
+            </PropertyGroup>
+          </Project>
+          "
+          Set-Content -Path (Join-Path $wixDir "installer.wixproj") -Value $wixProj.Trim() -Encoding UTF8
+
+          $packageWxs = "
+          <Wix xmlns='http://wixtoolset.org/schemas/v4/wxs'>
+            <Package Name='${{ matrix.product_name }}'
+                     Manufacturer='CorestreamNG'
+                     Version='$msiVersion'
+                     UpgradeCode='${{ matrix.upgrade_code }}'
+                     Scope='perMachine'>
+              <MajorUpgrade DowngradeErrorMessage='A newer version of [ProductName] is already installed.' />
+              <MediaTemplate EmbedCab='yes' />
+              <StandardDirectory Id='ProgramFiles64Folder'>
+                <Directory Id='INSTALLFOLDER' Name='${{ matrix.product_name }}' />
+              </StandardDirectory>
+              <StandardDirectory Id='ProgramMenuFolder'>
+                <Directory Id='AppProgramsFolder' Name='${{ matrix.product_name }}' />
+              </StandardDirectory>
+              <ComponentGroup Id='AppFiles' Directory='INSTALLFOLDER'>
+                <Files Include='$bundle\**' />
+              </ComponentGroup>
+              <ComponentGroup Id='AppShortcutsGroup' Directory='AppProgramsFolder'>
+                <Component Id='AppShortcuts' Guid='*'>
+                  <Shortcut Id='StartMenuShortcut'
+                            Name='${{ matrix.product_name }}'
+                            Target='[INSTALLFOLDER]${{ matrix.exe_name }}'
+                            WorkingDirectory='INSTALLFOLDER' />
+                  <RemoveFolder Id='RemoveProgramsFolder' Directory='AppProgramsFolder' On='uninstall' />
+                  <RegistryValue Root='HKMU'
+                                 Key='Software\CorestreamNG\CoreHealth_${{ matrix.app }}'
+                                 Name='installed'
+                                 Type='integer'
+                                 Value='1'
+                                 KeyPath='yes' />
+                </Component>
+              </ComponentGroup>
+              <Feature Id='MainFeature' Title='${{ matrix.product_name }}' Level='1'>
+                <ComponentGroupRef Id='AppFiles' />
+                <ComponentGroupRef Id='AppShortcutsGroup' />
+              </Feature>
+            </Package>
+          </Wix>
+          "
+          Set-Content -Path (Join-Path $wixDir "Package.wxs") -Value $packageWxs.Trim() -Encoding UTF8
+
+          dotnet build (Join-Path $wixDir "installer.wixproj") -c Release -p:Platform=${{ matrix.wix_arch }} -o $outDir
+          $msiPath = Join-Path $outDir "corehealth-${{ matrix.app }}-windows-${{ matrix.arch }}.msi"
+          if (-not (Test-Path $msiPath)) { throw "Expected MSI output missing: $msiPath" }
+
+      - name: Upload Windows ${{ matrix.arch }} MSI artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: corehealth-${{ matrix.app }}-windows-${{ matrix.arch }}
+          path: dist-windows-${{ matrix.app }}-${{ matrix.arch }}/corehealth-${{ matrix.app }}-windows-${{ matrix.arch }}.msi
 
   release:
     name: Publish GitHub Release
-    needs: [web-docker, check-native, flutter-web-docker, flutter-android, flutter-linux, flutter-macos]
+    needs: [web-docker, check-native, flutter-web-docker, flutter-android, flutter-linux, flutter-macos, flutter-windows]
     if: >-
       always() &&
       startsWith(github.ref, 'refs/tags/v') &&
@@ -448,7 +639,8 @@ jobs:
         (needs.flutter-web-docker.result == 'success' &&
          needs.flutter-android.result == 'success' &&
          needs.flutter-linux.result == 'success' &&
-         needs.flutter-macos.result == 'success'))
+         needs.flutter-macos.result == 'success' &&
+         needs.flutter-windows.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts

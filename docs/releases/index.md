@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.83 — Windows MSI Installers & macOS DMG Packaging](/releases/v2.6.0.83)**  
+  Adds WiX v5 `.msi` Windows installers (`amd64` for both Staff & Patient apps with ZKTeco DLL verification on Staff App, plus native `windows-11-arm` `arm64` `.msi` for Patient App) and switches macOS (`arm64` and `intel-x64`) bundles from `.zip` to `.dmg` disk images with `/Applications` drag-install links in `.github/workflows/release.yml`.
+
 - **[v2.6.0.82 — Fix Git Extraheader Interference for Private Submodule Release Builds](/releases/v2.6.0.82)**  
   Adds `persist-credentials: false` and clears `http.https://github.com/.extraheader` in `.github/workflows/release.yml` so `SUBMODULE_TOKEN` authenticates `native_clients/client_app` and `native_clients/patient_app` cleanly without being overridden by `GITHUB_TOKEN`.
 
