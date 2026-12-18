@@ -12,33 +12,38 @@ permissions:
 
 env:
   FLUTTER_VERSION: '3.41.6'
-  APP_DIR: native_clients/client_app
 
 jobs:
-  check-client:
-    name: Check Native Client Submodule Access
+  check-native:
+    name: Check Native Submodule Access
     runs-on: ubuntu-latest
     outputs:
       available: ${{ steps.chk.outputs.available }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          submodules: false
       - id: chk
         env:
           SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
         run: |
-          URL="$(git config --file .gitmodules --get submodule.native_clients/client_app.url)"
-          if [ -n "${SUBMODULE_TOKEN:-}" ]; then
-            AUTH_URL="${URL/https:\/\//https:\/\/x-access-token:${SUBMODULE_TOKEN}@}"
-            if git ls-remote "$AUTH_URL" HEAD >/dev/null 2>&1; then
-              echo "available=true" >> "$GITHUB_OUTPUT"
+          for sub in native_clients/client_app native_clients/patient_app; do
+            URL="$(git config --file .gitmodules --get "submodule.${sub}.url")"
+            if [ -n "${SUBMODULE_TOKEN:-}" ]; then
+              AUTH_URL="${URL/https:\/\//https:\/\/x-access-token:${SUBMODULE_TOKEN}@}"
+              if ! git ls-remote "$AUTH_URL" HEAD >/dev/null 2>&1; then
+                echo "available=false" >> "$GITHUB_OUTPUT"
+                echo "Submodule ${sub} is inaccessible with configured SUBMODULE_TOKEN."
+                exit 0
+              fi
+            elif ! GIT_TERMINAL_PROMPT=0 git ls-remote "$URL" HEAD >/dev/null 2>&1; then
+              echo "available=false" >> "$GITHUB_OUTPUT"
+              echo "Submodule ${sub} is private and SUBMODULE_TOKEN is not configured."
               exit 0
             fi
-          elif GIT_TERMINAL_PROMPT=0 git ls-remote "$URL" HEAD >/dev/null 2>&1; then
-            echo "available=true" >> "$GITHUB_OUTPUT"
-            exit 0
-          fi
-          echo "available=false" >> "$GITHUB_OUTPUT"
-          echo "Submodule native_clients/client_app is private and SUBMODULE_TOKEN is not configured; Flutter builds run in corehealth-client-app directly."
+          done
+          echo "available=true" >> "$GITHUB_OUTPUT"
+          echo "Both native_clients/client_app and native_clients/patient_app are accessible."
 
   web-docker:
     name: Web Docker (Laravel Core, amd64 + arm64)
@@ -114,17 +119,35 @@ jobs:
           name: corehealth-laravel-web-docker
           path: corehealth-laravel-web-docker-amd64.tar.gz
 
-  client-web-docker:
-    name: Flutter Client Web & Nginx Docker (amd64 + arm64)
-    needs: check-client
-    if: needs.check-client.outputs.available == 'true'
+  flutter-web-docker:
+    name: Flutter Web & Nginx Docker (${{ matrix.label }}, amd64 + arm64)
+    needs: check-native
+    if: needs.check-native.outputs.available == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: client
+            label: Staff App
+            app_dir: native_clients/client_app
+          - app: patient
+            label: Patient App
+            app_dir: native_clients/patient_app
     steps:
-      - name: Checkout repository
+      - name: Checkout core repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
-          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+          submodules: false
+
+      - name: Checkout native submodule
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          if [ -n "${SUBMODULE_TOKEN:-}" ]; then
+            git config --global "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf" "https://github.com/"
+          fi
+          git submodule update --init "${{ matrix.app_dir }}"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
@@ -134,20 +157,20 @@ jobs:
           cache: true
 
       - name: Build Flutter Web release bundle
-        working-directory: ${{ env.APP_DIR }}
+        working-directory: ${{ matrix.app_dir }}
         run: |
           flutter pub get
           flutter build web --release
 
       - name: Archive Flutter Web static bundle
-        working-directory: ${{ env.APP_DIR }}/build
-        run: tar -czf "${GITHUB_WORKSPACE}/corehealth-client-web.tar.gz" web
+        working-directory: ${{ matrix.app_dir }}/build
+        run: tar -czf "${GITHUB_WORKSPACE}/corehealth-${{ matrix.app }}-web.tar.gz" web
 
       - name: Upload Flutter Web bundle artifact
         uses: actions/upload-artifact@v4
         with:
-          name: corehealth-client-web
-          path: corehealth-client-web.tar.gz
+          name: corehealth-${{ matrix.app }}-web
+          path: corehealth-${{ matrix.app }}-web.tar.gz
 
       - name: Set up QEMU & Buildx
         uses: docker/setup-qemu-action@v3
@@ -160,37 +183,57 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
 
-      - name: Extract Client Web Docker metadata
+      - name: Extract Docker metadata
         id: meta
         uses: docker/metadata-action@v5
         with:
-          images: ghcr.io/${{ github.repository }}-client-web
+          images: ghcr.io/${{ github.repository }}-${{ matrix.app }}-web
           tags: |
             type=ref,event=tag
             type=sha,prefix=sha-
             type=raw,value=latest,enable=${{ startsWith(github.ref, 'refs/tags/v') }}
 
-      - name: Build and push multi-arch Flutter Client Web Docker image
+      - name: Build and push multi-arch Flutter Web Docker image
         uses: docker/build-push-action@v6
         with:
-          context: ${{ env.APP_DIR }}
-          file: ./docker/client-web.Dockerfile
+          context: ${{ matrix.app_dir }}
+          file: ${{ matrix.app_dir }}/docker/web.Dockerfile
           platforms: linux/amd64,linux/arm64
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}
 
-  android:
-    name: Android APK & AppBundle
-    needs: check-client
-    if: needs.check-client.outputs.available == 'true'
+  flutter-android:
+    name: Android APK & AppBundle (${{ matrix.label }})
+    needs: check-native
+    if: needs.check-native.outputs.available == 'true'
     runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - app: client
+            label: Staff App
+            app_dir: native_clients/client_app
+            test_args: test/attendance_mobile_test.dart test/design_guard_test.dart
+          - app: patient
+            label: Patient App
+            app_dir: native_clients/patient_app
+            test_args: ''
     steps:
-      - name: Checkout repository
+      - name: Checkout core repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
-          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+          submodules: false
+
+      - name: Checkout native submodule
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          if [ -n "${SUBMODULE_TOKEN:-}" ]; then
+            git config --global "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf" "https://github.com/"
+          fi
+          git submodule update --init "${{ matrix.app_dir }}"
 
       - name: Setup Java 17
         uses: actions/setup-java@v4
@@ -206,7 +249,7 @@ jobs:
           cache: true
 
       - name: Configure optional release keystore
-        working-directory: ${{ env.APP_DIR }}/android
+        working-directory: ${{ matrix.app_dir }}/android
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -222,35 +265,44 @@ jobs:
           fi
 
       - name: Analyze, test, and build Android APK & AAB
-        working-directory: ${{ env.APP_DIR }}
+        working-directory: ${{ matrix.app_dir }}
         run: |
           flutter pub get
           flutter analyze --no-fatal-infos
-          flutter test test/attendance_mobile_test.dart test/design_guard_test.dart
+          flutter test ${{ matrix.test_args }}
           flutter build apk --release
           flutter build appbundle --release
 
       - name: Stage Android artifacts
         run: |
           mkdir -p dist-android
-          cp ${{ env.APP_DIR }}/build/app/outputs/flutter-apk/*.apk dist-android/
-          cp ${{ env.APP_DIR }}/build/app/outputs/bundle/release/*.aab dist-android/
+          APK_SRC="$(ls ${{ matrix.app_dir }}/build/app/outputs/flutter-apk/*.apk | head -n 1)"
+          AAB_SRC="$(ls ${{ matrix.app_dir }}/build/app/outputs/bundle/release/*.aab | head -n 1)"
+          cp "$APK_SRC" "dist-android/corehealth-${{ matrix.app }}-app-release.apk"
+          cp "$AAB_SRC" "dist-android/corehealth-${{ matrix.app }}-app-release.aab"
 
       - name: Upload Android artifacts
         uses: actions/upload-artifact@v4
         with:
-          name: corehealth-android
+          name: corehealth-${{ matrix.app }}-android
           path: dist-android/*
 
-  linux:
-    name: Linux (${{ matrix.arch }})
-    needs: check-client
-    if: needs.check-client.outputs.available == 'true'
-    runs-on: ${{ matrix.runner }}
+  flutter-linux:
+    name: Linux (${{ matrix.app.label }}, ${{ matrix.target.arch }})
+    needs: check-native
+    if: needs.check-native.outputs.available == 'true'
+    runs-on: ${{ matrix.target.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
+        app:
+          - name: client
+            label: Staff App
+            dir: native_clients/client_app
+          - name: patient
+            label: Patient App
+            dir: native_clients/patient_app
+        target:
           - arch: amd64
             runner: ubuntu-latest
             flutter_arch: x64
@@ -258,11 +310,19 @@ jobs:
             runner: ubuntu-24.04-arm
             flutter_arch: arm64
     steps:
-      - name: Checkout repository
+      - name: Checkout core repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
-          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+          submodules: false
+
+      - name: Checkout native submodule
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          if [ -n "${SUBMODULE_TOKEN:-}" ]; then
+            git config --global "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf" "https://github.com/"
+          fi
+          git submodule update --init "${{ matrix.app.dir }}"
 
       - name: Install Linux desktop & USB SDK build dependencies
         run: |
@@ -270,7 +330,7 @@ jobs:
           sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libusb-1.0-0-dev
 
       - name: Setup Flutter (amd64)
-        if: matrix.flutter_arch == 'x64'
+        if: matrix.target.flutter_arch == 'x64'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
@@ -279,7 +339,7 @@ jobs:
           cache: true
 
       - name: Setup Flutter (arm64)
-        if: matrix.flutter_arch == 'arm64'
+        if: matrix.target.flutter_arch == 'arm64'
         run: |
           FLUTTER_DIR="${RUNNER_TOOL_CACHE}/flutter-${FLUTTER_VERSION}-arm64"
           if [ ! -x "${FLUTTER_DIR}/bin/flutter" ]; then
@@ -290,30 +350,39 @@ jobs:
           "${FLUTTER_DIR}/bin/flutter" --version
 
       - name: Build Linux release bundle
-        working-directory: ${{ env.APP_DIR }}
+        working-directory: ${{ matrix.app.dir }}
         run: |
           flutter config --enable-linux-desktop
           flutter pub get
           flutter build linux --release
           BUNDLE_DIR="$(ls -d build/linux/*/release/bundle | head -n 1)"
-          test -f "$BUNDLE_DIR/lib/libcorehealth_zk_linux.so"
-          tar -czf "${GITHUB_WORKSPACE}/corehealth-linux-${{ matrix.arch }}.tar.gz" -C "$BUNDLE_DIR" .
+          if [ "${{ matrix.app.name }}" = "client" ]; then
+            test -f "$BUNDLE_DIR/lib/libcorehealth_zk_linux.so"
+          fi
+          tar -czf "${GITHUB_WORKSPACE}/corehealth-${{ matrix.app.name }}-linux-${{ matrix.target.arch }}.tar.gz" -C "$BUNDLE_DIR" .
 
-      - name: Upload Linux ${{ matrix.arch }} artifact
+      - name: Upload Linux ${{ matrix.target.arch }} artifact
         uses: actions/upload-artifact@v4
         with:
-          name: corehealth-linux-${{ matrix.arch }}
-          path: corehealth-linux-${{ matrix.arch }}.tar.gz
+          name: corehealth-${{ matrix.app.name }}-linux-${{ matrix.target.arch }}
+          path: corehealth-${{ matrix.app.name }}-linux-${{ matrix.target.arch }}.tar.gz
 
-  macos:
-    name: macOS (${{ matrix.arch }})
-    needs: check-client
-    if: needs.check-client.outputs.available == 'true'
-    runs-on: ${{ matrix.runner }}
+  flutter-macos:
+    name: macOS (${{ matrix.app.label }}, ${{ matrix.target.arch }})
+    needs: check-native
+    if: needs.check-native.outputs.available == 'true'
+    runs-on: ${{ matrix.target.runner }}
     strategy:
       fail-fast: false
       matrix:
-        include:
+        app:
+          - name: client
+            label: Staff App
+            dir: native_clients/client_app
+          - name: patient
+            label: Patient App
+            dir: native_clients/patient_app
+        target:
           - arch: arm64
             runner: macos-15
             flutter_arch: arm64
@@ -321,48 +390,55 @@ jobs:
             runner: macos-15-intel
             flutter_arch: x64
     steps:
-      - name: Checkout repository
+      - name: Checkout core repository
         uses: actions/checkout@v4
         with:
-          submodules: recursive
-          token: ${{ secrets.SUBMODULE_TOKEN || github.token }}
+          submodules: false
+
+      - name: Checkout native submodule
+        env:
+          SUBMODULE_TOKEN: ${{ secrets.SUBMODULE_TOKEN }}
+        run: |
+          if [ -n "${SUBMODULE_TOKEN:-}" ]; then
+            git config --global "url.https://x-access-token:${SUBMODULE_TOKEN}@github.com/.insteadOf" "https://github.com/"
+          fi
+          git submodule update --init "${{ matrix.app.dir }}"
 
       - name: Setup Flutter
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
-          architecture: ${{ matrix.flutter_arch }}
+          architecture: ${{ matrix.target.flutter_arch }}
           cache: true
 
       - name: Build macOS release bundle
-        working-directory: ${{ env.APP_DIR }}
+        working-directory: ${{ matrix.app.dir }}
         run: |
           flutter config --enable-macos-desktop
           flutter pub get
-          find "${PUB_CACHE:-$HOME/.pub-cache}" -path "*/speech_to_text-*/darwin/speech_to_text/Package.swift" -exec sed -i '' 's/\.macOS("10\.14")/.macOS("10.15")/g' {} + || true
           flutter build macos --release
           APP_PATH="$(ls -d build/macos/Build/Products/Release/*.app | head -n 1)"
-          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "${GITHUB_WORKSPACE}/corehealth-macos-${{ matrix.arch }}.zip"
+          ditto -c -k --sequesterRsrc --keepParent "$APP_PATH" "${GITHUB_WORKSPACE}/corehealth-${{ matrix.app.name }}-macos-${{ matrix.target.arch }}.zip"
 
-      - name: Upload macOS ${{ matrix.arch }} artifact
+      - name: Upload macOS ${{ matrix.target.arch }} artifact
         uses: actions/upload-artifact@v4
         with:
-          name: corehealth-macos-${{ matrix.arch }}
-          path: corehealth-macos-${{ matrix.arch }}.zip
+          name: corehealth-${{ matrix.app.name }}-macos-${{ matrix.target.arch }}
+          path: corehealth-${{ matrix.app.name }}-macos-${{ matrix.target.arch }}.zip
 
   release:
     name: Publish GitHub Release
-    needs: [web-docker, check-client, client-web-docker, android, linux, macos]
+    needs: [web-docker, check-native, flutter-web-docker, flutter-android, flutter-linux, flutter-macos]
     if: >-
       always() &&
       startsWith(github.ref, 'refs/tags/v') &&
       needs.web-docker.result == 'success' &&
-      (needs.check-client.outputs.available != 'true' ||
-        (needs.client-web-docker.result == 'success' &&
-         needs.android.result == 'success' &&
-         needs.linux.result == 'success' &&
-         needs.macos.result == 'success'))
+      (needs.check-native.outputs.available != 'true' ||
+        (needs.flutter-web-docker.result == 'success' &&
+         needs.flutter-android.result == 'success' &&
+         needs.flutter-linux.result == 'success' &&
+         needs.flutter-macos.result == 'success'))
     runs-on: ubuntu-latest
     steps:
       - name: Download all build artifacts

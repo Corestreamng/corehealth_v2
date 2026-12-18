@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.81 — Unified Core, Staff App & Patient App Release Builds](/releases/v2.6.0.81)**  
+  Extends `Corestreamng/corehealth_v2` `.github/workflows/release.yml` to check out both private native submodules (`native_clients/client_app` and `native_clients/patient_app`) via `SUBMODULE_TOKEN`, build all Web Docker images and Android/Linux/macOS binaries on the public core repo, and publish them together in the core GitHub Release.
+
 - **[v2.6.0.80 — Patient App Parity & Multi-Platform Release CI](/releases/v2.6.0.80)**  
   Aligns `MobilePatientController` and `patient_app` lab/imaging approval gating (`status === 4`), canonical `status_label` statuses, dismissed prescription filtering (`status > 0`), and `HtmlContent` rendering; drops conflicting `--split-per-abi` from `corehealth_v2` and `client_app` Android release builds; and adds the full multi-platform GitHub Release workflow (`Web Docker`, `Android`, `Linux amd64/arm64`, `macOS arm64/intel-x64`) for `patient_app`.
 

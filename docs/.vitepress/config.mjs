@@ -389,6 +389,7 @@ export default defineConfig({
           text: 'Release Milestones',
           items: [
             { text: 'Release History Index', link: '/releases/index' },
+            { text: 'v2.6.0.81 (Unified Core + Staff + Patient Release CI)', link: '/releases/v2.6.0.81' },
             { text: 'v2.6.0.80 (Patient App Parity & Multi-Platform Release CI)', link: '/releases/v2.6.0.80' },
             { text: 'v2.6.0.79 (Release CI Fixes & Attendance Permission Seeding)', link: '/releases/v2.6.0.79' },
             { text: 'v2.6.0.78 (Biometric ESS, ZK9500 & Multi-Arch Release CI)', link: '/releases/v2.6.0.78' },
