@@ -193,11 +193,13 @@ class ZktecoFfiMatcher implements FingerprintMatcherInterface
                 $outLen->cdata = 2048;
 
                 $rc = (int) $ffi->ZKFPM_DBMerge($hDB, $buf1, $buf2, $buf3, $out, \FFI::addr($outLen));
-                if ($rc !== 0 || (int) $outLen->cdata <= 0) {
+                // Buffer is fixed at 2048 bytes; reject if merged template exceeds it
+                $outLenVal = (int) $outLen->cdata;
+                if ($rc !== 0 || $outLenVal <= 0 || $outLenVal > 2048) {
                     return null;
                 }
 
-                return base64_encode(\FFI::string($out, (int) $outLen->cdata));
+                return base64_encode(\FFI::string($out, $outLenVal));
             } finally {
                 $ffi->ZKFPM_DBFree($hDB);
             }

@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.85 — Linux 3rd-Pass Fingerprint Merge Fix, Kiosk 422 Session Stability & Sharded CI](/releases/v2.6.0.85)**  
+  Replaces the unbounded `BIOKEY_MERGE_TEMPLATE` fallback in `corehealth_zk_linux.c` with thread-safe, `2048`-byte bounded `BIOKEY_GENTEMPLATE_SP` merging to eliminate the 3rd-pass HR enrollment crash on Linux, changes biometric mismatch responses in `AttendanceApiController` from `401` to `422` (with `ApiResult.fromResponse()` guard) so unrecognized terminal scans do not log out kiosk sessions, and includes the 4-shard MySQL CI pipeline fixes.
+
 - **[v2.6.0.84 — Linux .deb/.rpm/.AppImage Packages, Android x86_64 & Windows MSI Fixes](/releases/v2.6.0.84)**  
   Adds `.deb`, `.rpm`, and `.AppImage` builds alongside `.tar.gz` for both `amd64` and `arm64` Linux targets across Staff and Patient apps, enables `x86_64` Android ABI in `client_app`, defines `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` for VS 2026 MSVC (`permission_handler_windows`), and fixes WiX `ICE57` validation + PowerShell error propagation on Windows `.msi` builds.
 

@@ -333,7 +333,7 @@ class AttendanceApiController extends Controller
                 'confidence' => $result['confidence'],
                 'message' => 'Fingerprint did not match',
                 'staff_name' => $staffName,
-            ], 401);
+            ], 422);
         }
 
         return response()->json([
@@ -405,7 +405,7 @@ class AttendanceApiController extends Controller
                 'matched' => false,
                 'confidence' => $match['confidence'],
                 'message' => 'No matching enrolled fingerprint found. Try again or search by Employee ID.',
-            ], 401);
+            ], 422);
         }
 
         $staff = $staffById[$match['staff_id']];

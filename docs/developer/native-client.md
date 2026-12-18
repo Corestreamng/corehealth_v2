@@ -214,7 +214,7 @@ vendor/bin/phpunit tests/Feature/NativeClient          # registry ↔ sidebar pa
 
 ## HR and Staff Self Service (native)
 
-See [Staff App: HR and Self Service API](/developer/native-client-hr).
+See [Staff App: HR and Self Service API](/developer/native-client-hr) and [Attendance Clocking & Biometrics API](/developer/workbenches/attendance). Client release `1.1.6+9` (`v2.6.0.85`) fixes the Linux `BIOKEY_GENTEMPLATE_SP` 3rd-pass merge buffer overflow in `corehealth_zk_linux.c` and guards `ApiResult.fromResponse()` against biometric mismatch `401` logouts.
 
 ## Order billing switches and pack quantity (reference)
 - **Settings:** `ClientSettings.labRequiresBilling`, `imagingRequiresBilling`, `pharmacyRequiresBilling`, `pharmacyDefaultQtyToOne` (from `GET /api/mobile/staff/settings`, Hospital Config → *Order Billing*). Off = the order is billed when placed (`ClinicalOrderAutoBillObserver`); the lab/imaging Billing stage and tile hide while empty; the pharmacy's To bill stage becomes **Needs quantity**, hides while empty, and the patient opens on Ready. With `pharmacyDefaultQtyToOne` on (default), the real dispense quantity defaults to 1 base unit regardless of the quantity calculated inside the structured dose string; manual pack/quantity edits still work, and when billing is off the required-quantity check is suppressed.

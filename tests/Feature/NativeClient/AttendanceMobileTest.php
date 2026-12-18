@@ -74,6 +74,16 @@ class AttendanceMobileTest extends TestCase
             'staff_id' => $staff->id,
             'sample' => $tpl,
         ], self::AJAX)->assertStatus(200)->assertJsonPath('passed', true);
+
+        $wrongTpl = base64_encode('DIFFERENT_FINGER_TPL_999');
+        $this->postJson('/api/mobile/attendance/fingerprint/identify', ['sample' => $wrongTpl], self::AJAX)
+            ->assertStatus(422)
+            ->assertJsonPath('matched', false);
+
+        $this->postJson('/api/mobile/attendance/fingerprint/verify', [
+            'staff_id' => $staff->id,
+            'sample' => $wrongTpl,
+        ], self::AJAX)->assertStatus(422)->assertJsonPath('passed', false);
     }
 
     public function test_mobile_hr_attendance_and_biometrics_endpoints(): void
