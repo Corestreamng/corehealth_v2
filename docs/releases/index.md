@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.84 — Linux .deb/.rpm/.AppImage Packages, Android x86_64 & Windows MSI Fixes](/releases/v2.6.0.84)**  
+  Adds `.deb`, `.rpm`, and `.AppImage` builds alongside `.tar.gz` for both `amd64` and `arm64` Linux targets across Staff and Patient apps, enables `x86_64` Android ABI in `client_app`, defines `_SILENCE_EXPERIMENTAL_COROUTINE_DEPRECATION_WARNINGS` for VS 2026 MSVC (`permission_handler_windows`), and fixes WiX `ICE57` validation + PowerShell error propagation on Windows `.msi` builds.
+
 - **[v2.6.0.83 — Windows MSI Installers & macOS DMG Packaging](/releases/v2.6.0.83)**  
   Adds WiX v5 `.msi` Windows installers (`amd64` for both Staff & Patient apps with ZKTeco DLL verification on Staff App, plus native `windows-11-arm` `arm64` `.msi` for Patient App) and switches macOS (`arm64` and `intel-x64`) bundles from `.zip` to `.dmg` disk images with `/Applications` drag-install links in `.github/workflows/release.yml`.
 

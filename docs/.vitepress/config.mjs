@@ -389,6 +389,7 @@ export default defineConfig({
           text: 'Release Milestones',
           items: [
             { text: 'Release History Index', link: '/releases/index' },
+            { text: 'v2.6.0.84 (Linux deb/rpm/AppImage, Android x86_64 & Windows MSI Fixes)', link: '/releases/v2.6.0.84' },
             { text: 'v2.6.0.83 (Windows MSI Installers & macOS DMG Packaging)', link: '/releases/v2.6.0.83' },
             { text: 'v2.6.0.82 (Fix SUBMODULE_TOKEN Git Extraheader in Release CI)', link: '/releases/v2.6.0.82' },
             { text: 'v2.6.0.81 (Unified Core + Staff + Patient Release CI)', link: '/releases/v2.6.0.81' },

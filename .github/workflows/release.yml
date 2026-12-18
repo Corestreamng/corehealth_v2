@@ -305,16 +305,24 @@ jobs:
           - name: client
             label: Staff App
             dir: native_clients/client_app
+            bin: corehealth_doctor
+            display_name: CoreHealth Staff
           - name: patient
             label: Patient App
             dir: native_clients/patient_app
+            bin: corehealth_patient
+            display_name: CoreHealth Patient
         target:
           - arch: amd64
             runner: ubuntu-latest
             flutter_arch: x64
+            rpm_arch: x86_64
+            appimage_arch: x86_64
           - arch: arm64
             runner: ubuntu-24.04-arm
             flutter_arch: arm64
+            rpm_arch: aarch64
+            appimage_arch: aarch64
     steps:
       - name: Checkout core repository
         uses: actions/checkout@v4
@@ -332,10 +340,10 @@ jobs:
           fi
           git submodule update --init "${{ matrix.app.dir }}"
 
-      - name: Install Linux desktop & USB SDK build dependencies
+      - name: Install Linux desktop, USB SDK & packaging dependencies
         run: |
           sudo apt-get update
-          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libusb-1.0-0-dev
+          sudo apt-get install -y build-essential clang cmake ninja-build pkg-config libgtk-3-dev liblzma-dev libsecret-1-dev libusb-1.0-0-dev dpkg-dev rpm desktop-file-utils curl
 
       - name: Setup Flutter (amd64)
         if: matrix.target.flutter_arch == 'x64'
@@ -357,9 +365,10 @@ jobs:
           echo "${FLUTTER_DIR}/bin" >> "$GITHUB_PATH"
           "${FLUTTER_DIR}/bin/flutter" --version
 
-      - name: Build Linux release bundle
+      - name: Build Linux release bundle, .tar.gz, .deb, .rpm, and .AppImage
         working-directory: ${{ matrix.app.dir }}
         run: |
+          set -euo pipefail
           flutter config --enable-linux-desktop
           flutter pub get
           flutter build linux --release
@@ -367,13 +376,138 @@ jobs:
           if [ "${{ matrix.app.name }}" = "client" ]; then
             test -f "$BUNDLE_DIR/lib/libcorehealth_zk_linux.so"
           fi
-          tar -czf "${GITHUB_WORKSPACE}/corehealth-${{ matrix.app.name }}-linux-${{ matrix.target.arch }}.tar.gz" -C "$BUNDLE_DIR" .
 
-      - name: Upload Linux ${{ matrix.target.arch }} artifact
+          APP_NAME="${{ matrix.app.name }}"
+          APP_LABEL="${{ matrix.app.display_name }}"
+          BIN_NAME="${{ matrix.app.bin }}"
+          ARCH_NAME="${{ matrix.target.arch }}"
+          RPM_ARCH="${{ matrix.target.rpm_arch }}"
+          APPIMAGE_ARCH="${{ matrix.target.appimage_arch }}"
+          OUT_DIR="${GITHUB_WORKSPACE}/dist-linux-${APP_NAME}-${ARCH_NAME}"
+          mkdir -p "$OUT_DIR"
+
+          RAW_VER="$(sed -n 's/^version:[[:space:]]*//p' pubspec.yaml | head -n 1 | tr -d '[:space:]')"
+          PKG_VER="${RAW_VER%%+*}"
+          PKG_REL="${RAW_VER#*+}"
+          [ "$PKG_REL" = "$RAW_VER" ] && PKG_REL="1"
+          [ -z "$PKG_VER" ] && PKG_VER="1.0.0"
+
+          # 1. Portable tar.gz
+          tar -czf "${OUT_DIR}/corehealth-${APP_NAME}-linux-${ARCH_NAME}.tar.gz" -C "$BUNDLE_DIR" .
+
+          # Shared FHS stage tree for .deb and .rpm
+          STAGE_ROOT="/tmp/stage-${APP_NAME}-${ARCH_NAME}"
+          rm -rf "$STAGE_ROOT"
+          mkdir -p \
+            "${STAGE_ROOT}/opt/corehealth-${APP_NAME}" \
+            "${STAGE_ROOT}/usr/local/bin" \
+            "${STAGE_ROOT}/usr/share/applications" \
+            "${STAGE_ROOT}/usr/share/icons/hicolor/512x512/apps"
+
+          cp -a "${BUNDLE_DIR}/." "${STAGE_ROOT}/opt/corehealth-${APP_NAME}/"
+          ln -sf "/opt/corehealth-${APP_NAME}/${BIN_NAME}" "${STAGE_ROOT}/usr/local/bin/corehealth-${APP_NAME}"
+          cp "web/icons/Icon-512.png" "${STAGE_ROOT}/usr/share/icons/hicolor/512x512/apps/corehealth-${APP_NAME}.png"
+          printf '%s\n' \
+            '[Desktop Entry]' \
+            'Type=Application' \
+            "Name=${APP_LABEL}" \
+            "Exec=/usr/local/bin/corehealth-${APP_NAME}" \
+            "Icon=corehealth-${APP_NAME}" \
+            'Terminal=false' \
+            'Categories=Office;' \
+            > "${STAGE_ROOT}/usr/share/applications/corehealth-${APP_NAME}.desktop"
+
+          # 2. Debian (.deb)
+          DEB_STAGE="/tmp/deb-${APP_NAME}-${ARCH_NAME}"
+          rm -rf "$DEB_STAGE"
+          mkdir -p "${DEB_STAGE}/DEBIAN"
+          cp -a "${STAGE_ROOT}/." "${DEB_STAGE}/"
+          if [ "$APP_NAME" = "client" ]; then
+            DEB_DEPS="libgtk-3-0, liblzma5, libsecret-1-0, libusb-1.0-0"
+          else
+            DEB_DEPS="libgtk-3-0, liblzma5, libsecret-1-0"
+          fi
+          printf '%s\n' \
+            "Package: corehealth-${APP_NAME}" \
+            "Version: ${PKG_VER}-${PKG_REL}" \
+            'Section: utils' \
+            'Priority: optional' \
+            "Architecture: ${ARCH_NAME}" \
+            'Maintainer: CorestreamNG <dev@corestream.ng>' \
+            "Depends: ${DEB_DEPS}" \
+            "Description: ${APP_LABEL} desktop application for CoreHealth EMR" \
+            > "${DEB_STAGE}/DEBIAN/control"
+          dpkg-deb --build --root-owner-group "$DEB_STAGE" "${OUT_DIR}/corehealth-${APP_NAME}-linux-${ARCH_NAME}.deb"
+
+          # 3. RPM (.rpm)
+          RPM_TOP="/tmp/rpmbuild-${APP_NAME}-${ARCH_NAME}"
+          rm -rf "$RPM_TOP"
+          mkdir -p "${RPM_TOP}"/{BUILD,RPMS,SOURCES,SPECS,SRPMS}
+          printf '%s\n' \
+            '%define _build_id_links none' \
+            '%global __strip /bin/true' \
+            '%global debug_package %{nil}' \
+            "Name: corehealth-${APP_NAME}" \
+            "Version: ${PKG_VER}" \
+            "Release: ${PKG_REL}" \
+            "Summary: ${APP_LABEL} desktop application for CoreHealth EMR" \
+            'License: Proprietary' \
+            'AutoReqProv: no' \
+            "BuildArch: ${RPM_ARCH}" \
+            '' \
+            '%description' \
+            "${APP_LABEL} desktop application for CoreHealth EMR." \
+            '' \
+            '%install' \
+            'mkdir -p %{buildroot}' \
+            "cp -a ${STAGE_ROOT}/* %{buildroot}/" \
+            '' \
+            '%files' \
+            "/opt/corehealth-${APP_NAME}" \
+            "/usr/local/bin/corehealth-${APP_NAME}" \
+            "/usr/share/applications/corehealth-${APP_NAME}.desktop" \
+            "/usr/share/icons/hicolor/512x512/apps/corehealth-${APP_NAME}.png" \
+            > "${RPM_TOP}/SPECS/corehealth.spec"
+          rpmbuild --define "_topdir ${RPM_TOP}" --target "${RPM_ARCH}" -bb "${RPM_TOP}/SPECS/corehealth.spec"
+          cp "${RPM_TOP}/RPMS/${RPM_ARCH}/"*.rpm "${OUT_DIR}/corehealth-${APP_NAME}-linux-${ARCH_NAME}.rpm"
+
+          # 4. AppImage (.AppImage)
+          APPDIR="/tmp/AppDir-${APP_NAME}-${ARCH_NAME}"
+          rm -rf "$APPDIR"
+          mkdir -p "$APPDIR"
+          cp -a "${BUNDLE_DIR}/." "${APPDIR}/"
+          cp "web/icons/Icon-512.png" "${APPDIR}/corehealth-${APP_NAME}.png"
+          ln -sf "corehealth-${APP_NAME}.png" "${APPDIR}/.DirIcon"
+          printf '%s\n' \
+            '[Desktop Entry]' \
+            'Type=Application' \
+            "Name=${APP_LABEL}" \
+            "Exec=${BIN_NAME}" \
+            "Icon=corehealth-${APP_NAME}" \
+            'Terminal=false' \
+            'Categories=Office;' \
+            > "${APPDIR}/corehealth-${APP_NAME}.desktop"
+          printf '%s\n' \
+            '#!/usr/bin/env bash' \
+            'HERE="$(dirname "$(readlink -f "$0")")"' \
+            'export LD_LIBRARY_PATH="${HERE}/lib:${LD_LIBRARY_PATH:-}"' \
+            "exec \"\${HERE}/${BIN_NAME}\" \"\$@\"" \
+            > "${APPDIR}/AppRun"
+          chmod 0755 "${APPDIR}/AppRun"
+
+          curl -fsSL -o /tmp/appimagetool.AppImage "https://github.com/AppImage/appimagetool/releases/download/continuous/appimagetool-${APPIMAGE_ARCH}.AppImage"
+          chmod +x /tmp/appimagetool.AppImage
+          rm -rf /tmp/appimagetool-extract
+          (cd /tmp && /tmp/appimagetool.AppImage --appimage-extract >/dev/null && mv /tmp/squashfs-root /tmp/appimagetool-extract)
+          ARCH="${APPIMAGE_ARCH}" /tmp/appimagetool-extract/AppRun "$APPDIR" "${OUT_DIR}/corehealth-${APP_NAME}-linux-${ARCH_NAME}.AppImage"
+          chmod +x "${OUT_DIR}/corehealth-${APP_NAME}-linux-${ARCH_NAME}.AppImage"
+          ls -lh "$OUT_DIR"
+
+      - name: Upload Linux ${{ matrix.target.arch }} artifacts
         uses: actions/upload-artifact@v4
         with:
           name: corehealth-${{ matrix.app.name }}-linux-${{ matrix.target.arch }}
-          path: corehealth-${{ matrix.app.name }}-linux-${{ matrix.target.arch }}.tar.gz
+          path: dist-linux-${{ matrix.app.name }}-${{ matrix.target.arch }}/*
 
   flutter-macos:
     name: macOS (${{ matrix.app.label }}, ${{ matrix.target.arch }})
@@ -479,16 +613,6 @@ jobs:
             product_name: CoreHealth Patient
             upgrade_code: 9C6E8F12-4D3A-4B8E-9A21-100000000002
             check_zk: 'false'
-          - app: patient
-            label: Patient App, arm64
-            dir: native_clients/patient_app
-            arch: arm64
-            runner: windows-11-arm
-            wix_arch: arm64
-            exe_name: corehealth_patient.exe
-            product_name: CoreHealth Patient
-            upgrade_code: 9C6E8F12-4D3A-4B8E-9A21-100000000002
-            check_zk: 'false'
     steps:
       - name: Checkout core repository
         uses: actions/checkout@v4
@@ -506,6 +630,7 @@ jobs:
             git config --global "url.https://x-access-token:$($env:SUBMODULE_TOKEN)@github.com/.insteadOf" "https://github.com/"
           }
           git submodule update --init "${{ matrix.dir }}"
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
 
       - name: Setup .NET 8 SDK for WiX MSI
         uses: actions/setup-dotnet@v4
@@ -513,25 +638,12 @@ jobs:
           dotnet-version: '8.0.x'
 
       - name: Setup Flutter (amd64)
-        if: matrix.arch == 'amd64'
         uses: subosito/flutter-action@v2
         with:
           channel: stable
           flutter-version: ${{ env.FLUTTER_VERSION }}
           architecture: x64
           cache: true
-
-      - name: Setup Flutter (arm64)
-        if: matrix.arch == 'arm64'
-        shell: pwsh
-        run: |
-          $flutterDir = Join-Path $env:RUNNER_TOOL_CACHE "flutter-$($env:FLUTTER_VERSION)-arm64"
-          if (-not (Test-Path (Join-Path $flutterDir "bin\flutter.bat"))) {
-            if (Test-Path $flutterDir) { Remove-Item -Recurse -Force $flutterDir }
-            git clone --depth 1 --branch "$($env:FLUTTER_VERSION)" https://github.com/flutter/flutter.git $flutterDir
-          }
-          Add-Content -Path $env:GITHUB_PATH -Value (Join-Path $flutterDir "bin")
-          & (Join-Path $flutterDir "bin\flutter.bat") --version
 
       - name: Build Windows release & MSI installer
         shell: pwsh
@@ -540,8 +652,11 @@ jobs:
           $appDir = Join-Path $env:GITHUB_WORKSPACE "${{ matrix.dir }}"
           Push-Location $appDir
           flutter config --enable-windows-desktop
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter pub get
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           flutter build windows --release
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $bundle = Get-ChildItem -Path "build\windows" -Directory |
             ForEach-Object { Join-Path $_.FullName "runner\Release" } |
             Where-Object { Test-Path $_ } |
@@ -570,7 +685,7 @@ jobs:
               <OutputType>Package</OutputType>
               <OutputName>corehealth-${{ matrix.app }}-windows-${{ matrix.arch }}</OutputName>
               <InstallerPlatform>${{ matrix.wix_arch }}</InstallerPlatform>
-              <SuppressIces>ICE61</SuppressIces>
+              <SuppressIces>ICE61;ICE57</SuppressIces>
             </PropertyGroup>
           </Project>
           "
@@ -619,6 +734,7 @@ jobs:
           Set-Content -Path (Join-Path $wixDir "Package.wxs") -Value $packageWxs.Trim() -Encoding UTF8
 
           dotnet build (Join-Path $wixDir "installer.wixproj") -c Release -p:Platform=${{ matrix.wix_arch }} -o $outDir
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
           $msiPath = Join-Path $outDir "corehealth-${{ matrix.app }}-windows-${{ matrix.arch }}.msi"
           if (-not (Test-Path $msiPath)) { throw "Expected MSI output missing: $msiPath" }
 
