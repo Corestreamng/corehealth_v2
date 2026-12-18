@@ -11,6 +11,9 @@ Every release tag is bound directly to documentation updates, PHPUnit verificati
 
 ## Recent Milestones
 
+- **[v2.6.0.82 — Fix Git Extraheader Interference for Private Submodule Release Builds](/releases/v2.6.0.82)**  
+  Adds `persist-credentials: false` and clears `http.https://github.com/.extraheader` in `.github/workflows/release.yml` so `SUBMODULE_TOKEN` authenticates `native_clients/client_app` and `native_clients/patient_app` cleanly without being overridden by `GITHUB_TOKEN`.
+
 - **[v2.6.0.81 — Unified Core, Staff App & Patient App Release Builds](/releases/v2.6.0.81)**  
   Extends `Corestreamng/corehealth_v2` `.github/workflows/release.yml` to check out both private native submodules (`native_clients/client_app` and `native_clients/patient_app`) via `SUBMODULE_TOKEN`, build all Web Docker images and Android/Linux/macOS binaries on the public core repo, and publish them together in the core GitHub Release.
 
