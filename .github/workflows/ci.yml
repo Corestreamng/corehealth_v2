@@ -101,17 +101,18 @@ jobs:
         run: |
           SHARD_INDEX=$(( ${{ matrix.shard }} - 1 ))
           python3 - "$SHARD_INDEX" <<'PY'
-          import glob, sys, xml.etree.ElementTree as ET
+          import glob, os, sys, xml.etree.ElementTree as ET
           shard = int(sys.argv[1])
           tree = ET.parse('phpunit.xml')
           root = tree.getroot()
+          root.set('bootstrap', os.path.abspath(root.get('bootstrap', 'vendor/autoload.php')))
           ts = root.find('testsuites')
           ts.clear()
           suite = ET.SubElement(ts, 'testsuite', {'name': f'Shard{shard + 1}'})
           files = sorted(glob.glob('tests/**/*Test.php', recursive=True))
           picked = [f for i, f in enumerate(files) if i % 4 == shard]
           for f in picked:
-              ET.SubElement(suite, 'file').text = './' + f
+              ET.SubElement(suite, 'file').text = os.path.abspath(f)
           tree.write('/tmp/phpunit-shard.xml')
           print(f'Shard {shard + 1}/4 running {len(picked)}/{len(files)} test files')
           PY
