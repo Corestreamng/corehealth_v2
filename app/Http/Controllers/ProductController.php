@@ -618,6 +618,21 @@ class ProductController extends Controller
     {
         // Collect IDs to keep
         $keepIds = [];
+        foreach ($packagings as $pkgData) {
+            if (!empty($pkgData['id'])) {
+                $keepIds[] = $pkgData['id'];
+            }
+        }
+
+        // Delete removed packagings FIRST so their level slots are freed
+        // before we reassign levels to the remaining ones. This avoids
+        // a unique-constraint violation on (product_id, level) when a
+        // higher-level packaging is demoted to a slot just vacated.
+        if ($keepIds) {
+            $product->packagings()->whereNotIn('id', $keepIds)->delete();
+        } else {
+            $product->packagings()->delete();
+        }
 
         $previousBaseQty = 1; // level 0 = 1 base unit
         $previousPackagingId = null;
@@ -649,21 +664,16 @@ class ProductController extends Controller
                 $pkg = ProductPackaging::find($pkgData['id']);
                 if ($pkg && $pkg->product_id === $product->id) {
                     $pkg->update($data);
-                    $keepIds[] = $pkg->id;
                     $previousPackagingId = $pkg->id;
                 }
             } else {
                 // Create new
                 $pkg = ProductPackaging::create($data);
-                $keepIds[] = $pkg->id;
                 $previousPackagingId = $pkg->id;
             }
 
             $previousBaseQty = $baseUnitQty;
         }
-
-        // Delete removed packagings
-        $product->packagings()->whereNotIn('id', $keepIds)->delete();
     }
 
     /**
