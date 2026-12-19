@@ -20,16 +20,14 @@ class ProductController extends Controller
     {
         $showDeactivated = $request->has('show_deactivated') && $request->show_deactivated == 'true';
 
-        $query = Product::withoutGlobalScopes();
+        $query = Product::withoutGlobalScopes()->select('products.*');
 
         if (!$showDeactivated) {
             $query->where('status', 1);
         }
 
-        $query->with(['stock', 'category', 'price', 'packagings', 'stockBatches' => function ($q) {
-            $q->active()->where('current_qty', '>', 0);
-        }])
-            ->orderBy('product_name', 'ASC');
+        // 2. Only eager load light-weight relationships
+        $query->with(['category', 'price']);
 
         // Type filter
         if ($request->filled('product_type') && $request->product_type !== 'all') {
@@ -41,9 +39,7 @@ class ProductController extends Controller
             $query->where('category_id', $request->category_id);
         }
 
-        $pc = $query->get();
-
-        return Datatables::of($pc)
+        return Datatables::of($query)
             ->addIndexColumn()
             ->addColumn('product_info', function ($pc) {
                 $typeIcons = ['drug' => 'mdi-pill', 'consumable' => 'mdi-bandage', 'utility' => 'mdi-broom'];
@@ -72,7 +68,12 @@ class ProductController extends Controller
                 return $badges[$type] ?? $badges['drug'];
             })
             ->editColumn('current_quantity', function ($pc) {
-                $batchTotal = $pc->stockBatches->sum('current_qty');
+                // Compute sum in SQL to avoid N+1
+                $batchTotal = \App\Models\StockBatch::where('product_id', $pc->id)
+                    ->active()
+                    ->where('current_qty', '>', 0)
+                    ->sum('current_qty');
+                
                 $oldTotal = optional($pc->stock)->current_quantity ?? 0;
                 $qty = $batchTotal > 0 ? $batchTotal : $oldTotal;
                 $reorderLevel = $pc->reorder_alert ?? 10;
