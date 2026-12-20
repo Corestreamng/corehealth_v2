@@ -87,6 +87,7 @@ class ProductRequest extends Model implements Auditable
         'dispense_date' => 'datetime',
         'billed_date' => 'datetime',
         'packaging_breakdown' => 'array',
+        'qty' => 'decimal:4',
     ];
 
     public function treatmentPlan()

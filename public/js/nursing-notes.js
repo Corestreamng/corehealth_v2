@@ -1146,7 +1146,7 @@ $(document).on('click', '[data-bs-target="#administerModal"]', function() {
                 onChange: function(st) {
                     if (st.totalBaseQty > 0) {
                         if (scheduleDrugSource === 'ward_stock') {
-                            $('#administer_qty').val(Math.max(1, Math.ceil(st.totalBaseQty)));
+                            $('#administer_qty').val(st.allowDecimalQty ? st.totalBaseQty : Math.max(1, Math.ceil(st.totalBaseQty)));
                         } else {
                             $('#administer_pharmacy_qty').val(st.totalBaseQty);
                         }
@@ -1292,7 +1292,7 @@ $(document).on('submit', '#administerForm', function(e) {
             if (adminPackApi) {
                 var pst = adminPackApi.getState();
                 if (pst && pst.breakdown.length) {
-                    formData.qty = Math.max(1, Math.ceil(pst.totalBaseQty));
+                    formData.qty = pst.allowDecimalQty ? pst.totalBaseQty : Math.max(1, Math.ceil(pst.totalBaseQty));
                     formData.packaging_breakdown = pst.breakdown;
                 }
             }
@@ -1803,7 +1803,7 @@ $(document).on('click', '#ws_product_results li[data-id]', function() {
             emitInitial: true,
             onChange: function(st) {
                 if (st.totalBaseQty > 0) {
-                    $('#ws_qty').val(Math.max(1, Math.ceil(st.totalBaseQty)));
+                    $('#ws_qty').val(st.allowDecimalQty ? st.totalBaseQty : Math.max(1, Math.ceil(st.totalBaseQty)));
                 }
             }
         });
@@ -1886,7 +1886,7 @@ $('#wardStockForm').on('submit', function(e) {
     if (wsPackApi) {
         var wst = wsPackApi.getState();
         if (wst && wst.breakdown.length) {
-            formData.qty = Math.max(1, Math.ceil(wst.totalBaseQty));
+            formData.qty = wst.allowDecimalQty ? wst.totalBaseQty : Math.max(1, Math.ceil(wst.totalBaseQty));
             formData.packaging_breakdown = wst.breakdown;
         }
     }

@@ -65,6 +65,7 @@ class ProductOrServiceRequest extends Model implements Auditable
 
     protected $casts = [
         'packaging_breakdown' => 'array',
+        'qty' => 'decimal:4',
     ];
 
     public function receptionValidator()

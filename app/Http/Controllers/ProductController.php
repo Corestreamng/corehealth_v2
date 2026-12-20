@@ -73,7 +73,7 @@ class ProductController extends Controller
                     ->active()
                     ->where('current_qty', '>', 0)
                     ->sum('current_qty');
-                
+
                 $oldTotal = optional($pc->stock)->current_quantity ?? 0;
                 $qty = $batchTotal > 0 ? $batchTotal : $oldTotal;
                 $reorderLevel = $pc->reorder_alert ?? 10;

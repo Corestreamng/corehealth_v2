@@ -3639,20 +3639,70 @@ class ReceptionWorkbenchController extends Controller
                     break;
 
                 case 'product':
-                    $request = ProductRequest::with([
-                        'product.price',
-                        'product.category',
-                        'productOrServiceRequest.payment',
-                        'patient.user',
-                        'patient.hmo',
-                        'doctor',
-                        'biller',
-                        'dispenser',
-                        'encounter',
-                    ])->findOrFail($id);
+                    // Try ProductRequest first, then fall back to ProductOrServiceRequest directly
+                    $request = ProductRequest::find($id);
+                    $posr = null;
 
-                    $posr = $request->productOrServiceRequest;
-                    $qty = $posr->qty ?? 1;
+                    if (!$request) {
+                        $posr = ProductOrServiceRequest::find($id);
+                        if ($posr) {
+                            // Use POSR directly; derive product info from it
+                            $product = $posr->product;
+                            $allowDecimal = $product ? $product->allow_decimal_qty : false;
+                            $posrQty = $posr->qty;
+                            $qty = $allowDecimal ? (float) $posrQty : ((int) ($posrQty ?? 1));
+                            $unitPrice = optional(optional($posr->product)->price)->current_sale_price ?? 0;
+                            $basePrice = $unitPrice * $qty;
+
+                            $details = [
+                                'type' => 'product',
+                                'type_label' => 'Product/Drug',
+                                'request_no' => 'PRD-' . str_pad($posr->id, 6, '0', STR_PAD_LEFT),
+                                'product_name' => optional($posr->product)->product_name ?? 'Unknown Product',
+                                'product_category' => optional(optional($posr->product)->category)->name ?? 'Uncategorized',
+                                'quantity' => $qty,
+                                'unit_price' => $unitPrice,
+                                'dose' => $posr->dose ?? null,
+                                'patient_name' => userfullname($posr->patient->user_id ?? 0),
+                                'patient_file_no' => $posr->patient->file_no ?? 'N/A',
+                                'hmo_name' => optional($posr->patient->hmo)->name ?? 'Private',
+                                'price' => $posr->payable_amount + $posr->claims_amount,
+                                'hmo_covers' => $posr->claims_amount ?? 0,
+                                'payable' => $posr->payable_amount,
+                                'coverage_mode' => $posr->coverage_mode ?? null,
+                                'billing_status' => $posr->payment_id ? 'Paid' : 'Billed',
+                                'billing_status_code' => $posr->payment_id ? 'paid' : 'billed',
+                                'delivery_status' => $posr->sale ? 'Dispensed' : ($posr->payment_id ? 'Awaiting Dispensing' : 'Pending Billing'),
+                                'delivery_status_code' => $posr->sale ? 'completed' : ($posr->payment_id ? 'in_progress' : 'pending'),
+                                'requested_by' => $posr->staff ? ($posr->staff->surname . ' ' . $posr->staff->firstname) : 'Walk-in Request',
+                                'requested_at' => $posr->created_at->format('d M Y, H:i'),
+                                'billed_by' => null,
+                                'billed_at' => null,
+                                'dispensed_by' => $posr->dispenser ? ($posr->dispenser->surname . ' ' . $posr->dispenser->firstname) : null,
+                                'dispense_date' => $posr->dispense_date ? Carbon::parse($posr->dispense_date)->format('d M Y, H:i') : null,
+                                'encounter_id' => $posr->encounter_id,
+                                'payment_reference' => $posr->payment ? $posr->payment->payment_ref : null,
+                                'payment_date' => $posr->payment ? \Carbon\Carbon::parse($posr->payment->created_at)->format('d M Y, H:i') : null,
+                            ];
+
+                            return response()->json([
+                                'success' => true,
+                                'details' => $details,
+                            ]);
+                        }
+                    } else {
+                        $posr = $request->productOrServiceRequest;
+                    }
+
+                    if (!$request && !$posr) {
+                        return response()->json(['success' => false, 'message' => 'Request not found'], 404);
+                    }
+
+                    // Compute quantity respecting allow_decimal_qty
+                    $product = $request->product;
+                    $allowDecimal = $product ? $product->allow_decimal_qty : false;
+                    $posrQty = $posr ? $posr->qty : 1;
+                    $qty = $allowDecimal ? (float) $posrQty : ((int) ($posrQty ?? 1));
                     $unitPrice = optional(optional($request->product)->price)->current_sale_price ?? 0;
                     $basePrice = $unitPrice * $qty;
 

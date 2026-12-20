@@ -92,7 +92,13 @@ class ClinicalOrderBillingService
         }
         if (!$billReq) {
             $patient = $presc->patient ?? Patient::find($presc->patient_id);
-            $qty = max(1, (int) ($presc->qty ?: 1));
+            $resolved = self::resolvePackQuantityOrSingle(
+                $presc->product_id,
+                !empty($presc->packaging_breakdown) && is_array($presc->packaging_breakdown) ? $presc->packaging_breakdown : null,
+                $presc->packaging_id ?: null,
+                (float) ($presc->qty ?: 1)
+            );
+            $qty = $resolved['qty'];
             $billReq = new ProductOrServiceRequest();
             $billReq->user_id = $patient->user_id;
             $billReq->staff_user_id = $actorId;
@@ -117,12 +123,65 @@ class ClinicalOrderBillingService
     }
 
     /**
+     * Normalise a quantity respecting the product's allow_decimal_qty flag.
+     * When allow_decimal_qty is true, the qty is returned as-is (preserving fractions).
+     * Otherwise, it is rounded up to at least 1 (the legacy behaviour).
+     */
+    protected static function normalizeQty(float $qty, ?Product $product): float
+    {
+        if ($product && $product->allow_decimal_qty) {
+            return $qty;
+        }
+
+        return max(1, (int) ceil($qty));
+    }
+
+    /**
+     * Resolve quantity from either a multi-level `packaging_breakdown` payload OR a legacy single
+     * `packaging_id` + `qty` pair (used uniformly by Pharmacy, Consumables, and Medication Chart).
+     * For products with allow_decimal_qty=true, qty may be fractional; otherwise, it is an integer >= 1.
+     */
+    public static function resolvePackQuantityOrSingle(?int $productId, ?array $breakdown, ?int $packagingId = null, float $qty = 1.0): array
+    {
+        if (!empty($breakdown) && $productId) {
+            $resolved = self::resolvePackQuantity($productId, $breakdown);
+            if ($resolved) {
+                $resolved['label'] = self::formatPackBreakdownLabel($resolved['breakdown']);
+
+                return $resolved;
+            }
+        }
+
+        $product = $productId ? Product::withoutGlobalScope('active')->with('packagings')->find($productId) : null;
+        $packaging = ($packagingId && $product) ? $product->packagings->firstWhere('id', $packagingId) : null;
+        $baseQty = self::normalizeQty($packaging ? $packaging->toBaseUnits($qty) : $qty, $product);
+        $rows = [];
+        if ($packaging) {
+            $rows[] = [
+                'packaging_id' => $packaging->id,
+                'name' => $packaging->name,
+                'count' => $qty,
+                'base_unit_qty' => max(1, (float) $packaging->base_unit_qty),
+            ];
+        }
+
+        return [
+            'qty' => $baseQty,
+            'packaging_id' => $packaging?->id,
+            'packaging_qty' => $packaging ? $qty : null,
+            'breakdown' => $rows,
+            'label' => self::formatPackBreakdownLabel($rows, $packaging, $qty),
+        ];
+    }
+
+    /**
      * Turn a pack breakdown into a base-unit quantity.
      *
      * $breakdown: [['packaging_id' => int|null, 'count' => number], ...]; packaging_id null = base unit.
-     * Returns ['qty' => int base units, 'packaging_id' => largest level used|null,
+     * Returns ['qty' => float base units, 'packaging_id' => largest level used|null,
      *          'packaging_qty' => count at that level|null, 'breakdown' => normalised rows] or null when empty.
      * The server always recomputes the total; a client-sent total is never trusted.
+     * Note: For products with allow_decimal_qty=true, qty may be fractional; otherwise, it is an integer >= 1.
      */
     public static function resolvePackQuantity($productId, ?array $breakdown): ?array
     {
@@ -165,47 +224,10 @@ class ClinicalOrderBillingService
         }
 
         return [
-            'qty' => (int) ceil($total),
+            'qty' => self::normalizeQty($total, $product),
             'packaging_id' => $largest['packaging_id'] ?? null,
             'packaging_qty' => $largest['count'] ?? null,
             'breakdown' => $rows,
-        ];
-    }
-
-    /**
-     * Resolve quantity from either a multi-level `packaging_breakdown` payload OR a legacy single
-     * `packaging_id` + `qty` pair (used uniformly by Pharmacy, Consumables, and Medication Chart).
-     */
-    public static function resolvePackQuantityOrSingle(?int $productId, ?array $breakdown, ?int $packagingId = null, float $qty = 1.0): array
-    {
-        if (!empty($breakdown) && $productId) {
-            $resolved = self::resolvePackQuantity($productId, $breakdown);
-            if ($resolved) {
-                $resolved['label'] = self::formatPackBreakdownLabel($resolved['breakdown']);
-
-                return $resolved;
-            }
-        }
-
-        $product = $productId ? Product::withoutGlobalScope('active')->with('packagings')->find($productId) : null;
-        $packaging = ($packagingId && $product) ? $product->packagings->firstWhere('id', $packagingId) : null;
-        $baseQty = max(1, (int) ceil($packaging ? $packaging->toBaseUnits($qty) : $qty));
-        $rows = [];
-        if ($packaging) {
-            $rows[] = [
-                'packaging_id' => $packaging->id,
-                'name' => $packaging->name,
-                'count' => $qty,
-                'base_unit_qty' => max(1, (float) $packaging->base_unit_qty),
-            ];
-        }
-
-        return [
-            'qty' => $baseQty,
-            'packaging_id' => $packaging?->id,
-            'packaging_qty' => $packaging ? $qty : null,
-            'breakdown' => $rows,
-            'label' => self::formatPackBreakdownLabel($rows, $packaging, $qty),
         ];
     }
 
@@ -302,7 +324,13 @@ class ClinicalOrderBillingService
             return false;
         }
         $bill = ProductOrServiceRequest::find($presc->product_request_id);
-        $qty = max(1, (int) $presc->qty);
+        $resolved = self::resolvePackQuantityOrSingle(
+            $presc->product_id,
+            !empty($presc->packaging_breakdown) && is_array($presc->packaging_breakdown) ? $presc->packaging_breakdown : null,
+            $presc->packaging_id ?: null,
+            (float) $presc->qty
+        );
+        $qty = $resolved['qty'];
         $patient = $presc->patient ?? Patient::find($presc->patient_id);
         $bill->qty = $qty;
         $bill->packaging_id = $presc->packaging_id;

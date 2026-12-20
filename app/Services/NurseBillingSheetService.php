@@ -107,6 +107,8 @@ class NurseBillingSheetService
             $payable = $row->effectivePayable();
             $delivered = (bool) $row->sale || ($row->productRequest && $row->productRequest->status >= 3);
             $breakdown = is_array($row->packaging_breakdown) ? $row->packaging_breakdown : null;
+            $product = $row->productRequest ? $row->productRequest->product : null;
+            $allowDecimal = $product && $product->allow_decimal_qty;
             $displayQty = $row->packaging_id && $row->packaging_qty ? (float) $row->packaging_qty : (float) ($row->qty ?? 1);
             $pkgName = null;
             $displayLabel = null;
@@ -433,7 +435,9 @@ class NurseBillingSheetService
 
                 if ($type === 'service') {
                     $service = Service::with('price')->findOrFail($itemId);
-                    $qty = max(1, (int) round($inputQty));
+                    $product = $service->product ?? null;
+                    $allowDecimal = $product ? $product->allow_decimal_qty : false;
+                    $qty = $allowDecimal ? $inputQty : max(1, (int) round($inputQty));
                     $unitPrice = (float) ($service->price->sale_price ?? 0);
 
                     $resolvedLines[] = [
