@@ -1377,6 +1377,9 @@ class PharmacyWorkbenchController extends Controller
             'patient' => [
                 'id' => $patient->id,
                 'user_id' => $patient->user_id,
+                'surname' => $patient->user->surname ?? '',
+                'firstname' => $patient->user->firstname ?? '',
+                'othername' => $patient->user->othername ?? '',
                 'name' => userfullname($patient->user_id),
                 'file_no' => $patient->file_no,
                 'age' => $patient->dob ? Carbon::parse($patient->dob)->age : 'N/A',
@@ -1385,6 +1388,8 @@ class PharmacyWorkbenchController extends Controller
                 'blood_group' => $patient->blood_group ?? 'N/A',
                 'genotype' => $patient->genotype ?? 'N/A',
                 'phone' => $patient->phone_no ?? 'N/A',
+                'phone_no' => $patient->phone_no ?? 'N/A',
+                'email' => $patient->user->email ?? '',
                 'address' => $patient->address ?? 'N/A',
                 'nationality' => $patient->nationality ?? 'N/A',
                 'ethnicity' => $patient->ethnicity ?? 'N/A',
@@ -1408,6 +1413,7 @@ class PharmacyWorkbenchController extends Controller
                 'can_edit' => $patient->can_edit,
                 'is_admitted' => (bool) ($admissionSummary && $admissionSummary['bed_id']),
                 'admission' => $admissionSummary,
+                'hmo_id' => $patient->hmo_id ?? '',
             ],
             'items' => $items,
             'counts' => [

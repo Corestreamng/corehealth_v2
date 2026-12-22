@@ -76,6 +76,9 @@ const WORKBENCH_PREFIX_OPTIONS = {
     'maternity': ['ANC-', 'PANC-']
 };
 
+// All recognized file number prefixes (must match server-side Patient::WORKBENCH_PREFIXES)
+const PATIENT_PREFIXES = ['LAB-', 'PHARM-', 'PHARM-', 'ANC-', 'PANC-', 'RAD-', 'NUR-', 'EMG-', 'BIL-', 'HMO-', 'SURG-', 'MOR-', 'DOC-', 'EX-'];
+
 function getWorkbenchPrefixOptions(wb) {
     if (!wb) wb = detectRegistrationWorkbench();
     if (!wb) return [];
@@ -90,6 +93,13 @@ function getWorkbenchPrefix(wb) {
 
 function getFullPatientFileNumber() {
     const $input = $('#pf-file-no');
+
+    // In clean mode, return the value as-is (no prefix manipulation)
+    const currentMode = $('.file-no-mode-btn.active').data('mode');
+    if (currentMode === 'clean') {
+        return ($input.val() || '').trim();
+    }
+
     const raw = ($input.val() || '').trim();
     if (!raw) return '';
     const prefix = $input.data('fixedPrefix') || getWorkbenchPrefix();
@@ -172,8 +182,6 @@ function resetPatientForm() {
     $('#pf-file-no-toggle').prop('checked', false);
     $('.file-no-mode-btn').removeClass('active');
     $('.file-no-mode-btn[data-mode="auto"]').addClass('active');
-    $('#mode-auto-label').addClass('active');
-    $('#mode-manual-label').removeClass('active');
     $('#pf-file-no-hint').html('<i class="mdi mdi-information-outline"></i> Next number: <strong id="pf-last-file-no">--</strong> + 1 = <strong id="pf-next-file-no">--</strong>').removeClass('manual-mode');
 
     const wb = detectRegistrationWorkbench();
@@ -438,14 +446,20 @@ $('#pf-file-no-refresh').on('click', function() {
 $(document).on('input', '#pf-file-no', function() {
     const $input = $(this);
     if (!$input.prop('readonly')) {
-        const fixedPrefix = $input.data('fixedPrefix') || getWorkbenchPrefix();
-        if (fixedPrefix) {
-            let val = $input.val();
-            if (val.toUpperCase().startsWith(fixedPrefix.toUpperCase())) {
-                val = val.substring(fixedPrefix.length);
-                $input.val(val);
+        const currentMode = $('.file-no-mode-btn.active').data('mode');
+
+        // In clean mode, don't strip any prefix - just pass through as-is
+        if (currentMode !== 'clean') {
+            const fixedPrefix = $input.data('fixedPrefix') || getWorkbenchPrefix();
+            if (fixedPrefix) {
+                let val = $input.val();
+                if (val.toUpperCase().startsWith(fixedPrefix.toUpperCase())) {
+                    val = val.substring(fixedPrefix.length);
+                    $input.val(val);
+                }
             }
         }
+
         const fullFileNo = getFullPatientFileNumber();
         const excludeId = $input.data('editPatientId'); // Set when editing existing patient
         checkFileNumberDuplicate(fullFileNo, excludeId);
@@ -586,6 +600,26 @@ function toggleFileNumberEdit(mode) {
         if ($input.val()) {
             checkFileNumberDuplicate(getFullPatientFileNumber(), $input.data('editPatientId'));
         }
+    } else if (mode === 'clean') {
+        // Clean mode - allow editing file number as-is, no prefix manipulation
+        $input.prop('readonly', false);
+        $hint.removeClass('manual-mode');
+        $input.attr('placeholder', 'Enter file number (no prefix)');
+        $input.data('fixedPrefix', '');
+        $('#pf-fileno-prefix-addon').text('').hide();
+        $('#pf-fileno-prefix-switch').hide();
+        const curVal = ($input.val() || '').trim();
+        $input.val(curVal);
+        $input.focus();
+        if (curVal.length > 0) {
+            const len = curVal.length;
+            if ($input[0] && $input[0].setSelectionRange) {
+                $input[0].setSelectionRange(len, len);
+            }
+        }
+        if ($input.val()) {
+            checkFileNumberDuplicate(getFullPatientFileNumber(), $input.data('editPatientId'));
+        }
     } else {
         // Auto mode - readonly with generated number
         $input.prop('readonly', true).attr('placeholder', 'Auto-generated');
@@ -688,7 +722,24 @@ function populatePatientFormHMO() {
 
 function populatePatientForm(data) {
     // Basic info
-    $('#pf-file-no').val(data.file_no || '');
+    const fileNoVal = data.file_no || '';
+    $('#pf-file-no').val(fileNoVal);
+
+    // In edit mode, show Clean mode by default since we're editing an existing file number
+    // This allows users to edit the file number exactly as-is
+    if ($('#patient-form-mode').val() === 'edit') {
+        // Switch to clean mode for edit
+        $('.file-no-mode-btn').removeClass('active');
+        $('.file-no-mode-btn[data-mode="clean"]').addClass('active');
+
+        // Make input editable and clear prefix state
+        $('#pf-file-no').prop('readonly', false);
+        $('#pf-file-no').data('fixedPrefix', '');
+        $('#pf-fileno-prefix-addon').text('').hide();
+        $('#pf-fileno-prefix-switch').hide();
+        $('#pf-file-no-hint').html('<i class="mdi mdi-information-outline"></i> Edit file number as needed');
+    }
+
     $('#pf-surname').val(data.surname || '');
     $('#pf-firstname').val(data.firstname || '');
     $('#pf-othername').val(data.othername || '');
@@ -1224,7 +1275,9 @@ function submitPatientForm() {
     formData.append('_token', $('meta[name="csrf-token"]').attr('content'));
 
     const fileNoVal = getFullPatientFileNumber();
+    const fileNoMode = $('.file-no-mode-btn.active').data('mode') || 'auto';
     formData.append('file_no', fileNoVal);
+    formData.append('file_no_mode', fileNoMode);
     formData.append('surname', $('#pf-surname').val().trim());
     formData.append('firstname', $('#pf-firstname').val().trim());
     formData.append('othername', $('#pf-othername').val().trim());
@@ -2871,6 +2924,7 @@ function disableWalkInMode() {
             var formData = new FormData();
             formData.append('_token', $('meta[name="csrf-token"]').attr('content') || $('meta[name="csrf-token"]').attr('content'));
             formData.append('file_no', getFullPatientFileNumber());
+            formData.append('file_no_mode', $('.file-no-mode-btn.active').data('mode') || 'auto');
             formData.append('surname', $('#pf-surname').val().trim());
             formData.append('firstname', $('#pf-firstname').val().trim());
             formData.append('othername', $('#pf-othername').val().trim());

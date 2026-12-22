@@ -1561,14 +1561,21 @@ class ReceptionWorkbenchController extends Controller
             // Create patient
             $patient = new Patient();
             $patient->user_id = $user->id;
-            // Typed numbers get the department prefix; a blank number gets the next one in the
-            // department's own sequence (walk-in EX- sequence for plain quick registrations)
+            // File number handling:
+            // - "clean" mode (or edit): save the entered file number exactly as-is, no prefix logic.
+            // - auto/manual mode (create): typed numbers get the department prefix; a blank number
+            //   gets the next one in the department's own sequence (walk-in EX- sequence).
             $workbench = $request->registration_workbench ?? 'reception';
+            $fileNoMode = $request->file_no_mode ?? '';
             $fileNo = trim($request->file_no ?? '');
-            if ($fileNo === '') {
-                $fileNo = $this->nextFileNumberFor(Patient::getPrefixForWorkbench($workbench) ?? 'EX-');
+            if ($fileNoMode === 'clean') {
+                $patient->file_no = $fileNo !== '' ? $fileNo : null;
+            } else {
+                if ($fileNo === '') {
+                    $fileNo = $this->nextFileNumberFor(Patient::getPrefixForWorkbench($workbench) ?? 'EX-');
+                }
+                $patient->file_no = Patient::applyWorkbenchPrefix($fileNo, $workbench);
             }
-            $patient->file_no = Patient::applyWorkbenchPrefix($fileNo, $workbench);
             $patient->gender = $request->gender;
             $patient->dob = $request->dob;
             $patient->phone_no = $request->phone_no;
@@ -2140,7 +2147,14 @@ class ReceptionWorkbenchController extends Controller
             $user->save();
 
             // Update patient info
-            $patient->file_no = $request->file_no ?? $patient->file_no;
+            // File number handling: preserve any existing prefix the patient already has.
+            // If the patient has a file number (with or without prefix), store it exactly as provided.
+            // Only add prefix for NEW patients during registration (handled in quickRegister).
+            $existingFileNo = $patient->file_no;
+            $requestedFileNo = $request->file_no;
+
+            // Store the requested file number - it already contains prefix if needed
+            $patient->file_no = $requestedFileNo ?? $existingFileNo;
             $patient->gender = $request->gender;
             $patient->dob = $request->dob;
             $patient->phone_no = $request->phone_no;

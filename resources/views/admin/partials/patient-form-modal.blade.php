@@ -199,6 +199,9 @@
                                                 <button type="button" class="file-no-mode-btn" data-mode="manual">
                                                     <i class="mdi mdi-pencil"></i> Manual
                                                 </button>
+                                                <button type="button" class="file-no-mode-btn" data-mode="clean">
+                                                    <i class="mdi mdi-account-plus"></i> Clean
+                                                </button>
                                                 <button type="button" class="file-no-mode-btn" id="pf-file-no-refresh" title="Regenerate (Ctrl+G)" style="margin-left: auto;">
                                                     <i class="mdi mdi-refresh"></i>
                                                 </button>
