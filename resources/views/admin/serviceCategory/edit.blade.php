@@ -4,10 +4,8 @@
 @section('subpage_name', 'Edit Service Category')
 @section('content')
 <div class="card-modern border-info mb-3">
-    {!! Form::model($productCat, ['method' => 'PATCH', 'route'=> ['services-category.update', $productCat->id], 'class' =>
-    'form-horizontal'])
-    !!}
-    {{ csrf_field() }}
+    <form method="POST" action="{{ route('services-category.update', $productCat->id) }}" class="form-horizontal">
+    @csrf
     <input name="_method" type="hidden" value="PUT">
 
     <div class="card-header bg-transparent border-info">{{ __('Edit Service Category') }}</div>
@@ -50,10 +48,7 @@
         <div class="form-group row">
             <label for="category_description " class="col-md-2 col-form-label">{{ __('Description') }}</label>
             <div class="col-md-10">
-                {!! Form::textarea("category_description", $productCat->category_description, ['class' =>
-                'form-control',
-                'rows' => 4,'name' => 'category_description', 'id' => 'category_description', 'placeholder' =>
-                'Category Description']) !!}
+                <textarea class="form-control" rows="4" name="category_description" id="category_description" placeholder="Category Description">{{ old('category_description', $productCat->category_description) }}</textarea>
             </div>
         </div>
     </div>

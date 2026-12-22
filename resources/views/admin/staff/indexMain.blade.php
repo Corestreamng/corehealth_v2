@@ -134,7 +134,11 @@
                 <label for="inputPassword3" class="col-md-2 control-label">Roles</label>
 
                 <div class="col-md-10">
-                {!! Form::select('roles[]', $roles,[], array('id' => 'roles', 'name' => 'roles', 'class' => 'form-control','multiple')) !!}
+                <select id="roles" name="roles" class="form-control" multiple>
+                    @foreach($roles as $roleKey => $roleName)
+                        <option value="{{ $roleKey }}">{{ $roleName }}</option>
+                    @endforeach
+                </select>
                 <p class="errorRoles text-center alert alert-danger hidden"></p>
                 </div>
 
@@ -238,7 +242,11 @@
               <label for="inputPassword3" class="col-md-2 control-label">Roles</label>
 
               <div class="col-md-10">
-              {!! Form::select('roles[]', $roles,[], array('id' => 'roles_edit', 'name' => 'roles', 'class' => 'form-control','multiple')) !!}
+              <select id="roles_edit" name="roles" class="form-control" multiple>
+                  @foreach($roles as $roleKey => $roleName)
+                      <option value="{{ $roleKey }}">{{ $roleName }}</option>
+                  @endforeach
+              </select>
               <p class="errorRoles text-center alert alert-danger hidden"></p>
               </div>
             </div>

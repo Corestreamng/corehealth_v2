@@ -17,13 +17,9 @@
                     <!-- <div class="pull-right">
                 <button type="button" class="add-modal btn btn-primary" data-bs-toggle="modal">New Role</button>
               </div> -->
-                    {!! Form::model($permission, [
-                        'method' => 'PATCH',
-                        'route' => ['permissions.update', $permission->id],
-                        'class' => 'form-horizontal',
-                        'role' => 'form',
-                    ]) !!}
-                    {{ csrf_field() }}
+                    <form method="POST" action="{{ route('permissions.update', $permission->id) }}" class="form-horizontal" role="form">
+                    @csrf
+                    @method('PATCH')
 
                     <div class="form-group">
                         <label class="control-label col-md-2" for="title">Name:</label>
@@ -54,7 +50,7 @@
                         </div>
                     </div>
 
-                    {!! Form::close() !!}
+                    </form>
                 </div>
             </div>
 

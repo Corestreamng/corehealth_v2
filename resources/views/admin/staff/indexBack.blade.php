@@ -164,7 +164,11 @@
                       <label for="inputPassword3" class="col-md-2 control-label">Roles</label>
 
                       <div class="col-md-10">
-                      {!! Form::select('roles[]', $roles,[], array('class' => 'form-control','multiple')) !!}
+                      <select name="roles[]" class="form-control" multiple>
+                          @foreach($roles as $roleKey => $roleName)
+                              <option value="{{ $roleKey }}">{{ $roleName }}</option>
+                          @endforeach
+                      </select>
                         @if ($errors->has('roles'))
                             <span class="invalid-feedback" role="alert">
                                 <strong>{{ $errors->first('roles') }}</strong>
@@ -260,7 +264,11 @@
             <label for="inputPassword3" class="col-md-2 control-label">Roles</label>
 
             <div class="col-md-10">
-            {!! Form::select('roles[]', $roles,[], array('class' => 'form-control','multiple')) !!}
+            <select name="roles[]" class="form-control" multiple>
+                @foreach($roles as $roleKey => $roleName)
+                    <option value="{{ $roleKey }}">{{ $roleName }}</option>
+                @endforeach
+            </select>
               @if ($errors->has('roles'))
                   <span class="invalid-feedback" role="alert">
                       <strong>{{ $errors->first('roles') }}</strong>

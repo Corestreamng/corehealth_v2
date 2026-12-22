@@ -5,7 +5,7 @@
 @section('content')
     <section class="container">
         <div class="card-modern border-info mb-3">
-            {!! Form::open(['route' => 'prices.store', 'method' => 'POST', 'class' => 'form-horizontal']) !!}
+            <form method="POST" action="{{ route('prices.store') }}" class="form-horizontal">
             @csrf
             <div class="card-header bg-transparent border-info">{{ __('Product Price Setting') }}</div>
             <div class="card-body">
@@ -72,7 +72,7 @@
                                 class="fa fa-send"></i> Submit</button></div>
                 </div>
             </div>
-            {!! Form::close() !!}
+            </form>
         </div>
     </section>
 @endsection

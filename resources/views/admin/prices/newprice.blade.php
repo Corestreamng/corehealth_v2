@@ -20,8 +20,8 @@
                                 'selectId' => 'price-new-unit-select',
                             ])
 
+                            <form method="POST" action="{{ route('prices.store') }}" class="form-horizontal">
                             @csrf
-                            {!! Form::open(['route' => 'prices.store', 'method' => 'POST', 'class' => 'form-horizontal']) !!}
 
 
                             <table class="table table-sm table-responsive table-bordered table-striped ">
@@ -78,7 +78,7 @@
                                 <button type="submit" class="btn btn-primary"> <i class="fa fa-send"></i> Submit</button>
                             </div>
                             <br>
-                            {!! Form::close() !!}
+                            </form>
                         </div>
                     </div>
                 </div>

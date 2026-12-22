@@ -125,7 +125,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
       - name: Validate JavaScript Syntax (node --check)
         run: find public/js -maxdepth 1 -name "*.js" -exec node --check {} +
@@ -139,7 +139,7 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
       - name: Validate JavaScript Syntax (node --check)
         run: find public/js -maxdepth 1 -name "*.js" -exec node --check {} +
       - uses: shivammathur/setup-php@v2
@@ -172,9 +172,8 @@ jobs:
         continue-on-error: true
       - uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
       - run: npm ci
-      - name: Run npm security audit (critical only)
-        run: npm audit --audit-level=critical
-        continue-on-error: true
+      - name: Run npm security audit
+        run: npm audit --audit-level=low

@@ -12,8 +12,8 @@
 
                         <div class="card-body">
 
+                            <form method="POST" action="{{ route('service-prices.store') }}" class="form-horizontal">
                             @csrf
-                            {!! Form::open(['route' => 'service-prices.store', 'method' => 'POST', 'class' => 'form-horizontal']) !!}
 
 
                             <div class="table-responsive">
@@ -54,7 +54,7 @@
                                 <button type="submit" class="btn btn-primary"> <i class="fa fa-send"></i> Submit</button>
                             </div>
                             <br>
-                            {!! Form::close() !!}
+                            </form>
                         </div>
                     </div>
                 </div>

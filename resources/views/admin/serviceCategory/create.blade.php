@@ -17,7 +17,8 @@
                     </div>
                 </div>
             </div>
-            {!! Form::open(['route' => 'services-category.store', 'method' => 'POST', 'class' => 'form-horizontal']) !!}
+            <form method="POST" action="{{ route('services-category.store') }}" class="form-horizontal">
+            @csrf
             <div class="card-body">
                 <div class="form-group row">
                     <label for="category_name" class="col-md-2 col-form-label">{{ __('Name') }} <span class="text-danger">*</span></label>
@@ -80,7 +81,7 @@
                                 class="fa fa-send"></i> Submit</button></div>
                 </div>
             </div>
-            {!! Form::close() !!}
+            </form>
         </div>
 
     </section>

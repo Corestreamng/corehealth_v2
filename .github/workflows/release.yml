@@ -59,7 +59,7 @@ jobs:
       - name: Setup Node.js and build frontend + VitePress assets
         uses: actions/setup-node@v4
         with:
-          node-version: '18'
+          node-version: '22'
           cache: 'npm'
       - run: npm ci
       - run: npm run production

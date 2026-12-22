@@ -49,8 +49,8 @@
                         <p class="text-muted mb-0">Add a new staff member to the system</p>
                     </div>
                 </div>
-                {!! Form::open(['method' => 'POST', 'route' => 'staff.store', 'class' => 'form-horizontal', 'enctype' => 'multipart/form-data']) !!}
-                {{ csrf_field() }}
+                <form method="POST" action="{{ route('staff.store') }}" class="form-horizontal" enctype="multipart/form-data">
+                @csrf
                 <div class="card-body p-4 bg-light">
                     <div class="row">
                         <!-- Left Column: Image & Files -->
@@ -118,11 +118,21 @@
                                             <div class="row g-3 mb-4">
                                                 <div class="col-lg-4 col-md-6">
                                                     <label class="form-label-modern">Staff Category <span class="text-danger">*</span></label>
-                                                    {!! Form::select('is_admin', $statuses, old('is_admin'), ['class' => 'form-control form-control-modern', 'placeholder' => 'Select Category', 'required' => 'true']) !!}
+                                                    <select name="is_admin" class="form-control form-control-modern" required>
+                                                        <option value="">Select Category</option>
+                                                        @foreach($statuses as $statusId => $statusName)
+                                                            <option value="{{ $statusId }}" {{ (string) old('is_admin') === (string) $statusId ? 'selected' : '' }}>{{ $statusName }}</option>
+                                                        @endforeach
+                                                    </select>
                                                 </div>
                                                 <div class="col-lg-4 col-md-6">
                                                     <label class="form-label-modern">Clinic <span class="text-danger">*</span></label>
-                                                    {!! Form::select('clinic', $clinics, old('clinic'), ['class' => 'form-control form-control-modern', 'placeholder' => 'Select Clinic', 'required' => 'true']) !!}
+                                                    <select name="clinic" class="form-control form-control-modern" required>
+                                                        <option value="">Select Clinic</option>
+                                                        @foreach($clinics as $clinicId => $clinicName)
+                                                            <option value="{{ $clinicId }}" {{ (string) old('clinic') === (string) $clinicId ? 'selected' : '' }}>{{ $clinicName }}</option>
+                                                        @endforeach
+                                                    </select>
                                                 </div>
                                                 <div class="col-lg-4 col-md-6">
                                                     <label class="form-label-modern">Department</label>
@@ -137,7 +147,12 @@
                                                 </div>
                                                 <div class="col-lg-4 col-md-6">
                                                     <label class="form-label-modern">Specialization <small class="text-muted">(Doctors)</small></label>
-                                                    {!! Form::select('specialization', $specializations, old('specialization'), ['class' => 'form-control form-control-modern', 'placeholder' => 'Select Specialization']) !!}
+                                                    <select name="specialization" class="form-control form-control-modern">
+                                                        <option value="">Select Specialization</option>
+                                                        @foreach($specializations as $specId => $specName)
+                                                            <option value="{{ $specId }}" {{ (string) old('specialization') === (string) $specId ? 'selected' : '' }}>{{ $specName }}</option>
+                                                        @endforeach
+                                                    </select>
                                                 </div>
                                                 <div class="col-lg-8 col-md-12">
                                                     <label class="form-label-modern">Also See Queues From <small class="text-muted">(Doctors)</small></label>
@@ -199,11 +214,19 @@
                                                 </div>
                                                 <div class="col-lg-6 col-md-6">
                                                     <label class="form-label-modern">Roles</label>
-                                                    {!! Form::select('roles[]', $roles, [], ['class' => 'form-control form-control-modern select2', 'multiple', 'style' => 'width: 100%;']) !!}
+                                                    <select name="roles[]" class="form-control form-control-modern select2" multiple style="width: 100%;">
+                                                        @foreach($roles as $roleKey => $roleName)
+                                                            <option value="{{ $roleKey }}" {{ in_array($roleKey, old('roles', [])) ? 'selected' : '' }}>{{ $roleName }}</option>
+                                                        @endforeach
+                                                    </select>
                                                 </div>
                                                 <div class="col-lg-6 col-md-6">
                                                     <label class="form-label-modern">Permissions</label>
-                                                    {!! Form::select('permissions[]', $permissions, [], ['class' => 'form-control form-control-modern select2', 'multiple', 'style' => 'width: 100%;']) !!}
+                                                    <select name="permissions[]" class="form-control form-control-modern select2" multiple style="width: 100%;">
+                                                        @foreach($permissions as $permKey => $permName)
+                                                            <option value="{{ $permKey }}" {{ in_array($permKey, old('permissions', [])) ? 'selected' : '' }}>{{ $permName }}</option>
+                                                        @endforeach
+                                                    </select>
                                                 </div>
                                             </div>
                                         </div>
@@ -427,7 +450,7 @@
                         </button>
                     </div>
                 </div>
-                {!! Form::close() !!}
+                </form>
             </div>
         </div>
     </div>

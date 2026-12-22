@@ -12,8 +12,8 @@
                         <div class="card-header">{{ __('Product Stock') }}</div>
 
                         <div class="card-body">
+                            <form method="POST" action="{{ route('stocks.store') }}" class="form-horizontal">
                             @csrf
-                            {!! Form::open(['route' => 'stocks.store', 'method' => 'POST', 'class' => 'form-horizontal']) !!}
 
                             <table id="products" class="table table-sm table-responsive table-bordered table-striped">
                                 <thead>
@@ -35,12 +35,12 @@
                                             readonly="1" />
                                     </td>
                                     <td>
-                                        {!! Form::select('stores ', $stores, null, [
-                                            'id' => 'stores',
-                                            'placeholder' => 'Please Select store',
-                                            'class' => 'select2 show-tick form-control',
-                                            'data-live-search' => 'true',
-                                        ]) !!}
+                                        <select name="stores " id="stores" class="select2 show-tick form-control" data-live-search="true">
+                                            <option value="">Please Select store</option>
+                                            @foreach($stores as $storeId => $storeName)
+                                                <option value="{{ $storeId }}">{{ $storeName }}</option>
+                                            @endforeach
+                                        </select>
                                     </td>
 
                                     <td>
@@ -60,7 +60,7 @@
                                 <button type="submit" class="btn btn-primary"> <i class="fa fa-send"></i> Submit</button>
                             </div>
 
-                            {!! Form::close() !!}
+                            </form>
                         </div>
                     </div>
                 </div>

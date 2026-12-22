@@ -11,8 +11,9 @@
                 </div>
 
                 <div class="card-body">
-                    {!! Form::model($store, ['method' => 'PATCH', 'route' => ['stores.update', $store->id]]) !!}
-                    {{ csrf_field() }}
+                    <form method="POST" action="{{ route('stores.update', $store->id) }}">
+                    @csrf
+                    @method('PATCH')
 
                     <div class="form-group">
                         <label for="store_name" class="col-md-2 control-label">Store Name </label>
@@ -61,7 +62,7 @@
                         </div>
                     </div>
 
-                    {!! Form::close() !!}
+                    </form>
 
                 </div>
             </div>

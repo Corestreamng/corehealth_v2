@@ -11,9 +11,8 @@
                         <div class="card-header">{{ __('Product Stock') }}</div>
 
                         <div class="card-body">
-                            {{--  <form method="POST" action="{{ route('move-stock.store') }}" aria-label="{{ __('Product') }}"> --}}
+                            <form method="POST" action="{{ route('move-stock.store') }}" class="form-horizontal" id="move-stock-form">
                             @csrf
-                            {!! Form::open(['route' => 'move-stock.store', 'method' => 'POST', 'class' => 'form-horizontal', 'id' => 'move-stock-form']) !!}
                             <div class="table-responsive">
                                 <table id="products" class="table table-sm table-bordered">
                                     <thead class="bg-light">
@@ -41,12 +40,12 @@
                                                 <input type="hidden" id="current_quantity_hidden" value="{{ $pc->current_quantity }}" />
                                             </td>
                                             <td>
-                                                {!! Form::select('stores_', $stores, null, [
-                                                    'id' => 'stores',
-                                                    'placeholder' => 'Select destination...',
-                                                    'class' => 'select2 form-control',
-                                                    'required' => 'required'
-                                                ]) !!}
+                                                <select name="stores_" id="stores" class="select2 form-control" required>
+                                                    <option value="">Select destination...</option>
+                                                    @foreach($stores as $storeId => $storeName)
+                                                        <option value="{{ $storeId }}">{{ $storeName }}</option>
+                                                    @endforeach
+                                                </select>
                                             </td>
                                             <td>
                                                 <select id="packaging_id" class="form-control form-control-sm">
@@ -66,7 +65,7 @@
                                 <a href="{{ url()->previous() }}" class="btn btn-secondary"> Cancel</a>
                                 <button type="submit" class="btn btn-primary"> <i class="fa fa-send"></i> Move Stock</button>
                             </div>
-                            {!! Form::close() !!}
+                            </form>
                         </div>
                     </div>
                 </div>

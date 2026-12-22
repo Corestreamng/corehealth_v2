@@ -14,8 +14,8 @@
                 </div>
                 <!-- /.card-header -->
                 <div class="card-body">
-                    {!! Form::open(['method' => 'POST', 'route' => 'beds.store', 'class' => 'form-horizontal', 'role' => 'form']) !!}
-                    {{ csrf_field() }}
+                    <form method="POST" action="{{ route('beds.store') }}" class="form-horizontal" role="form">
+                    @csrf
                     <div class="form-group">
                         <label for="name" class=" control-label">Name/ Number <i class = "text-danger">*</i> </label>
                         <div class="">
@@ -94,7 +94,7 @@
                             </div>
                         </div>
                     </div>
-                    {!! Form::close() !!}
+                    </form>
                 </div>
             </div>
 

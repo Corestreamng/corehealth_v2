@@ -37,7 +37,7 @@ COPY . .
 # Install PHP dependencies
 RUN composer install --no-dev --optimize-autoloader --no-interaction
 # Optional elsewhere (shared hosting has no Chromium); this image has it, so add the library that drives it
-RUN composer require chrome-php/chrome:^1.17 --update-no-dev --optimize-autoloader --no-interaction
+RUN composer require chrome-php/chrome:^1.17.1 --update-no-dev --optimize-autoloader --no-interaction
 
 # Set permissions
 RUN chown -R www-data:www-data /var/www/html/storage /var/www/html/bootstrap/cache

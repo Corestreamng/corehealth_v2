@@ -28,13 +28,8 @@
                     </h3>
                 </div>
                 <div class="card-body p-4">
-                    {!! Form::model($user, [
-                        'method' => 'POST',
-                        'route' => ['update-my-profile', $user->id],
-                        'enctype' => 'multipart/form-data',
-                        'id' => 'profile-form'
-                    ]) !!}
-                    {{ csrf_field() }}
+                    <form method="POST" action="{{ route('update-my-profile', $user->id) }}" enctype="multipart/form-data" id="profile-form">
+                    @csrf
 
                     <!-- Image Upload -->
                     <div class="row mb-3">
@@ -96,17 +91,21 @@
                     <div class="row g-3">
                         <div class="col-lg-4 col-md-6">
                             <label class="form-label-modern">Specialization</label>
-                            {!! Form::select('specialization', $specializations, $user->staff_profile->specialization_id ?? null, [
-                                'class' => 'form-control form-control-modern select2',
-                                'placeholder' => 'Select specialization',
-                            ]) !!}
+                            <select name="specialization" class="form-control form-control-modern select2">
+                                <option value="">Select specialization</option>
+                                @foreach($specializations as $specId => $specName)
+                                    <option value="{{ $specId }}" {{ (string) old('specialization', $user->staff_profile->specialization_id ?? null) === (string) $specId ? 'selected' : '' }}>{{ $specName }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div class="col-lg-4 col-md-6">
                             <label class="form-label-modern">Clinic</label>
-                            {!! Form::select('clinic', $clinics, $user->staff_profile->clinic_id ?? null, [
-                                'class' => 'form-control form-control-modern select2',
-                                'placeholder' => 'Select clinic',
-                            ]) !!}
+                            <select name="clinic" class="form-control form-control-modern select2">
+                                <option value="">Select clinic</option>
+                                @foreach($clinics as $clinicId => $clinicName)
+                                    <option value="{{ $clinicId }}" {{ (string) old('clinic', $user->staff_profile->clinic_id ?? null) === (string) $clinicId ? 'selected' : '' }}>{{ $clinicName }}</option>
+                                @endforeach
+                            </select>
                         </div>
                         <div class="col-lg-8 col-md-12">
                             <label class="form-label-modern">Also See Queues From <small class="text-muted">(Additional Clinics)</small></label>
@@ -217,7 +216,7 @@
                         </div>
                     </div>
 
-                    {!! Form::close() !!}
+                    </form>
                 </div>
 
                 <!-- Action Buttons -->

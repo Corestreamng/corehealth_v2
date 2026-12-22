@@ -48,3 +48,11 @@ app/
 
 - Workbenches share repetitive datatable, stamping, and filter logic via Base Controllers (such as `OpsAuditBaseController`).
 - Child controllers define module mappings (`$modelMap`) and invoke shared parent pipeline methods.
+
+---
+
+## 4. Frontend Asset Build & Dependency Policy
+
+- **Vite 6 Asset Pipeline (`vite.config.mjs`)**: Compiles `resources/js/app.js` and `resources/sass/app.scss` directly into unhashed `public/js/app.js` (classic IIFE bundle) and `public/css/app.css` via `npm run production` / `npm run development` (Node 22 in CI). Legacy `laravel-mix` / `webpack-dev-server` tooling was removed so `npm audit` stays clean, and `vitepress` `^1.6.4` pins patched `vite` (`^6.4.6`) and `esbuild` (`^0.25.0`) via npm `overrides`.
+- **Standard Blade Forms**: Views use native HTML `<form>`, `@csrf`, `@method`, and `old()` directly without `laravelcollective/html`, and DataTables server pipelines depend directly on `yajra/laravel-datatables-oracle`.
+- **Laravel 8 Runtime Baseline**: `laravel/framework` remains on `^8.75` (`8.83.29`) with compatible runtime/dev dependencies (`chrome-php/chrome >= 1.17.1`, `guzzlehttp/guzzle >= 7.19.1`, `vlucas/phpdotenv >= 5.8.1`, Symfony `5.4.59` / `6.4.53` / `7.4.27`) kept up to date via `composer update -W`. Note that authentication uses `session` + `sanctum` (`config/auth.php`), not `TokenGuard`.

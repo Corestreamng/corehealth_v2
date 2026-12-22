@@ -162,7 +162,7 @@
 
                     <!-- Avatar Upload Tab -->
                     <div class="tab-pane fade" id="avatar">
-                        {!! Form::model($user, ['method' => 'PATCH', 'route'=> ['users.update', $user->id], 'enctype' => 'multipart/form-data']) !!}
+                        <form method="POST" action="{{ route('users.update', $user->id) }}" enctype="multipart/form-data">
                         @csrf
                         <input type="hidden" name="_method" value="PUT">
 
@@ -177,7 +177,7 @@
                             <p class="text-muted mb-3">Click below to select a new profile picture</p>
 
                             <div class="form-group-modern">
-                                {{ Form::file('filename', ['class' => 'form-control-file', 'id' => 'filename', 'accept' => 'image/*']) }}
+                                <input type="file" name="filename" id="filename" accept="image/*" class="form-control-file">
                             </div>
 
                             <div class="mt-3" id="preview-container" style="display: none;">
@@ -191,7 +191,7 @@
                                 <i class="mdi mdi-upload mr-2"></i> Upload Avatar
                             </button>
                         </div>
-                        {!! Form::close() !!}
+                        </form>
                     </div>
 
                     <!-- Settings Tab -->

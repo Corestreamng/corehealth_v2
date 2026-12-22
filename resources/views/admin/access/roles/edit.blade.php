@@ -16,13 +16,9 @@
                     <!-- <div class="pull-right">
                 <button type="button" class="add-modal btn btn-primary" data-bs-toggle="modal">New Role</button>
               </div> -->
-                    {!! Form::model($role, [
-                        'method' => 'PATCH',
-                        'route' => ['roles.update', $role->id],
-                        'class' => 'form-horizontal',
-                        'role' => 'form',
-                    ]) !!}
-                    {{ csrf_field() }}
+                    <form method="POST" action="{{ route('roles.update', $role->id) }}" class="form-horizontal" role="form">
+                    @csrf
+                    @method('PATCH')
 
                     <div class="form-group">
                         <label class="control-label col-md-2" for="title">Name:</label>
@@ -46,7 +42,7 @@
                                     <div class="col-md-3">
                                         <!-- <div class="checkbox">  -->
                                         <label class="control-label" for="{{ $value->id }}">
-                                            {{ Form::checkbox('permission[]', $value->id, in_array($value->id, $rolePermissions) ? true : false, ['class' => 'form-check-input']) }}
+                                            <input type="checkbox" id="{{ $value->id }}" name="permission[]" value="{{ $value->id }}" class="form-check-input" {{ in_array($value->id, old('permission', $rolePermissions ?? [])) ? 'checked' : '' }}>
                                             {{ $value->name }}
                                         </label>
                                         <!-- </div> -->
@@ -77,7 +73,7 @@
                         </div>
                     </div>
 
-                    {!! Form::close() !!}
+                    </form>
                 </div>
             </div>
 

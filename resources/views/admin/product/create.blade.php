@@ -101,12 +101,12 @@
                                             </div>
                                             <div class="col-lg-3">
                                                 <label class="form-label-modern">Category <span class="text-danger">*</span></label>
-                                                {!! Form::select('category', $category, old('category_id'), [
-                                                    'id' => 'category_id', 'name' => 'category_id',
-                                                    'placeholder' => 'Select Category',
-                                                    'class' => 'form-control form-control-modern',
-                                                    'required' => 'true'
-                                                ]) !!}
+                                                <select id="category_id" name="category_id" class="form-control form-control-modern" required>
+                                                    <option value="">Select Category</option>
+                                                    @foreach($category as $catId => $catName)
+                                                        <option value="{{ $catId }}" {{ (string) old('category_id') === (string) $catId ? 'selected' : '' }}>{{ $catName }}</option>
+                                                    @endforeach
+                                                </select>
                                             </div>
                                             <div class="col-lg-12 mt-3">
                                                 <label class="form-label-modern">Operating Department <small class="text-muted">(Auto-set from category, override if needed)</small></label>

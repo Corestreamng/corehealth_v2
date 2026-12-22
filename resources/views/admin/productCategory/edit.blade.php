@@ -4,7 +4,9 @@
 @section('subpage_name', 'Edit Product Category')
 @section('content')
 <div class="card-modern border-info mb-3">
-    {!! Form::model($productCat, ['method' => 'PATCH', 'route'=> ['product-category.update', $productCat->id], 'class' => 'form-horizontal']) !!}
+    <form method="POST" action="{{ route('product-category.update', $productCat->id) }}" class="form-horizontal">
+    @csrf
+    @method('PATCH')
 
     <div class="card-header bg-transparent border-info">{{ __('Edit Product Category') }}</div>
     <div class="card-body">
