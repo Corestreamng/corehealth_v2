@@ -20,7 +20,7 @@
         "lodash": "^4.18.1",
         "mermaid": "^12.3.0",
         "postcss": "^8.5.28",
-        "puppeteer-core": "^25.16.0",
+        "puppeteer-core": "^26.3.0",
         "sass": "^1.105.1",
         "vite": "^6.4.6",
         "vitepress": "^1.6.4"
